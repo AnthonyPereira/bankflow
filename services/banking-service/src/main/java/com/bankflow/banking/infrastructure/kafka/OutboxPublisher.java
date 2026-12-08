@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
@@ -69,8 +70,7 @@ public class OutboxPublisher {
 
     /** Publie un lot d'événements et renvoie le nombre d'événements publiés. */
     public int publishBatch() {
-        var published = transactions.execute(status -> publishPending());
-        return published == null ? 0 : published;
+        return Objects.requireNonNullElse(transactions.execute(status -> publishPending()), 0);
     }
 
     private record Pending(
