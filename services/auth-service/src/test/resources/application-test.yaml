@@ -16,6 +16,11 @@ spring:
     listener:
       ack-mode: record
 
+bankflow:
+  outbox:
+    purge-cron: "-"
+    poll-delay: 200ms
+
 logging:
   level:
     com.bankflow: INFO

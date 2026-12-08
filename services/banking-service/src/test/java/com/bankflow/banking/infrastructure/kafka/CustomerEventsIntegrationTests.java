@@ -7,8 +7,13 @@ import com.bankflow.banking.domain.customer.CustomerStatus;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -191,6 +196,77 @@ class CustomerEventsIntegrationTests extends BankingApiTestSupport {
 
         assertThat(countRefs(conflicting)).isZero();
         assertThat(countRefs(first)).isEqualTo(1);
+    }
+
+    @Test
+    void unMessageIllisibleArriveEnDltEtLeSuivantEstTraite() throws Exception {
+        var illisible = "ceci n'est pas du JSON " + UUID.randomUUID();
+        kafka.send(TOPIC, "cle-illisible", illisible).get();
+        var customerId = UUID.randomUUID();
+
+        publish(
+                customerId,
+                "CustomerCreated",
+                1,
+                UUID.randomUUID(),
+                "d@bankflow.test",
+                "ACTIVE",
+                T1);
+
+        awaitTrue(() -> countRefs(customerId) == 1);
+        assertThat(awaitDeadLetter(illisible)).isTrue();
+    }
+
+    @Test
+    void leMemeEventIdRecuDeuxFoisNEstAppliqueQuUneFois() throws Exception {
+        var eventId = UUID.randomUUID();
+        var customerId = UUID.randomUUID();
+        var userId = UUID.randomUUID();
+        var envelope =
+                """
+                {"eventId":"%s","eventType":"CustomerCreated","eventVersion":1,"occurredAt":"%s",\
+                "producer":"customer-service","payload":{"customerId":"%s","userId":"%s",\
+                "email":"p@bankflow.test","status":"ACTIVE"}}\
+                """
+                        .formatted(eventId, T1, customerId, userId);
+
+        publishRaw(envelope);
+        publishRaw(envelope);
+        awaitMarkerProcessed();
+
+        assertThat(countRefs(customerId)).isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM processed_events WHERE event_id = ?",
+                                Integer.class,
+                                eventId))
+                .isEqualTo(1);
+    }
+
+    /** Lit le DLT jusqu'à y trouver cette valeur (attente bornée). */
+    private boolean awaitDeadLetter(String value) {
+        var bootstrap = kafka.getProducerFactory().getConfigurationProperties();
+        var props =
+                Map.<String, Object>of(
+                        ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                        bootstrap.get("bootstrap.servers"),
+                        ConsumerConfig.GROUP_ID_CONFIG,
+                        "test-dlt-" + UUID.randomUUID(),
+                        ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                        "earliest");
+        try (var consumer =
+                new KafkaConsumer<>(props, new StringDeserializer(), new StringDeserializer())) {
+            consumer.subscribe(List.of(TOPIC + ".DLT"));
+            var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+            while (System.nanoTime() < deadline) {
+                for (var record : consumer.poll(Duration.ofMillis(500))) {
+                    if (value.equals(record.value())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /** Marqueur : quand il est traité, les messages précédents (même partition) le sont aussi. */

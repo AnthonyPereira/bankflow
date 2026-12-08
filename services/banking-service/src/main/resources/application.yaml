@@ -77,6 +77,10 @@ bankflow:
     retention: ${IDEMPOTENCY_RETENTION:24h}
     # Purge des clés plus anciennes, toutes les heures
     purge-cron: "0 15 * * * *"
+  processed-events:
+    # Événements traités gardés 30 jours, comme la rétention des topics
+    retention: 30d
+    purge-cron: "0 45 3 * * *"
   outbox:
     # Publication des événements par l'outbox (ADR-009)
     poll-delay: ${OUTBOX_POLL_DELAY:1s}

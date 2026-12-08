@@ -1,6 +1,6 @@
 # Flux d'événements Kafka
 
-État au 2026-12-08, version `0.3.0` en cours. Les topics `bank.users` et `bank.customers` sont publiés directement ; le Banking Service publie `bank.accounts`, `bank.transactions` et `bank.transfers` par une outbox (section ci-dessous). Aucun service ne consomme encore ces trois topics ([topics.md](topics.md)). Le format des messages est décrit dans [contracts/events](../../contracts/events/envelope.md).
+État au 2026-12-08, version `0.3.0` en cours. Tous les producteurs (Auth, Customer et Banking Service) publient leurs topics par une Transactional Outbox (section ci-dessous). Aucun service ne consomme encore ces trois topics ([topics.md](topics.md)). Le format des messages est décrit dans [contracts/events](../../contracts/events/envelope.md).
 
 ## Vue d'ensemble
 
@@ -87,26 +87,25 @@ sequenceDiagram
 
 | Règle | Classe ou réglage |
 |---|---|
-| Rien n'est publié si la transaction SQL échoue | `@TransactionalEventListener(phase = AFTER_COMMIT)` dans les deux publishers |
+| Rien n'est publié si la transaction SQL échoue | L'événement est écrit dans l'outbox, dans la transaction métier (`AuthEvents`, `CustomerEvents`, `BankingEvents`), puis publié par l'`OutboxPublisher` |
 | Le broker ne crée pas de doublon lors d'un renvoi | `acks: all` et `enable.idempotence: true` |
 | Un doublon ou un rejeu ne change rien | `CustomerRegistrationService` (idempotent sur `userId`), `CustomerRefSynchronizer` (idempotent sur `customerId`) |
 | Les messages d'un même client restent dans l'ordre | La clé Kafka fixe la partition, et `occurredAt` écarte les événements périmés côté Banking |
 | Un message n'est validé qu'une fois traité | `enable-auto-commit: false` |
-| Un message invalide ne bloque jamais la partition | Les consumers le journalisent puis l'ignorent |
+| Un message invalide ne bloque jamais la partition | Les consumers lèvent `InvalidEventException` : il part en Dead Letter Topic (`<topic>.DLT`) |
 | Les logs ne contiennent jamais de données personnelles | Seuls le topic, la partition, l'offset et le type d'exception sont journalisés |
 
 ## Gestion des erreurs des consumers
 
 | Service | Erreur passagère | Erreur de format |
 |---|---|---|
-| Customer Service | 2 nouvelles tentatives, 1 s d'intervalle, puis abandon | Message ignoré par le consumer |
-| Banking Service | Jusqu'à 10 essais, attente doublée de 1 s à 30 s, puis abandon | Abandon immédiat (`JacksonException`, `IllegalArgumentException`, `DateTimeException`) |
+| Customer Service | 4 nouvelles tentatives (1 s, 2 s, 4 s, 8 s), puis `bank.users.DLT` | Envoi immédiat en `bank.users.DLT` |
+| Banking Service | 4 nouvelles tentatives (1 s, 2 s, 4 s, 8 s), puis `bank.customers.DLT` | Envoi immédiat en `bank.customers.DLT` |
 
-Il n'y a pas encore de file de rejet (DLQ, BF-013) : un message abandonné est seulement journalisé.
+Les deux consumers sont idempotents sur `eventId` (table `processed_events`).
 
 ## Limites connues
 
-- **Événement perdu si Kafka est en panne au moment de l'envoi.** L'inscription réussit, mais le message n'est pas publié. `UserRegisteredReplayer` republie tous les utilisateurs au démarrage suivant de l'Auth Service. Comme `CustomerRegistrationService` republie toujours `CustomerCreated`, ce rejeu répare toute la chaîne. L'Outbox (BF-011) remplacera ce rattrapage.
-- **Pas de DLQ** (BF-013).
+- **Kafka en panne au moment de l'envoi.** L'événement reste dans l'outbox et l'`OutboxPublisher` le retente. `UserRegisteredReplayer` remet tous les utilisateurs dans l'outbox au démarrage de l'Auth Service, pour amorcer les projections quand les topics ont expiré.
 - **Le Banking Service ne publie rien** : les virements se font en une seule transaction SQL, sans événement ni saga.
 - **Notification Service et Analytics & Fraud Service** : Kafka est configuré, mais ils n'ont encore aucun consumer.

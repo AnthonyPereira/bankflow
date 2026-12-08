@@ -6,6 +6,9 @@ spring:
 bankflow:
   processed-events:
     purge-cron: "-"
+  outbox:
+    purge-cron: "-"
+    poll-delay: 200ms
   kafka:
     retry:
       initial-interval-ms: 20
