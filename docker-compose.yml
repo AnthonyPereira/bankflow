@@ -54,7 +54,7 @@ services:
       start_period: 20s
 
   mailpit:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.34.1
     container_name: bankflow-mailpit
     restart: unless-stopped
     environment:
