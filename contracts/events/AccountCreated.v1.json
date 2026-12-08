@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/AccountCreated.v1.json",
+  "title": "AccountCreated v1",
+  "description": "Payload publié sur bank.accounts à l'ouverture d'un compte, avec accountId comme clé de message. Publié par banking-service via l'outbox (ADR-009) : l'`eventId` de l'enveloppe est stable, une republication garde le même. Les consommateurs dédupliquent sur `eventId`. Ni IBAN ni solde : le compte s'ouvre toujours à 0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "accountId",
+    "customerId",
+    "label",
+    "currency"
+  ],
+  "properties": {
+    "accountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "label": {
+      "type": "string",
+      "maxLength": 50
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "EUR",
+        "USD"
+      ]
+    }
+  }
+}

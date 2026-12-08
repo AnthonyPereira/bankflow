@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/WithdrawalCompleted.v1.json",
+  "title": "WithdrawalCompleted v1",
+  "description": "Payload publié sur bank.transactions après l'exécution d'un retrait, avec accountId comme clé de message. Publié par banking-service via l'outbox (ADR-009) : l'`eventId` de l'enveloppe est stable, une republication garde le même. Les consommateurs dédupliquent sur `eventId`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "transactionId",
+    "accountId",
+    "customerId",
+    "amount",
+    "currency",
+    "balanceAfter",
+    "performedByRole"
+  ],
+  "properties": {
+    "transactionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^\\d{1,15}\\.\\d{2}$",
+      "description": "Montant décimal exact en texte, toujours deux décimales (ex. \"150.00\"), jamais un nombre JSON."
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "EUR",
+        "USD"
+      ]
+    },
+    "balanceAfter": {
+      "type": "string",
+      "pattern": "^\\d{1,15}\\.\\d{2}$",
+      "description": "Montant décimal exact en texte, toujours deux décimales (ex. \"150.00\"), jamais un nombre JSON."
+    },
+    "performedByRole": {
+      "type": "string",
+      "enum": [
+        "CLIENT",
+        "ADMIN"
+      ],
+      "description": "ADMIN : opération faite par un conseiller au nom du client (ADR-005)."
+    }
+  }
+}
