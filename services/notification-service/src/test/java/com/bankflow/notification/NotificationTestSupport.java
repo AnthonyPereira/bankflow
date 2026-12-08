@@ -41,20 +41,47 @@ public abstract class NotificationTestSupport {
 
     protected void publishCustomer(UUID customerId, String email, Instant occurredAt, String type)
             throws Exception {
+        publishCustomer(customerId, UUID.randomUUID(), email, occurredAt, type);
+    }
+
+    protected void publishCustomer(
+            UUID customerId, UUID userId, String email, Instant occurredAt, String type)
+            throws Exception {
         var envelope =
                 """
                 {"eventId":"%s","eventType":"%s","eventVersion":1,"occurredAt":"%s",\
                 "producer":"customer-service","payload":{"customerId":"%s","userId":"%s",\
                 "email":"%s","status":"ACTIVE"}}\
                 """
-                        .formatted(
-                                UUID.randomUUID(),
-                                type,
-                                occurredAt,
-                                customerId,
-                                UUID.randomUUID(),
-                                email);
+                        .formatted(UUID.randomUUID(), type, occurredAt, customerId, userId, email);
         kafka.send("bank.customers", customerId.toString(), envelope).get(10, TimeUnit.SECONDS);
+    }
+
+    /** Insère directement un contact avec son userId. */
+    protected void insertContact(UUID customerId, UUID userId) {
+        jdbc.update(
+                "INSERT INTO customer_contacts (customer_id, user_id, email, demo, updated_at)"
+                        + " VALUES (?, ?, ?, FALSE, now())",
+                customerId,
+                userId,
+                "client-" + customerId + "@bankflow.test");
+    }
+
+    /** Insère directement une notification déjà envoyée, lue ou non. */
+    protected UUID insertNotification(UUID customerId, Instant createdAt, boolean read) {
+        var id = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO notifications (id, customer_id, event_id, type, subject, content,"
+                        + " status, attempts, next_attempt_at, read_at, created_at)"
+                        + " VALUES (?, ?, ?, 'DEPOSIT_COMPLETED', 'Sujet', 'Contenu', 'SENT', 1,"
+                        + " ?, ?, ?)",
+                id,
+                customerId,
+                UUID.randomUUID(),
+                java.sql.Timestamp.from(createdAt),
+                read ? java.sql.Timestamp.from(createdAt) : null,
+                java.sql.Timestamp.from(createdAt));
+        return id;
     }
 
     protected String depositMessage(UUID eventId, UUID accountId, UUID customerId) {

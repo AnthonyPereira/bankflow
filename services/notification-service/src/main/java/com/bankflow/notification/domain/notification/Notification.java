@@ -75,6 +75,13 @@ public class Notification {
         return notification;
     }
 
+    /** Marque la notification comme lue ; sans effet si elle l'est déjà. */
+    public void markRead(Instant now) {
+        if (readAt == null) {
+            readAt = now;
+        }
+    }
+
     public UUID getId() {
         return id;
     }
