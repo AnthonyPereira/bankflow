@@ -34,7 +34,14 @@ class OutboxPurgerIntegrationTests extends AuthApiTestSupport {
         int deleted = purger.purgeExpired();
 
         assertThat(deleted).isEqualTo(1);
-        List<UUID> remaining = jdbc.queryForList("SELECT id FROM outbox_events", UUID.class);
+        // Seules les lignes du test comptent : le rejeu au démarrage peut en écrire d'autres
+        List<UUID> remaining =
+                jdbc.queryForList(
+                        "SELECT id FROM outbox_events WHERE id IN (?, ?, ?)",
+                        UUID.class,
+                        old,
+                        recent,
+                        failed);
         assertThat(remaining).containsExactlyInAnyOrder(recent, failed).doesNotContain(old);
     }
 
