@@ -16,6 +16,9 @@ public class CustomerContact {
     @Column(name = "customer_id")
     private UUID customerId;
 
+    @Column(name = "user_id")
+    private UUID userId;
+
     @Column(nullable = false, length = 254)
     private String email;
 
@@ -29,6 +32,10 @@ public class CustomerContact {
 
     public UUID getCustomerId() {
         return customerId;
+    }
+
+    public UUID getUserId() {
+        return userId;
     }
 
     public String getEmail() {

@@ -55,6 +55,11 @@ bankflow:
     send-delay: ${NOTIFICATIONS_SEND_DELAY:5s}
     max-attempts: 8
     from: "BankFlow <no-reply@bankflow.local>"
+    # Flux SSE : le battement reste sous le read-timeout de 30 s de la Gateway
+    stream:
+      heartbeat: 25s
+      max-duration: 30m
+      max-connections: 500
   processed-events:
     # Événements traités gardés 30 jours, comme la rétention des topics
     retention: 30d

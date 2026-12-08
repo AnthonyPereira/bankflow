@@ -17,9 +17,11 @@ class ContactSynchronizerIntegrationTests extends NotificationTestSupport {
     @Test
     void unEvenementPlusAncienNeRemplacePasLEmail() {
         var customerId = UUID.randomUUID();
-        synchronizer.syncContact(customerId, "recent@bankflow.test", true, T1.plusSeconds(60));
+        var userId = UUID.randomUUID();
+        synchronizer.syncContact(
+                customerId, userId, "recent@bankflow.test", true, T1.plusSeconds(60));
 
-        synchronizer.syncContact(customerId, "ancien@bankflow.test", null, T1);
+        synchronizer.syncContact(customerId, userId, "ancien@bankflow.test", null, T1);
 
         var contact = contacts.findById(customerId).orElseThrow();
         assertThat(contact.getEmail()).isEqualTo("recent@bankflow.test");
@@ -29,14 +31,44 @@ class ContactSynchronizerIntegrationTests extends NotificationTestSupport {
     @Test
     void unEvenementPlusRecentRemplaceLEmailEtUnDemoAbsentEstConserve() {
         var customerId = UUID.randomUUID();
-        synchronizer.syncContact(customerId, "a@bankflow.test", true, T1);
+        var userId = UUID.randomUUID();
+        synchronizer.syncContact(customerId, userId, "a@bankflow.test", true, T1);
 
-        synchronizer.syncContact(customerId, "b@bankflow.test", null, T1.plusSeconds(1));
+        synchronizer.syncContact(customerId, userId, "b@bankflow.test", null, T1.plusSeconds(1));
 
         var contact = contacts.findById(customerId).orElseThrow();
         assertThat(contact.getEmail()).isEqualTo("b@bankflow.test");
         assertThat(contact.isDemo()).isTrue();
+        assertThat(contact.getUserId()).isEqualTo(userId);
         assertThat(contact.getUpdatedAt())
                 .isEqualTo(T1.plusSeconds(1).truncatedTo(ChronoUnit.MICROS));
+    }
+
+    @Test
+    void leUserIdEstEnregistreEtRetrouvable() {
+        var customerId = UUID.randomUUID();
+        var userId = UUID.randomUUID();
+
+        synchronizer.syncContact(customerId, userId, "u@bankflow.test", null, T1);
+
+        assertThat(contacts.findByUserId(userId).orElseThrow().getCustomerId())
+                .isEqualTo(customerId);
+    }
+
+    @Test
+    void uneLigneSansUserIdEstCompleteMemeParUnEvenementPlusAncien() {
+        var customerId = UUID.randomUUID();
+        var userId = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO customer_contacts (customer_id, email, demo, updated_at)"
+                        + " VALUES (?, 'ancienne@bankflow.test', FALSE, ?)",
+                customerId,
+                java.sql.Timestamp.from(T1.plusSeconds(60)));
+
+        synchronizer.syncContact(customerId, userId, "autre@bankflow.test", null, T1);
+
+        var contact = contacts.findById(customerId).orElseThrow();
+        assertThat(contact.getUserId()).isEqualTo(userId);
+        assertThat(contact.getEmail()).isEqualTo("ancienne@bankflow.test");
     }
 }

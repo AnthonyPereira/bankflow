@@ -48,12 +48,13 @@ class CustomerContactsConsumer {
         var occurredAt = EventEnvelopes.requireInstant(envelope, "occurredAt");
         var payload = envelope.path("payload");
         var customerId = EventEnvelopes.requireUuid(payload, "customerId");
+        var userId = EventEnvelopes.requireUuid(payload, "userId");
         var email = EventEnvelopes.requireText(payload, "email");
         if (email.length() > MAX_EMAIL_LENGTH) {
             throw new InvalidEventException("Champ email trop long");
         }
         var demo = payload.path("demo");
         synchronizer.syncContact(
-                customerId, email, demo.isBoolean() ? demo.asBoolean() : null, occurredAt);
+                customerId, userId, email, demo.isBoolean() ? demo.asBoolean() : null, occurredAt);
     }
 }
