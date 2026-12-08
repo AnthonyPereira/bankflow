@@ -78,7 +78,7 @@ Profils Spring : `dev` (défaut), `prod-sim` (serveur maison) et `test` (tests a
 
 ### Prochaines étapes
 
-1. Suivis faits sur `develop` (#105 et #106), à livrer avec la prochaine release : BF-008-11 (purge horaire des clés d'idempotence de plus de 24 h) et BF-009-10 (10 virements par minute et par utilisateur).
-2. MVP 3 : le [BACKLOG](BACKLOG.md) ne définit pas encore de jalon après la MVP 2. Le contenu (par exemple BF-010 et la suite, Notification et Analytics) est à cadrer avec l'utilisateur.
+1. Release `0.2.2` : regrouper les PR Dependabot ouvertes, puis livrer BF-008-11 et BF-009-10 (déjà sur `develop`).
+2. Feuille de route jusqu'à la `1.0.0` décidée le 2026-12-08 : jalons et décisions dans le [BACKLOG](BACKLOG.md) (`0.3.0` événements et notifications, `0.4.0` fraude, sagas et statistiques, `0.5.0` observabilité et flux, `1.0.0` finalisation), fraude bloquante et sagas dans l'[ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md), ajouts hors cahier des charges dans BF-024. Avant la `0.3.0`, demander à l'utilisateur `docker stats --no-stream` et `free -h` sur le serveur (8 Go).
 3. La CI ne se lance pas sur les PR vers `release/*` : il faut la lancer à la main (`gh workflow run ci.yml --ref <branche>`) avant de fusionner.
 4. Le run planifié de `deploy-platform` peut échouer sur une panne réseau du runner (téléchargement de `actions/checkout`) : relancer `Déploiement` à la main.

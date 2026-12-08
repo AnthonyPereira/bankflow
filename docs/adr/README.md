@@ -9,3 +9,4 @@
 | [ADR-005](ADR-005-role-administrateur.md) | Rôle de l'administrateur : un conseiller qui agit au nom des clients | Accepté | 2026-11-23 |
 | [ADR-006](ADR-006-comptabilite-coherence.md) | Comptabilité en partie double et cohérence des écritures | Accepté | 2026-11-23 |
 | [ADR-007](ADR-007-garde-fous-vitrine.md) | Garde-fous de la vitrine publique | Accepté | 2026-11-23 |
+| [ADR-008](ADR-008-fraude-bloquante-sagas.md) | Fraude bloquante et sagas | Accepté | 2026-12-08 |
