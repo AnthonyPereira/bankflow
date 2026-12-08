@@ -11,6 +11,8 @@ bankflow:
   idempotency:
     # Purge planifiée désactivée : les tests appellent la purge eux-mêmes
     purge-cron: "-"
+  processed-events:
+    purge-cron: "-"
   outbox:
     purge-cron: "-"
     poll-delay: 200ms

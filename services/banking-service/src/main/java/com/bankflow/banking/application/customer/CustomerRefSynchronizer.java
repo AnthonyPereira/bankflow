@@ -1,5 +1,6 @@
 package com.bankflow.banking.application.customer;
 
+import com.bankflow.banking.application.event.ProcessedEventRecorder;
 import com.bankflow.banking.domain.customer.CustomerRef;
 import com.bankflow.banking.domain.customer.CustomerRefRepository;
 import com.bankflow.banking.domain.customer.CustomerStatus;
@@ -20,14 +21,41 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomerRefSynchronizer {
 
     private static final Logger log = LoggerFactory.getLogger(CustomerRefSynchronizer.class);
+    private static final String CONSUMER_NAME = "banking-service";
 
     private final CustomerRefRepository customerRefs;
 
     private final ApplicationEventPublisher events;
 
-    CustomerRefSynchronizer(CustomerRefRepository customerRefs, ApplicationEventPublisher events) {
+    private final ProcessedEventRecorder processedEvents;
+
+    CustomerRefSynchronizer(
+            CustomerRefRepository customerRefs,
+            ApplicationEventPublisher events,
+            ProcessedEventRecorder processedEvents) {
         this.customerRefs = customerRefs;
         this.events = events;
+        this.processedEvents = processedEvents;
+    }
+
+    /**
+     * Un événement déjà traité (même {@code eventId}) est acquitté sans effet ; sinon il est
+     * appliqué dans la même transaction que sa marque.
+     */
+    @Transactional
+    public void syncCustomer(
+            UUID eventId,
+            UUID customerId,
+            UUID userId,
+            String email,
+            CustomerStatus status,
+            Boolean demo,
+            Instant occurredAt) {
+        if (!processedEvents.markProcessed(eventId, CONSUMER_NAME)) {
+            log.info("Événement client {} déjà traité", eventId);
+            return;
+        }
+        syncCustomer(customerId, userId, email, status, demo, occurredAt);
     }
 
     /**

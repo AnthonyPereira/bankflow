@@ -2,14 +2,12 @@ package com.bankflow.banking.infrastructure.kafka;
 
 import com.bankflow.banking.application.customer.CustomerRefSynchronizer;
 import com.bankflow.banking.domain.customer.CustomerStatus;
+import com.bankflow.banking.infrastructure.kafka.exception.InvalidEventException;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -18,15 +16,16 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tient {@code customer_refs} à jour à partir de {@code CustomerCreated} et {@code
- * CustomerUpdated}. Un message invalide est journalisé sans son contenu (données personnelles
- * possibles) puis ignoré : la partition n'est jamais bloquée.
+ * CustomerUpdated}. Un message inexploitable lève {@link InvalidEventException} : sans nouvelle
+ * tentative, il part en Dead Letter Topic {@code bank.customers.DLT} et ne bloque jamais la
+ * partition. Un événement déjà traité (même {@code eventId}) est acquitté sans effet.
  */
 @Component
 class CustomerEventsConsumer {
 
     static final String TOPIC = "bank.customers";
+    static final String GROUP_ID = "banking-service";
 
-    private static final Logger log = LoggerFactory.getLogger(CustomerEventsConsumer.class);
     private static final Set<String> HANDLED_TYPES = Set.of("CustomerCreated", "CustomerUpdated");
     private static final int MAX_EMAIL_LENGTH = 254;
 
@@ -38,74 +37,87 @@ class CustomerEventsConsumer {
         this.objectMapper = objectMapper;
     }
 
-    @KafkaListener(topics = TOPIC, groupId = "banking-service")
+    @KafkaListener(topics = TOPIC, groupId = GROUP_ID)
     void consumeCustomerEvent(String message) {
-        parseEvent(message)
-                .ifPresent(event ->
-                        synchronizer.syncCustomer(
-                                event.customerId(),
-                                event.userId(),
-                                event.email(),
-                                event.status(),
-                                event.demo(),
-                                event.occurredAt()));
+        var event = parseEvent(message);
+        synchronizer.syncCustomer(
+                event.eventId(),
+                event.customerId(),
+                event.userId(),
+                event.email(),
+                event.status(),
+                event.demo(),
+                event.occurredAt());
     }
 
-    private Optional<CustomerEvent> parseEvent(String message) {
+    private CustomerEvent parseEvent(String message) {
         if (message == null) {
-            log.warn("Message {} illisible ignoré", TOPIC);
-            return Optional.empty();
+            throw new InvalidEventException("message vide");
         }
+        JsonNode envelope;
         try {
-            var envelope = objectMapper.readTree(message);
-            var type = readText(envelope, "eventType");
-            if (type == null || !HANDLED_TYPES.contains(type)) {
-                log.warn("Événement {} de type inconnu ignoré", TOPIC);
-                return Optional.empty();
-            }
-            if (!envelope.path("eventVersion").isInt()
-                    || envelope.get("eventVersion").asInt() != 1) {
-                log.warn("Événement {} {} de version non gérée ignoré", TOPIC, type);
-                return Optional.empty();
-            }
-            return buildEvent(envelope.path("payload"), readOccurredAt(envelope), type);
-        } catch (JacksonException | IllegalArgumentException | DateTimeException exception) {
-            log.warn("Événement {} invalide ignoré", TOPIC);
-            return Optional.empty();
+            envelope = objectMapper.readTree(message);
+        } catch (JacksonException exception) {
+            throw new InvalidEventException("JSON illisible");
         }
+        var type = readText(envelope, "eventType");
+        if (type == null || !HANDLED_TYPES.contains(type)) {
+            throw new InvalidEventException("type d'événement inconnu");
+        }
+        if (!envelope.path("eventVersion").isInt() || envelope.get("eventVersion").asInt() != 1) {
+            throw new InvalidEventException("version d'événement non gérée");
+        }
+        var eventId = parseUuid(readText(envelope, "eventId"), "eventId");
+        return buildEvent(eventId, envelope.path("payload"), readOccurredAt(envelope));
     }
 
-    private Optional<CustomerEvent> buildEvent(JsonNode payload, Instant occurredAt, String type) {
-        var customerId = readText(payload, "customerId");
-        var userId = readText(payload, "userId");
+    private CustomerEvent buildEvent(UUID eventId, JsonNode payload, Instant occurredAt) {
+        var customerId = parseUuid(readText(payload, "customerId"), "customerId");
+        var userId = parseUuid(readText(payload, "userId"), "userId");
         var email = readText(payload, "email");
         var status = readText(payload, "status");
-        if (customerId == null
-                || userId == null
-                || email == null
-                || email.isBlank()
-                || email.length() > MAX_EMAIL_LENGTH
-                || status == null) {
-            log.warn("Événement {} {} incomplet ignoré", TOPIC, type);
-            return Optional.empty();
+        if (email == null || email.isBlank() || email.length() > MAX_EMAIL_LENGTH) {
+            throw new InvalidEventException("email invalide");
         }
-        return Optional.of(
-                new CustomerEvent(
-                        UUID.fromString(customerId),
-                        UUID.fromString(userId),
-                        email,
-                        CustomerStatus.valueOf(status),
-                        readDemo(payload),
-                        occurredAt));
+        if (status == null) {
+            throw new InvalidEventException("status absent");
+        }
+        try {
+            return new CustomerEvent(
+                    eventId,
+                    customerId,
+                    userId,
+                    email,
+                    CustomerStatus.valueOf(status),
+                    readDemo(payload),
+                    occurredAt);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidEventException("status invalide");
+        }
+    }
+
+    private static UUID parseUuid(String text, String field) {
+        if (text == null) {
+            throw new InvalidEventException(field + " absent");
+        }
+        try {
+            return UUID.fromString(text);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidEventException(field + " invalide");
+        }
     }
 
     /** Date de l'état publié, tronquée à la microseconde comme PostgreSQL. */
     private static Instant readOccurredAt(JsonNode envelope) {
         var text = readText(envelope, "occurredAt");
         if (text == null) {
-            throw new IllegalArgumentException("occurredAt absent");
+            throw new InvalidEventException("occurredAt absent");
         }
-        return Instant.parse(text).truncatedTo(ChronoUnit.MICROS);
+        try {
+            return Instant.parse(text).truncatedTo(ChronoUnit.MICROS);
+        } catch (DateTimeException exception) {
+            throw new InvalidEventException("occurredAt invalide");
+        }
     }
 
     /** Champ facultatif : absent ou non booléen, il vaut nul et la valeur connue est gardée. */
@@ -120,6 +132,7 @@ class CustomerEventsConsumer {
     }
 
     private record CustomerEvent(
+            UUID eventId,
             UUID customerId,
             UUID userId,
             String email,
