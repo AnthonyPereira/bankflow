@@ -1,0 +1,10 @@
+<a matIconButton routerLink="/notifications" [attr.aria-label]="label()">
+  <mat-icon
+    aria-hidden="true"
+    svgIcon="notifications"
+    matBadgeSize="small"
+    matBadgeColor="warn"
+    [matBadge]="badge()"
+    [matBadgeHidden]="unreadCount() === 0"
+  />
+</a>
