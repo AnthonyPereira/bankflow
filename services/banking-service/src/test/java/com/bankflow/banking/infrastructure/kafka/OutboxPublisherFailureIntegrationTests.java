@@ -1,0 +1,121 @@
+package com.bankflow.banking.infrastructure.kafka;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+import com.bankflow.banking.BankingApiTestSupport;
+import com.bankflow.banking.domain.customer.CustomerStatus;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.apache.kafka.common.KafkaException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+/** Quand Kafka est indisponible, l'événement reste dans l'outbox et il est retenté plus tard. */
+@TestPropertySource(properties = "bankflow.outbox.poll-delay=1h")
+class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
+
+    @MockitoBean private KafkaTemplate<String, String> kafkaTemplate;
+
+    @Autowired private OutboxPublisher publisher;
+    @Autowired private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void setUp() {
+        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+                .thenReturn(CompletableFuture.failedFuture(new KafkaException("indisponible")));
+        jdbc.update("DELETE FROM outbox_events");
+    }
+
+    private String createAccount() throws Exception {
+        var userId = UUID.randomUUID();
+        createCustomerRef(userId, CustomerStatus.ACTIVE);
+        var token = createToken(userId, CLIENT);
+        var account = parseJson(send("POST", "/accounts", token, "{\"currency\":\"EUR\"}"));
+        var accountId = account.get("id").asString();
+        deposit(token, accountId);
+        // Seul le dépôt reste : AccountCreated, de même clé, passerait avant lui
+        jdbc.update("DELETE FROM outbox_events WHERE event_type = 'AccountCreated'");
+        return accountId;
+    }
+
+    private void deposit(String token, String accountId) throws Exception {
+        var response =
+                send(
+                        "POST",
+                        "/accounts/" + accountId + "/deposits",
+                        token,
+                        "{\"amount\":\"10.00\"}");
+        assertThat(response.statusCode()).isEqualTo(201);
+    }
+
+    @Test
+    void unEchecLaisseLEvenementEnAttenteAvecUneProchaineTentative() throws Exception {
+        var accountId = createAccount();
+
+        int published = publisher.publishBatch();
+
+        assertThat(published).isZero();
+        var row =
+                jdbc.queryForMap(
+                        "SELECT status, attempts, next_attempt_at, last_error FROM outbox_events"
+                                + " WHERE event_type = 'DepositCompleted' AND message_key = ?",
+                        accountId);
+        assertThat(row.get("status")).isEqualTo("PENDING");
+        assertThat(row.get("attempts")).isEqualTo(1);
+        assertThat(((Timestamp) row.get("next_attempt_at")).toInstant()).isAfter(Instant.now());
+        assertThat((String) row.get("last_error")).contains("KafkaException");
+    }
+
+    @Test
+    void laDixiemeTentativeEnEchecPasseLEvenementEnFailed() throws Exception {
+        var accountId = createAccount();
+        publisher.publishBatch();
+        jdbc.update(
+                "UPDATE outbox_events SET attempts = 9, next_attempt_at = now()"
+                        + " WHERE event_type = 'DepositCompleted' AND message_key = ?",
+                accountId);
+
+        publisher.publishBatch();
+
+        var status =
+                jdbc.queryForObject(
+                        "SELECT status FROM outbox_events"
+                                + " WHERE event_type = 'DepositCompleted' AND message_key = ?",
+                        String.class,
+                        accountId);
+        assertThat(status).isEqualTo("FAILED");
+    }
+
+    @Test
+    void unEvenementDeLaMemeCleNEstPasTenteApresUnEchec() throws Exception {
+        var userId = UUID.randomUUID();
+        createCustomerRef(userId, CustomerStatus.ACTIVE);
+        var token = createToken(userId, CLIENT);
+        var accountId =
+                parseJson(send("POST", "/accounts", token, "{\"currency\":\"EUR\"}"))
+                        .get("id")
+                        .asString();
+        deposit(token, accountId);
+        deposit(token, accountId);
+
+        publisher.publishBatch();
+
+        // AccountCreated et les deux dépôts partagent la clé : seul le premier est tenté
+        var attempts =
+                jdbc.queryForList(
+                        "SELECT attempts FROM outbox_events WHERE message_key = ?"
+                                + " ORDER BY created_at",
+                        Integer.class,
+                        accountId);
+        assertThat(attempts).containsExactly(1, 0, 0);
+    }
+}

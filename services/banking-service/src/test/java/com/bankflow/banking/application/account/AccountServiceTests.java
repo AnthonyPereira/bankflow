@@ -14,6 +14,7 @@ import com.bankflow.banking.application.account.exception.AccountNotFoundExcepti
 import com.bankflow.banking.application.account.exception.AccountNumberUnavailableException;
 import com.bankflow.banking.application.account.exception.CustomerNotReadyException;
 import com.bankflow.banking.application.account.exception.CustomerSuspendedException;
+import com.bankflow.banking.application.outbox.BankingEvents;
 import com.bankflow.banking.domain.account.Account;
 import com.bankflow.banking.domain.account.AccountNumberGenerator;
 import com.bankflow.banking.domain.account.AccountRepository;
@@ -49,7 +50,8 @@ class AccountServiceTests {
                         customerRefs,
                         new AccountAccess(customerRefs),
                         new AccountNumberGenerator(new SecureRandom()),
-                        Clock.fixed(NOW, ZoneOffset.UTC));
+                        Clock.fixed(NOW, ZoneOffset.UTC),
+                        mock(BankingEvents.class));
         when(accounts.insertIfNumberFree(any(Account.class))).thenReturn(true);
     }
 
