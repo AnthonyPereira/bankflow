@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,8 +74,7 @@ public class NotificationMailer {
     /** Envoie un lot de notifications en attente et renvoie le nombre d'emails envoyés. */
     @Scheduled(fixedDelayString = "${bankflow.notifications.send-delay}")
     public int sendPending() {
-        var sent = transaction.execute(status -> sendBatch());
-        return sent == null ? 0 : sent;
+        return Objects.requireNonNullElse(transaction.execute(status -> sendBatch()), 0);
     }
 
     private int sendBatch() {
