@@ -1,0 +1,9 @@
+package com.bankflow.notification.domain.notification;
+
+/** Fait bancaire à l'origine d'une notification. */
+public enum NotificationType {
+    DEPOSIT_COMPLETED,
+    WITHDRAWAL_COMPLETED,
+    TRANSFER_SENT,
+    TRANSFER_RECEIVED
+}

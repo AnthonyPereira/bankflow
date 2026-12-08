@@ -1,0 +1,118 @@
+package com.bankflow.notification.infrastructure.kafka;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.bankflow.notification.NotificationTestSupport;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+
+class BankingEventsIntegrationTests extends NotificationTestSupport {
+
+    @Autowired
+    @Qualifier("kafkaContainer")
+    private org.testcontainers.kafka.KafkaContainer kafkaContainer;
+
+    @Test
+    void unDepotEnregistreUneNotificationPuisEnvoieLEmail() throws Exception {
+        var customerId = UUID.randomUUID();
+        var email = "depot-" + customerId + "@bankflow.test";
+        publishCustomer(customerId, email, T1, "CustomerCreated");
+        awaitTrue(() ->
+                jdbc.queryForObject(
+                                "SELECT count(*) FROM customer_contacts WHERE customer_id = ?",
+                                Integer.class,
+                                customerId)
+                        == 1);
+
+        var accountId = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                depositMessage(UUID.randomUUID(), accountId, customerId));
+
+        awaitTrue(() -> "SENT".equals(notificationStatus(customerId, "DEPOSIT_COMPLETED")));
+        awaitTrue(() -> mailSubjectsFor(email).contains("Dépôt de 150,00 EUR effectué"));
+    }
+
+    @Test
+    void leMemeMessagePublieDeuxFoisNeCreeQuUneNotification() throws Exception {
+        var customerId = UUID.randomUUID();
+        var accountId = UUID.randomUUID();
+        var message = depositMessage(UUID.randomUUID(), accountId, customerId);
+        send("bank.transactions", accountId.toString(), message);
+        send("bank.transactions", accountId.toString(), message);
+        awaitTrue(() -> countNotifications(customerId) >= 1);
+
+        // Marqueur : traité après les deux envois précédents (même partition)
+        var markerCustomer = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                depositMessage(UUID.randomUUID(), accountId, markerCustomer));
+        awaitTrue(() -> countNotifications(markerCustomer) == 1);
+
+        assertThat(countNotifications(customerId)).isEqualTo(1);
+    }
+
+    @Test
+    void unVirementNotifieLEmetteurEtLeBeneficiaire() throws Exception {
+        var source = UUID.randomUUID();
+        var destination = UUID.randomUUID();
+        send(
+                "bank.transfers",
+                UUID.randomUUID().toString(),
+                transferMessage(UUID.randomUUID(), source, destination));
+
+        awaitTrue(() -> notificationStatus(source, "TRANSFER_SENT") != null);
+        awaitTrue(() -> notificationStatus(destination, "TRANSFER_RECEIVED") != null);
+    }
+
+    @Test
+    void unMessageIllisibleVaEnDltEtLeSuivantEstTraite() throws Exception {
+        var key = UUID.randomUUID().toString();
+        var garbage = "pas du json {" + key;
+        send("bank.transactions", key, garbage);
+
+        var customerId = UUID.randomUUID();
+        var accountId = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                depositMessage(UUID.randomUUID(), accountId, customerId));
+
+        awaitTrue(() -> countNotifications(customerId) == 1);
+        awaitTrue(() -> readDlt("bank.transactions.DLT").contains(garbage));
+    }
+
+    private List<String> readDlt(String topic) {
+        var config =
+                Map.<String, Object>of(
+                        ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                        kafkaContainer.getBootstrapServers(),
+                        ConsumerConfig.GROUP_ID_CONFIG,
+                        "test-" + UUID.randomUUID(),
+                        ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                        "earliest",
+                        ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
+                        StringDeserializer.class,
+                        ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
+                        StringDeserializer.class);
+        try (var consumer = new KafkaConsumer<String, String>(config)) {
+            consumer.subscribe(List.of(topic));
+            var values = new ArrayList<String>();
+            for (int i = 0; i < 5; i++) {
+                consumer.poll(Duration.ofSeconds(1)).forEach(record -> values.add(record.value()));
+            }
+            return values;
+        }
+    }
+}

@@ -49,6 +49,17 @@ spring:
           audiences:
             - bankflow-api
 
+bankflow:
+  notifications:
+    # Envoi des emails en attente (Mailpit en local et sur le serveur, jamais exposé)
+    send-delay: ${NOTIFICATIONS_SEND_DELAY:5s}
+    max-attempts: 8
+    from: "BankFlow <no-reply@bankflow.local>"
+  processed-events:
+    # Événements traités gardés 30 jours, comme la rétention des topics
+    retention: 30d
+    purge-cron: "0 45 3 * * *"
+
 server:
   port: 8084
 
