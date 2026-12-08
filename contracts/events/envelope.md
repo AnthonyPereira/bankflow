@@ -4,7 +4,7 @@ Chaque message Kafka de BankFlow est un document JSON qui respecte cette envelop
 
 | Champ | Type | Obligatoire | Description |
 |---|---|---|---|
-| `eventId` | UUID | Oui | Identifiant unique de l'événement. Publié par une outbox (événements bancaires), il est **stable** : une republication garde le même `eventId`, sur lequel les consommateurs dédupliquent (ADR-009). Publié directement (`UserRegistered`, `CustomerCreated`, `CustomerUpdated`), un même fait peut être republié avec un nouvel `eventId` : les consommateurs dédupliquent alors sur la clé métier (ADR-004). |
+| `eventId` | UUID | Oui | Identifiant unique de l'événement. Tous les événements passent par une outbox : l'`eventId` est l'identifiant de la ligne d'outbox, donc **stable** lors d'une nouvelle tentative d'envoi, et les consommateurs dédupliquent dessus (ADR-009). Un rejeu de `UserRegistered` au démarrage crée de nouveaux événements, avec un nouvel `eventId` : les consommateurs sont aussi idempotents sur la clé métier (ADR-004). |
 | `eventType` | Texte | Oui | Nom de l'événement en PascalCase, par exemple `UserRegistered`. |
 | `eventVersion` | Entier ≥ 1 | Oui | Version du contrat du `payload`. |
 | `occurredAt` | Date ISO 8601 UTC | Oui | Moment où le fait métier s'est produit. |
