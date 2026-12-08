@@ -26,10 +26,21 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         enable.idempotence: true
-        # Une panne de Kafka ne doit pas bloquer longtemps une inscription
-        max.block.ms: 3000
+        # L'outbox attend l'accusé de réception : une panne de Kafka échoue vite et l'événement est retenté
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
 
 bankflow:
+  outbox:
+    # Publication des événements par l'outbox (ADR-009)
+    poll-delay: ${OUTBOX_POLL_DELAY:1s}
+    batch-size: 100
+    max-attempts: 10
+    send-timeout: 10s
+    # Purge nocturne des événements publiés depuis plus de 7 jours
+    retention: 7d
+    purge-cron: "0 30 3 * * *"
   events:
     # Republie UserRegistered pour tous les utilisateurs à chaque démarrage (rattrapage)
     replay-on-startup: ${EVENTS_REPLAY_ON_STARTUP:true}
