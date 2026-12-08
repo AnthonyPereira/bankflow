@@ -364,7 +364,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-011-04 — Reprise après échec : compteur de tentatives, backoff et statut `FAILED` après N tentatives, avec alerte
 - [x] BF-011-05 — Gérer la publication répétée (at-least-once) : `eventId` stable pour que les consommateurs dédupliquent
 - [x] BF-011-06 — Purger ou archiver les événements publiés anciens
-- [ ] BF-011-07 — Appliquer le pattern à l'Auth Service (`UserRegistered`) et au Customer Service si pertinent
+- [x] BF-011-07 — Appliquer le pattern à l'Auth Service (`UserRegistered`) et au Customer Service si pertinent
 - [ ] BF-011-08 — Documenter le pattern (schéma de séquence)
 
 ### Tests
@@ -389,9 +389,9 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-012-04 — Envoyer les emails via Mailpit (Spring Mail) avec des templates (Thymeleaf ou équivalent)
 - [x] BF-012-05 — Retenter l'envoi (job planifié avec backoff, statuts `SENT` et `FAILED`)
 - [x] BF-012-06 — Obtenir l'adresse email du destinataire (projection locale alimentée par `bank.customers` ou appel REST, à décider dans un ADR en limitant les données personnelles). Décidé : projection locale `customer_contacts` → voir [ADR-009](docs/adr/ADR-009-evenements-outbox-consommation.md)
-- [ ] BF-012-07 — `GET /notifications` : historique paginé du client courant
+- [x] BF-012-07 — `GET /notifications` : historique paginé du client courant
 - [ ] BF-012-08 — Ajouter Swagger et l'ajout au Docker Compose
-- [ ] BF-012-09 — Notifications dans l'application : `GET /notifications/stream` en Server-Sent Events, routé par la Gateway (jeton vérifié, flux limité au client courant), avec `PATCH /notifications/{id}/read` et un compteur de non-lues
+- [x] BF-012-09 — Notifications dans l'application : `GET /notifications/stream` en Server-Sent Events, routé par la Gateway (jeton vérifié, flux limité au client courant), avec `PATCH /notifications/{id}/read` et un compteur de non-lues
 - [x] BF-012-10 — En ligne, les emails partent vers un Mailpit interne, jamais exposé : aucun vrai email n'est envoyé
 
 ### Tests
@@ -419,7 +419,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-013-06 — Gérer les messages illisibles (poison pills) avec `ErrorHandlingDeserializer`
 - [x] BF-013-07 — Valider l'offset seulement après l'effet métier (ack manuel ou `AckMode.RECORD`)
 - [ ] BF-013-08 — Documenter une procédure de rejeu de la DLQ (runbook)
-- [ ] BF-013-09 — Généraliser à tous les consommateurs (Customer, Notification, Analytics & Fraud)
+- [ ] BF-013-09 — Généraliser à tous les consommateurs (Customer, Notification, Analytics & Fraud). Customer, Notification et Banking faits en 0.3.0 ; Analytics & Fraud avec la 0.4.0
 
 ### Tests
 - [ ] Test : un événement reçu deux fois ne produit qu'un seul effet métier
@@ -542,14 +542,14 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 ## BF-018 — Angular : notifications, statistiques et administration
 
 ### Tâches
-- [ ] BF-018-01 — Écran « Notifications » : historique paginé
+- [x] BF-018-01 — Écran « Notifications » : historique paginé
 - [ ] BF-018-02 — Écran « Statistiques » : graphiques des dépenses et revenus par période et par compte, et répartition (Chart.js / ng2-charts)
 - [ ] BF-018-03 — Écran admin « Clients » : liste paginée et filtrable, détail d'un client et de ses comptes → avancé en MVP 2, voir BF-017-08 (le reste, par exemple le filtre sur les alertes de fraude, reste ici)
 - [ ] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
 - [ ] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
 - [ ] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
 - [ ] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
-- [ ] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE)
+- [ ] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE). La cloche est livrée en 0.3.0 ; le reste vient avec la fraude bloquante (0.4.0)
 
 ### Tests
 - [ ] Tests Vitest des composants et services associés
