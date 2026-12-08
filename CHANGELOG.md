@@ -4,10 +4,16 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 
 ## [Non publié]
 
+## [0.2.2] — 2026-12-08
+
 ### Ajouté
 
 - **Purge des clés d'idempotence** (BF-008-11) : une tâche planifiée supprime toutes les heures les clés de plus de 24 h (`IDEMPOTENCY_RETENTION`). Une clé purgée pendant un rejeu est réservée de nouveau, au lieu de renvoyer une erreur 500.
 - **Limite des virements par utilisateur** (BF-009-10) : la Gateway accepte au plus 10 virements par minute et par utilisateur (`RATE_LIMIT_TRANSFERS_PER_USER_PER_MINUTE`), en plus de la limite de 30 par IP. Changer d'adresse IP ne permet plus de sonder des IBAN.
+
+### Modifié
+
+- **Dépendances** : Angular 22.3.2, Vitest 5.1.2, ESLint 10.16.0, typescript-eslint 8.74.0, bucket4j 8.23.0 (Gateway), images PostgreSQL, Node 26.14.0, eclipse-temurin et Mailpit 1.34.1, actions `setup-node` 7.2.0 et `sonarqube-scan-action` 8.5.1. Également Spotless 3.12.0, springdoc 3.2.1 et kafka-ui 1.5.1. #101 #121
 
 ## [0.2.1] — 2026-11-24
 
@@ -127,6 +133,7 @@ Première version publiée : **MVP 1, socle et première mise en ligne**. On peu
 - Seuls le frontend, la Gateway, l'Auth Service, PostgreSQL et Kafka sont déployés : les routes des quatre autres services répondent 503.
 - Le Customer Service, le Banking Service, le Notification Service et l'Analytics & Fraud Service ne sont que des squelettes sécurisés, sans fonctionnalité métier.
 
+[0.2.2]: https://github.com/AnthonyPereira/bankflow/releases/tag/v0.2.2
 [0.2.1]: https://github.com/AnthonyPereira/bankflow/releases/tag/v0.2.1
 [0.2.0]: https://github.com/AnthonyPereira/bankflow/releases/tag/v0.2.0
 [0.1.1]: https://github.com/AnthonyPereira/bankflow/releases/tag/v0.1.1
