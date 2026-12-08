@@ -48,6 +48,12 @@ spring:
           audiences:
             - bankflow-api
 
+bankflow:
+  processed-events:
+    # Événements traités gardés 30 jours, comme la rétention des topics
+    retention: 30d
+    purge-cron: "0 45 3 * * *"
+
 server:
   # Derrière la Gateway : reprend les en-têtes X-Forwarded-* (même configuration que le Banking Service)
   forward-headers-strategy: framework

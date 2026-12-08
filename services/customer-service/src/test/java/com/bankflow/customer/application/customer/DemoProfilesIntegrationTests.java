@@ -48,7 +48,8 @@ class DemoProfilesIntegrationTests extends CustomerApiTestSupport {
     void passerUnClientExistantEnDemonstrationRemplitSonProfilVide() {
         var customer = createCustomer(CLIENT_EMAIL, false);
 
-        registrationService.registerUser(customer.getUserId(), CLIENT_EMAIL, true);
+        registrationService.registerUser(
+                UUID.randomUUID(), customer.getUserId(), CLIENT_EMAIL, true);
 
         var stored = customerRepository.findById(customer.getId()).orElseThrow();
         assertThat(stored.getFirstName()).isEqualTo("Camille");
@@ -57,12 +58,12 @@ class DemoProfilesIntegrationTests extends CustomerApiTestSupport {
     @Test
     void unProfilDejaRempliNEstJamaisRemplace() {
         var userId = UUID.randomUUID();
-        registrationService.registerUser(userId, CLIENT_EMAIL, true);
+        registrationService.registerUser(UUID.randomUUID(), userId, CLIENT_EMAIL, true);
         var customer = customerRepository.findByUserId(userId).orElseThrow();
         customer.updateContact("Léa", null, null, null, Instant.now());
         customerRepository.saveAndFlush(customer);
 
-        registrationService.registerUser(userId, CLIENT_EMAIL, true);
+        registrationService.registerUser(UUID.randomUUID(), userId, CLIENT_EMAIL, true);
 
         var stored = customerRepository.findById(customer.getId()).orElseThrow();
         assertThat(stored.getFirstName()).isEqualTo("Léa");

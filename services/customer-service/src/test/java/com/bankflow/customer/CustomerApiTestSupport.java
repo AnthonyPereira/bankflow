@@ -113,7 +113,7 @@ public abstract class CustomerApiTestSupport {
      */
     protected Customer createCustomer(String email, boolean demo) {
         var userId = UUID.randomUUID();
-        registrationService.registerUser(userId, email, demo);
+        registrationService.registerUser(UUID.randomUUID(), userId, email, demo);
         return customerRepository.findByUserId(userId).orElseThrow();
     }
 

@@ -26,7 +26,8 @@ class CustomerEventsIntegrationTests extends CustomerApiTestSupport {
     void laRepublicationDUnEtatInchangeGardeLeMemeOccurredAtQueEnBase() {
         var customer = createCustomer(generateUniqueEmail(), false);
 
-        registrationService.registerUser(customer.getUserId(), customer.getEmail(), false);
+        registrationService.registerUser(
+                UUID.randomUUID(), customer.getUserId(), customer.getEmail(), false);
 
         var key = customer.getId().toString();
         var events = awaitEvents(TOPIC, key, "CustomerCreated", 2);
@@ -62,7 +63,8 @@ class CustomerEventsIntegrationTests extends CustomerApiTestSupport {
         var key = customer.getId().toString();
         awaitEvents(TOPIC, key, "CustomerUpdated", 1);
 
-        registrationService.registerUser(customer.getUserId(), customer.getEmail(), true);
+        registrationService.registerUser(
+                UUID.randomUUID(), customer.getUserId(), customer.getEmail(), true);
 
         var stored = customerRepository.findById(customer.getId()).orElseThrow();
         assertThat(stored.isDemo()).isTrue();
@@ -85,7 +87,10 @@ class CustomerEventsIntegrationTests extends CustomerApiTestSupport {
                         new TransactionTemplate(transactionManager)
                                 .executeWithoutResult(status -> {
                                     registrationService.registerUser(
-                                            userId, generateUniqueEmail(), false);
+                                            UUID.randomUUID(),
+                                            userId,
+                                            generateUniqueEmail(),
+                                            false);
                                     customerId[0] =
                                             customerRepository
                                                     .findByUserId(userId)
