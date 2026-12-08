@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { NotificationUiService } from '../notifications/notification-ui.service';
+import { NotificationStreamService } from '../../features/notifications/notification-stream.service';
 import { Shell, UNCONFIRMED_LOGOUT_MESSAGE } from './shell';
 
 @Component({ template: '<p>Page</p>' })
@@ -35,6 +36,8 @@ describe('Shell', () => {
         ]),
         { provide: AuthService, useValue: auth },
         { provide: NotificationUiService, useValue: notifications },
+        // La cloche n'ouvre aucun flux réseau dans ces tests.
+        { provide: NotificationStreamService, useValue: { unreadCount: signal(0) } },
         { provide: BreakpointObserver, useValue: breakpoints },
       ],
     });
@@ -104,6 +107,16 @@ describe('Shell', () => {
   it("ne propose pas « Mon profil » à l'administrateur, qui n'a pas de fiche client", async () => {
     await setup({ isAdmin: true });
     expect(screen.queryByRole('link', { name: 'Mon profil' })).toBeNull();
+  });
+
+  it('propose les notifications à un client : cloche et menu', async () => {
+    await setup();
+    expect(screen.getAllByRole('link', { name: /^Notifications/ })).toHaveLength(2);
+  });
+
+  it("ne propose pas les notifications à l'administrateur", async () => {
+    await setup({ isAdmin: true });
+    expect(screen.queryByRole('link', { name: /^Notifications/ })).toBeNull();
   });
 
   it('déconnecte puis renvoie vers la connexion', async () => {

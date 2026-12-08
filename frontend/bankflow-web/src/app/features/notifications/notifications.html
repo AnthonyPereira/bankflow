@@ -1,0 +1,57 @@
+<div class="heading">
+  <h1>Notifications</h1>
+  <button
+    matButton="outlined"
+    type="button"
+    [disabled]="unreadCount() === 0"
+    (click)="markAllRead()"
+  >
+    <mat-icon aria-hidden="true" svgIcon="done_all" />
+    Tout marquer comme lu
+  </button>
+</div>
+
+<section class="panel" aria-labelledby="list-title">
+  <h2 id="list-title">Vos notifications</h2>
+
+  @if (notifications.error()) {
+    <p role="alert">Les notifications n'ont pas pu être chargées.</p>
+    <button matButton="outlined" type="button" (click)="notifications.reload()">Réessayer</button>
+  } @else if (page(); as current) {
+    @if (current.content.length === 0) {
+      <p>Aucune notification pour le moment.</p>
+    } @else {
+      <ul class="list" [attr.aria-busy]="notifications.isLoading()">
+        @for (notification of current.content; track notification.id) {
+          <li class="item" [class.unread]="!notification.read">
+            <div class="text">
+              <p class="subject">{{ notification.subject }}</p>
+              <p>{{ notification.content }}</p>
+              <p class="date">{{ notification.createdAt | dateFr }}</p>
+            </div>
+            @if (!notification.read) {
+              <button
+                matButton
+                type="button"
+                [attr.aria-label]="'Marquer comme lu : ' + notification.subject"
+                (click)="markRead(notification)"
+              >
+                Marquer comme lu
+              </button>
+            }
+          </li>
+        }
+      </ul>
+      <app-pager
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize"
+        [totalElements]="current.totalElements"
+        [totalPages]="current.totalPages"
+        label="Pagination des notifications"
+        (pageChange)="changePage($event)"
+      />
+    }
+  } @else {
+    <mat-spinner diameter="32" aria-label="Chargement des notifications" />
+  }
+</section>

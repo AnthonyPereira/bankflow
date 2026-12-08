@@ -50,6 +50,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/transfer/transfer').then((m) => m.TransferPage),
       },
       {
+        path: 'notifications',
+        title: 'Notifications · BankFlow',
+        canActivate: [clientGuard],
+        loadComponent: () =>
+          import('./features/notifications/notifications').then((m) => m.Notifications),
+      },
+      {
         path: 'profil',
         title: 'Mon profil · BankFlow',
         canActivate: [clientGuard],

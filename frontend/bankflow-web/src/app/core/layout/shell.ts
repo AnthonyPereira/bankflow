@@ -17,6 +17,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, skip } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { NotificationBell } from '../../features/notifications/notification-bell';
 import { NotificationUiService } from '../notifications/notification-ui.service';
 import { getAccountsTitle, getOperationsTitle } from './navigation-labels';
 
@@ -32,6 +33,7 @@ export const UNCONFIRMED_LOGOUT_MESSAGE =
     MatListModule,
     MatSidenavModule,
     MatToolbarModule,
+    NotificationBell,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
