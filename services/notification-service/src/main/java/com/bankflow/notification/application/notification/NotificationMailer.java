@@ -1,0 +1,165 @@
+package com.bankflow.notification.application.notification;
+
+import jakarta.mail.MessagingException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
+
+/**
+ * Envoie les emails des notifications en attente, avec reprise espacée en cas d'échec. Les journaux
+ * ne citent jamais l'adresse ni le contenu.
+ */
+@Service
+public class NotificationMailer {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationMailer.class);
+
+    private static final int BATCH_SIZE = 50;
+    private static final Duration BASE_DELAY = Duration.ofSeconds(30);
+    private static final Duration MAX_DELAY = Duration.ofHours(1);
+    private static final int MAX_SHIFT = 20;
+
+    private static final String SELECT_PENDING =
+            """
+            SELECT n.id, n.subject, n.content, n.attempts, c.email
+            FROM notifications n
+            LEFT JOIN customer_contacts c ON c.customer_id = n.customer_id
+            WHERE n.status = 'PENDING' AND n.next_attempt_at <= ?
+            ORDER BY n.created_at
+            LIMIT %d
+            FOR UPDATE OF n SKIP LOCKED
+            """
+                    .formatted(BATCH_SIZE);
+
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate transaction;
+    private final JavaMailSender mailSender;
+    private final TemplateEngine templateEngine;
+    private final Clock clock;
+    private final String from;
+    private final int maxAttempts;
+
+    NotificationMailer(
+            JdbcTemplate jdbc,
+            TransactionTemplate transaction,
+            JavaMailSender mailSender,
+            TemplateEngine templateEngine,
+            Clock clock,
+            @Value("${bankflow.notifications.from}") String from,
+            @Value("${bankflow.notifications.max-attempts}") int maxAttempts) {
+        this.jdbc = jdbc;
+        this.transaction = transaction;
+        this.mailSender = mailSender;
+        this.templateEngine = templateEngine;
+        this.clock = clock;
+        this.from = from;
+        this.maxAttempts = maxAttempts;
+    }
+
+    /** Envoie un lot de notifications en attente et renvoie le nombre d'emails envoyés. */
+    @Scheduled(fixedDelayString = "${bankflow.notifications.send-delay}")
+    public int sendPending() {
+        var sent = transaction.execute(status -> sendBatch());
+        return sent == null ? 0 : sent;
+    }
+
+    private int sendBatch() {
+        var now = Instant.now(clock);
+        List<PendingNotification> pending =
+                jdbc.query(
+                        SELECT_PENDING,
+                        (rs, row) ->
+                                new PendingNotification(
+                                        rs.getObject("id", UUID.class),
+                                        rs.getString("subject"),
+                                        rs.getString("content"),
+                                        rs.getInt("attempts"),
+                                        rs.getString("email")),
+                        Timestamp.from(now));
+        int sent = 0;
+        for (var notification : pending) {
+            if (sendOne(notification, now)) {
+                sent++;
+            }
+        }
+        return sent;
+    }
+
+    private boolean sendOne(PendingNotification notification, Instant now) {
+        if (notification.email() == null) {
+            recordFailure(notification, now, "contact inconnu");
+            return false;
+        }
+        try {
+            send(notification);
+        } catch (RuntimeException | MessagingException exception) {
+            recordFailure(notification, now, exception.getClass().getName());
+            return false;
+        }
+        jdbc.update(
+                "UPDATE notifications SET status = 'SENT', sent_at = ? WHERE id = ?",
+                Timestamp.from(now),
+                notification.id());
+        return true;
+    }
+
+    private void send(PendingNotification notification) throws MessagingException {
+        var context = new Context();
+        context.setVariable("subject", notification.subject());
+        context.setVariable("content", notification.content());
+        var html = templateEngine.process("mail/notification", context);
+        var message = mailSender.createMimeMessage();
+        var helper = new MimeMessageHelper(message, "UTF-8");
+        helper.setFrom(from);
+        helper.setTo(notification.email());
+        helper.setSubject(notification.subject());
+        helper.setText(html, true);
+        mailSender.send(message);
+    }
+
+    private void recordFailure(PendingNotification notification, Instant now, String reason) {
+        int attempts = notification.attempts() + 1;
+        var delay = BASE_DELAY.multipliedBy(1L << Math.min(notification.attempts(), MAX_SHIFT));
+        if (delay.compareTo(MAX_DELAY) > 0) {
+            delay = MAX_DELAY;
+        }
+        var abandoned = attempts >= maxAttempts;
+        jdbc.update(
+                "UPDATE notifications SET status = ?, attempts = ?, next_attempt_at = ? WHERE id ="
+                        + " ?",
+                abandoned ? "FAILED" : "PENDING",
+                attempts,
+                Timestamp.from(now.plus(delay)),
+                notification.id());
+        if (abandoned) {
+            log.error(
+                    "Notification {} abandonnée après {} essais ({})",
+                    notification.id(),
+                    attempts,
+                    reason);
+        } else {
+            log.warn(
+                    "Envoi de la notification {} en échec (essai {}) : {}",
+                    notification.id(),
+                    attempts,
+                    reason);
+        }
+    }
+
+    private record PendingNotification(
+            UUID id, String subject, String content, int attempts, String email) {}
+}
