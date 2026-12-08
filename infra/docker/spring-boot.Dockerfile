@@ -32,6 +32,8 @@ printf 'GET /actuator/health/readiness HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
 grep -q '"status":"UP"' <&3
 SCRIPT
 USER bankflow
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+# Empreinte réduite pour le serveur maison (8 Go partagés) : GC série, pile et cache de code
+# plus petits ; le tas reste proportionnel à la limite mémoire du conteneur
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError"
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 CMD ["bash", "/app/healthcheck.sh"]
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
