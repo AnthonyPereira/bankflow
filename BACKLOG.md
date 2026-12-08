@@ -337,12 +337,12 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** contrats d'événements, choix des clés et ordre par partition.
 
 ### Tâches
-- [ ] BF-010-01 — Définir et versionner les contrats : `AccountCreated`, `AccountClosed`, `TransactionCompleted`, `TransferCompleted`, `DepositCompleted`, `WithdrawalCompleted`
-- [ ] BF-010-02 — Fixer le mapping événement → topic : comptes vers `bank.accounts`, virements vers `bank.transfers`, transactions, dépôts et retraits vers `bank.transactions` (à confirmer et documenter)
+- [x] BF-010-01 — Définir et versionner les contrats : `AccountCreated`, `AccountClosed`, `TransferCompleted`, `DepositCompleted`, `WithdrawalCompleted` (`TransactionCompleted` abandonné : il doublait les trois événements d'opération) → voir [ADR-009](docs/adr/ADR-009-evenements-outbox-consommation.md)
+- [x] BF-010-02 — Fixer le mapping événement → topic : comptes vers `bank.accounts`, virements vers `bank.transfers`, dépôts et retraits vers `bank.transactions` → `contracts/README.md`
 - [ ] BF-010-03 — Utiliser `accountId` comme clé de partition pour garantir l'ordre par compte
-- [ ] BF-010-04 — Garder un payload minimal sans données personnelles inutiles, et ajouter `customerId` lorsque les consommateurs en ont besoin
-- [ ] BF-010-05 — Publication directe dans un premier temps (pour illustrer le problème de double écriture qu'Outbox résout)
-- [ ] BF-010-06 — Documenter la politique de compatibilité (ajout de champ = compatible ; renommage ou suppression = nouvelle version)
+- [x] BF-010-04 — Garder un payload minimal sans données personnelles inutiles, et ajouter `customerId` lorsque les consommateurs en ont besoin
+- [x] BF-010-05 — ~~Publication directe dans un premier temps~~ : abandonné, le Banking Service publie directement via l'outbox ; le problème de double écriture est expliqué dans l'ADR-009 et visible dans les publishers directs du Customer et de l'Auth Service
+- [x] BF-010-06 — Documenter la politique de compatibilité (ajout de champ = compatible ; renommage ou suppression = nouvelle version)
 
 ### Tests
 - [ ] Test d'intégration : un virement publie `TransferCompleted` avec la bonne clé et la bonne enveloppe
@@ -388,7 +388,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-012-03 — Enregistrer la notification (`PENDING`) avant l'envoi, pour qu'une panne SMTP ne la fasse pas perdre
 - [ ] BF-012-04 — Envoyer les emails via Mailpit (Spring Mail) avec des templates (Thymeleaf ou équivalent)
 - [ ] BF-012-05 — Retenter l'envoi (job planifié avec backoff, statuts `SENT` et `FAILED`)
-- [ ] BF-012-06 — Obtenir l'adresse email du destinataire (projection locale alimentée par `bank.customers` ou appel REST, à décider dans un ADR en limitant les données personnelles)
+- [ ] BF-012-06 — Obtenir l'adresse email du destinataire (projection locale alimentée par `bank.customers` ou appel REST, à décider dans un ADR en limitant les données personnelles). Décidé : projection locale `customer_contacts` → voir [ADR-009](docs/adr/ADR-009-evenements-outbox-consommation.md)
 - [ ] BF-012-07 — `GET /notifications` : historique paginé du client courant
 - [ ] BF-012-08 — Ajouter Swagger et l'ajout au Docker Compose
 - [ ] BF-012-09 — Notifications dans l'application : `GET /notifications/stream` en Server-Sent Events, routé par la Gateway (jeton vérifié, flux limité au client courant), avec `PATCH /notifications/{id}/read` et un compteur de non-lues
