@@ -7,6 +7,7 @@ import com.bankflow.banking.application.account.exception.CustomerNotFoundExcept
 import com.bankflow.banking.application.account.exception.CustomerNotReadyException;
 import com.bankflow.banking.application.account.exception.CustomerSuspendedException;
 import com.bankflow.banking.application.account.model.AccountSummary;
+import com.bankflow.banking.application.outbox.BankingEvents;
 import com.bankflow.banking.domain.account.Account;
 import com.bankflow.banking.domain.account.AccountNumberGenerator;
 import com.bankflow.banking.domain.account.AccountRepository;
@@ -40,13 +41,16 @@ public class AccountService {
     private final AccountAccess access;
     private final AccountNumberGenerator numberGenerator;
     private final Clock clock;
+    private final BankingEvents events;
 
     AccountService(
             AccountRepository accounts,
             CustomerRefRepository customerRefs,
             AccountAccess access,
             AccountNumberGenerator numberGenerator,
-            Clock clock) {
+            Clock clock,
+            BankingEvents events) {
+        this.events = events;
         this.accounts = accounts;
         this.customerRefs = customerRefs;
         this.access = access;
@@ -88,7 +92,9 @@ public class AccountService {
         if (active >= Account.MAX_ACTIVE_PER_CUSTOMER) {
             throw new AccountLimitReachedException();
         }
-        return insertWithFreeNumber(customer.getCustomerId(), currency, label);
+        var account = insertWithFreeNumber(customer.getCustomerId(), currency, label);
+        events.accountCreated(account);
+        return account;
     }
 
     @Transactional(readOnly = true)
@@ -149,7 +155,9 @@ public class AccountService {
             throw new CustomerSuspendedException();
         }
         account.close(clock.instant());
-        return accounts.saveAndFlush(account);
+        var closed = accounts.saveAndFlush(account);
+        events.accountClosed(closed);
+        return closed;
     }
 
     /**
