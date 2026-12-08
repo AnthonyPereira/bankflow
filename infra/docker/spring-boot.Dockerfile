@@ -2,7 +2,7 @@
 # Image générique des services Spring Boot (BF-002-07).
 # Le contexte de build est le dossier du service : services/<service>.
 
-FROM eclipse-temurin:27-jdk@sha256:f67511a7888677dbc4fb64ee6f17f9237c24d2b110f65a61716a3b516b6b3fa8 AS build
+FROM eclipse-temurin:27-jdk@sha256:efb718e704212897cae823d91ac5cc9ce4597419c39449299faee2eadbc8294a AS build
 WORKDIR /build
 # Sans unzip, le wrapper Maven télécharge le .tar.gz au lieu du .zip, dont l'empreinte SHA-256 est
 # vérifiée (distributionSha256Sum) : unzip garde la même archive qu'en CI et sous Windows
@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/root/.m2 sh ./mvnw -B -ntp package -Dmaven.test.s
     && cp target/*.jar app.jar \
     && java -Djarmode=tools -jar app.jar extract --layers --destination /extracted
 
-FROM eclipse-temurin:27-jre@sha256:8f8cfda6393f63a029dbe83ceda4c19a31d268184662e96d9641f57afdaf870b
+FROM eclipse-temurin:27-jre@sha256:3c6bf5a5c6d9365435904811c1909a6e34a6a10e9244a77443eebc9291d4f0c7
 RUN groupadd --system --gid 10001 bankflow \
     && useradd --system --uid 10001 --gid bankflow --no-create-home bankflow
 WORKDIR /app
