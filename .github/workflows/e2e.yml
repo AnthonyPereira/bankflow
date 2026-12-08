@@ -33,7 +33,7 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
       - name: Dépendances
         working-directory: e2e
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Formatage
         working-directory: e2e
         run: npm run format:check
@@ -42,7 +42,7 @@ jobs:
         run: npm run typecheck
       - name: Navigateur
         working-directory: e2e
-        run: npx playwright install --with-deps chromium
+        run: npm run browsers
       - name: Tests
         working-directory: e2e
         run: npm test

@@ -16,7 +16,7 @@ docker compose --profile apps up -d --build
 ```bash
 cd e2e
 npm ci
-npx playwright install --with-deps chromium
+npm run browsers
 npm test
 ```
 

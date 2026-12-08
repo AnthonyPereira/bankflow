@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
+    "browsers": "playwright install --with-deps chromium",
     "typecheck": "tsc --noEmit -p .",
     "format:check": "prettier --check ."
   },
