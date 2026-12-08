@@ -2,6 +2,7 @@ package com.bankflow.customer.infrastructure.kafka;
 
 import com.bankflow.customer.application.customer.CustomerRegistrationService;
 import com.bankflow.customer.domain.customer.Customer;
+import com.bankflow.customer.infrastructure.kafka.exception.InvalidEventException;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
@@ -14,8 +15,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Crée les clients à partir de {@code UserRegistered}. Un message inexploitable est journalisé
- * (sans son contenu) puis ignoré : il ne doit jamais bloquer la partition (DLQ en BF-013).
+ * Crée les clients à partir de {@code UserRegistered}. Un message inexploitable lève {@link
+ * InvalidEventException} : sans nouvelle tentative, il part en Dead Letter Topic {@code
+ * bank.users.DLT} et ne bloque jamais la partition. Un événement déjà traité (même {@code eventId})
+ * est acquitté sans effet.
  */
 @Component
 class UserRegisteredConsumer {
@@ -38,55 +41,58 @@ class UserRegisteredConsumer {
     @KafkaListener(topics = TOPIC, groupId = GROUP_ID)
     void consume(ConsumerRecord<String, String> record) {
         var event = parse(record);
-        if (event == null) {
-            return;
-        }
         if (event.admin()) {
             // Un administrateur n'a jamais de dossier client : rien à créer ni à publier
             log.info("UserRegistered ignoré (compte administrateur)");
             return;
         }
         try {
-            registrationService.registerUser(event.userId(), event.email(), event.demo());
+            registrationService.registerUser(
+                    event.eventId(), event.userId(), event.email(), event.demo());
         } catch (DataIntegrityViolationException concurrentInsert) {
             // Un message concurrent a créé le client : la contrainte d'unicité a tranché, on rejoue
             // pour traiter ce message comme un client existant.
-            registrationService.registerUser(event.userId(), event.email(), event.demo());
+            registrationService.registerUser(
+                    event.eventId(), event.userId(), event.email(), event.demo());
         }
     }
 
     private ParsedEvent parse(ConsumerRecord<String, String> record) {
         if (record.value() == null) {
-            return skip(record, "message vide");
+            throw new InvalidEventException("message vide");
         }
         JsonNode envelope;
         try {
             envelope = objectMapper.readTree(record.value());
         } catch (JacksonException exception) {
-            return skip(record, "JSON illisible");
+            throw new InvalidEventException("JSON illisible");
         }
         if (!"UserRegistered".equals(envelope.path("eventType").asString(""))) {
-            return skip(record, "type d'événement inconnu");
+            throw new InvalidEventException("type d'événement inconnu");
         }
         if (envelope.path("eventVersion").asInt(-1) != 1) {
-            return skip(record, "version d'événement non gérée");
+            throw new InvalidEventException("version d'événement non gérée");
         }
+        var eventId = parseUuid(envelope.path("eventId").asString(""));
         var payload = envelope.path("payload");
         var userId = parseUuid(payload.path("userId").asString(""));
         var email = payload.path("email").asString("").strip();
         var demo = payload.path("demo");
+        if (eventId == null) {
+            throw new InvalidEventException("eventId invalide");
+        }
         if (userId == null) {
-            return skip(record, "userId invalide");
+            throw new InvalidEventException("userId invalide");
         }
         if (email.isEmpty() || email.length() > MAX_EMAIL_LENGTH) {
-            return skip(record, "email invalide");
+            throw new InvalidEventException("email invalide");
         }
         if (!demo.isMissingNode() && !demo.isNull() && !demo.isBoolean()) {
-            return skip(record, "demo invalide");
+            throw new InvalidEventException("demo invalide");
         }
         var admin = "ROLE_ADMIN".equals(payload.path("role").asString(""));
         return new ParsedEvent(
-                userId, Customer.normalizeEmail(email), demo.asBoolean(false), admin);
+                eventId, userId, Customer.normalizeEmail(email), demo.asBoolean(false), admin);
     }
 
     private static UUID parseUuid(String text) {
@@ -97,14 +103,6 @@ class UserRegisteredConsumer {
         }
     }
 
-    private static ParsedEvent skip(ConsumerRecord<String, String> record, String reason) {
-        log.warn(
-                "UserRegistered ignoré ({}) : partition {}, offset {}",
-                reason,
-                record.partition(),
-                record.offset());
-        return null;
-    }
-
-    private record ParsedEvent(UUID userId, String email, boolean demo, boolean admin) {}
+    private record ParsedEvent(
+            UUID eventId, UUID userId, String email, boolean demo, boolean admin) {}
 }

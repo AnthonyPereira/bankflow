@@ -3,6 +3,14 @@ spring:
   main:
     banner-mode: "off"
 
+bankflow:
+  processed-events:
+    purge-cron: "-"
+  kafka:
+    retry:
+      initial-interval-ms: 20
+      max-interval-ms: 100
+
 logging:
   level:
     com.bankflow: INFO

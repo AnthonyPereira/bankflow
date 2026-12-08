@@ -33,6 +33,11 @@ class TestcontainersConfiguration {
         return TopicBuilder.name("bank.users").partitions(1).replicas(1).build();
     }
 
+    @Bean("usersDeadLetterTopic")
+    NewTopic createUsersDeadLetterTopic() {
+        return TopicBuilder.name("bank.users.DLT").partitions(1).replicas(1).build();
+    }
+
     @Bean("customersTopic")
     NewTopic createCustomersTopic() {
         return TopicBuilder.name("bank.customers").partitions(1).replicas(1).build();

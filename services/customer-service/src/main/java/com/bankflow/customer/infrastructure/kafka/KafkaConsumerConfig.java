@@ -1,39 +1,75 @@
 package com.bankflow.customer.infrastructure.kafka;
 
+import com.bankflow.customer.infrastructure.kafka.exception.InvalidEventException;
+import java.time.DateTimeException;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.KafkaException;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.ConsumerRecordRecoverer;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
-import org.springframework.util.backoff.FixedBackOff;
+import org.springframework.util.backoff.ExponentialBackOff;
+import tools.jackson.core.JacksonException;
 
-/** Erreurs du consommateur : deux nouvelles tentatives, puis le message est abandonné. */
+/**
+ * Erreurs du consommateur : les erreurs permanentes partent directement en Dead Letter Topic
+ * ({@code <topic>.DLT}), les autres sont retentées 4 fois (1 s, 2 s, 4 s, 8 s) puis y partent
+ * aussi. Un message en DLT ne bloque jamais la partition.
+ */
 @Configuration(proxyBeanMethods = false)
 class KafkaConsumerConfig {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaConsumerConfig.class);
 
-    private static final long RETRY_INTERVAL_MS = 1000L;
-    private static final long MAX_RETRIES = 2L;
+    private static final int MAX_ATTEMPTS = 4;
+    private static final double MULTIPLIER = 2.0;
 
     /**
-     * Sans file de rejet (DLQ, lot BF-013), le message abandonné est journalisé sans sa valeur :
-     * elle contient des données personnelles. Seuls le topic, la partition, l'offset et le type
-     * d'exception sont écrits.
+     * Le journal n'écrit jamais la valeur du message, qui contient des données personnelles : seuls
+     * le topic, la partition, l'offset et le type de la cause racine sont écrits. Le journal du
+     * framework, qui pourrait citer la valeur, est descendu au niveau DEBUG.
      */
     @Bean("kafkaErrorHandler")
-    DefaultErrorHandler createErrorHandler() {
+    DefaultErrorHandler createErrorHandler(
+            KafkaTemplate<String, String> kafkaTemplate,
+            @Value("${bankflow.kafka.retry.initial-interval-ms:1000}") long initialIntervalMs,
+            @Value("${bankflow.kafka.retry.max-interval-ms:8000}") long maxIntervalMs) {
+        var publisher =
+                new DeadLetterPublishingRecoverer(
+                        kafkaTemplate,
+                        (record, exception) ->
+                                new TopicPartition(record.topic() + ".DLT", record.partition()));
         ConsumerRecordRecoverer recoverer =
-                (record, exception) ->
-                        log.error(
-                                "Message abandonné après plusieurs essais : topic {}, partition {},"
-                                        + " offset {}, exception {}",
-                                record.topic(),
-                                record.partition(),
-                                record.offset(),
-                                findRootCause(exception).getClass().getName());
-        return new DefaultErrorHandler(recoverer, new FixedBackOff(RETRY_INTERVAL_MS, MAX_RETRIES));
+                (record, exception) -> {
+                    logDeadLetter(record, exception);
+                    publisher.accept(record, exception);
+                };
+        var backOff = new ExponentialBackOff(initialIntervalMs, MULTIPLIER);
+        backOff.setMaxInterval(maxIntervalMs);
+        backOff.setMaxAttempts(MAX_ATTEMPTS);
+        var handler = new DefaultErrorHandler(recoverer, backOff);
+        handler.addNotRetryableExceptions(
+                InvalidEventException.class,
+                IllegalArgumentException.class,
+                JacksonException.class,
+                DateTimeException.class);
+        handler.setLogLevel(KafkaException.Level.DEBUG);
+        return handler;
+    }
+
+    private static void logDeadLetter(ConsumerRecord<?, ?> record, Exception exception) {
+        log.error(
+                "Message {}-{}@{} envoyé en DLT ({})",
+                record.topic(),
+                record.partition(),
+                record.offset(),
+                findRootCause(exception).getClass().getName());
     }
 
     private static Throwable findRootCause(Throwable exception) {
