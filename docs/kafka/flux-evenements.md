@@ -1,6 +1,6 @@
 # Flux d'événements Kafka
 
-État au 2026-11-24, version `0.2.0`. Seuls les topics `bank.users` et `bank.customers` sont utilisés. Les autres topics ([topics.md](topics.md)) existent, mais personne n'y publie encore. Le format des messages est décrit dans [contracts/events](../../contracts/events/envelope.md).
+État au 2026-12-08, version `0.3.0` en cours. Les topics `bank.users` et `bank.customers` sont publiés directement ; le Banking Service publie `bank.accounts`, `bank.transactions` et `bank.transfers` par une outbox (section ci-dessous). Aucun service ne consomme encore ces trois topics ([topics.md](topics.md)). Le format des messages est décrit dans [contracts/events](../../contracts/events/envelope.md).
 
 ## Vue d'ensemble
 
@@ -45,6 +45,19 @@ flowchart LR
     PUBC --> TC --> CONSC
 
     UNUSED[("bank.accounts · bank.transfers<br/>bank.transactions · bank.fraud-alerts<br/>créés, pas encore utilisés")]
+```
+
+## Banking Service : outbox
+
+Le Banking Service publie ses faits métier (comptes, dépôts, retraits, virements) par une Transactional Outbox ([ADR-009](../adr/ADR-009-evenements-outbox-consommation.md)). Le service métier écrit l'événement dans `outbox_events` dans la même transaction que l'opération : si elle est annulée, l'événement l'est aussi. `OutboxPublisher` lit chaque seconde un lot d'événements `PENDING` (`FOR UPDATE SKIP LOCKED`), les envoie en attendant l'accusé de Kafka, puis les marque `PUBLISHED`. En cas d'échec, la tentative suivante est repoussée de `min(2^n, 300)` secondes, et l'événement passe en `FAILED` après 10 tentatives. Les événements d'une même clé attendent le premier en échec, pour garder l'ordre par compte. `eventId` est l'identifiant de la ligne d'outbox, stable en cas de republication. Les événements publiés depuis plus de 7 jours sont purgés chaque nuit.
+
+```mermaid
+flowchart LR
+    SVC["AccountService<br/>OperationService<br/>TransferService"] -- "même transaction" --> OB[("outbox_events")]
+    OB --> PUB["OutboxPublisher<br/>toutes les secondes"]
+    PUB --> TA[("bank.accounts")]
+    PUB --> TT[("bank.transactions")]
+    PUB --> TR[("bank.transfers")]
 ```
 
 ## Inscription d'un client, pas à pas
