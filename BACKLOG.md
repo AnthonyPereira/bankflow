@@ -35,6 +35,7 @@
 | BF-021 | Architecture | Saga Pattern | P3 | BF-011 |
 | BF-022 | Optimisation | Kafka Streams | P3 | BF-015 |
 | BF-023 | Finalisation | Documentation, CI/CD et déploiement (déploiement avancé au jalon MVP 1) | P2 | tous |
+| BF-024 | Compléments | Bénéficiaires, relevés, tests E2E, visite guidée (hors cahier des charges) | P2 | BF-017, BF-021 |
 
 > **Note :** la CI de base (build et tests) peut démarrer dès BF-001 et s'enrichir au fil des lots. BF-023 la finalise.
 
@@ -46,10 +47,26 @@ L'application sera mise en ligne sur le serveur maison (portable Ubuntu avec Doc
 |---|---|---|---|
 | **MVP 1 : socle** (cible de la première mise en ligne) | `0.1.0` | BF-002, BF-003, BF-004, BF-005, BF-016 | Inscription, connexion et dashboard Angular |
 | **MVP 2 : bancaire** | `0.2.0` | MVP 1 + BF-006 à BF-009, BF-017 (dont BF-017-08, l'écran « Clients » de l'administrateur), le reste de BF-016 (10b, 11, 12b), BF-023-17 et les ADR-005 à ADR-007 | Clients, comptes, dépôts, retraits et virements |
+| **Remise à niveau** | `0.2.2` | BF-008-11, BF-009-10 et les mises à jour Dependabot regroupées | Rien de nouveau : purge des clés d'idempotence et limite de virements par utilisateur |
+| **MVP 3 : événements et notifications** | `0.3.0` | BF-010 à BF-013, BF-018-01, BF-024-03 (Playwright), BF-023-19 | Notifications en temps réel dans l'application |
+| **MVP 4 : fraude, sagas et statistiques** | `0.4.0` | BF-014, BF-015, BF-021, le reste de BF-018, BF-024-01 (bénéficiaires), BF-024-02 (relevés), BF-023-20 et l'[ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md) | Virements suspects en attente de validation, compte ouvert à l'inscription avec bonus, statistiques, alertes de fraude |
+| **MVP 5 : observabilité et flux** | `0.5.0` | BF-019, BF-020, BF-022, BF-023-21 | Dashboards Grafana publics en lecture seule |
+| **Version finale** | `1.0.0` | Le reste de BF-023, BF-024-04 (visite guidée) et la checklist de validation finale | Visite guidée de la démo, documentation complète |
 
 Au jalon MVP 1, on avance les tâches BF-023-05, BF-023-06 et BF-023-16 (images Docker, publication GHCR et déploiement). Ensuite, chaque release fusionnée dans `main` est déployée automatiquement : avec Gitflow, un lot terminé arrive d'abord sur `develop` et n'est mis en ligne qu'avec sa release (voir les jalons de `CONTRIBUTING.md`).
 
 Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (données de démonstration), BF-017-08 (écran « Clients » de l'administrateur, avancé depuis BF-018), BF-023-17 (mise en ligne des nouveaux services) et les [ADR-005](docs/adr/ADR-005-role-administrateur.md) (rôle de l'administrateur), [ADR-006](docs/adr/ADR-006-comptabilite-coherence.md) (comptabilité et cohérence) et [ADR-007](docs/adr/ADR-007-garde-fous-vitrine.md) (garde-fous de la vitrine), puis une revue de code complète de `release/0.2.0` avant la fusion dans `main`, comme pour la `0.1.0`.
+
+**Décisions pour la version finale (2026-12-08)** :
+- Livraison par étapes, chaque release étant mise en ligne (`0.3.0`, `0.4.0`, `0.5.0`, puis `1.0.0`), avec une revue de code complète de chaque `release/*`.
+- **Notifications** : affichées dans l'application en temps réel par SSE via la Gateway. Les emails partent vers un Mailpit interne, jamais exposé en ligne : aucun vrai email n'est envoyé.
+- **Fraude bloquante** : seule la règle `HIGH_AMOUNT` met un virement en attente de validation par l'administrateur, sans délai limite ; les autres règles créent une alerte après coup. `demo.admin` décide pour les clients de démonstration, et les virements de démo encore en attente sont refusés chaque nuit. Voir l'[ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md).
+- **Sagas** : virement contrôlé (virement suspect) et initialisation client (compte courant et bonus de bienvenue à l'inscription).
+- **Kafka Streams** remplace les règles de fraude sur fenêtre de temps ; `HIGH_AMOUNT` reste une règle classique.
+- **Grafana** est publié en lecture seule anonyme, avec des données techniques et agrégées uniquement. La modification de `deploy-platform` reste à faire sur demande explicite.
+- Les études de BF-023 (Kafka multi-broker, TLS/SASL/ACL, Avro et Schema Registry) donnent un ADR chacune, sans mise en œuvre.
+- Ajouts hors cahier des charges : BF-024 (bénéficiaires, relevés CSV/PDF, tests E2E Playwright, visite guidée).
+- Avant la `0.3.0`, mesurer la mémoire du serveur (8 Go) : `docker stats --no-stream` et `free -h`, à demander à l'utilisateur.
 
 ---
 
@@ -374,6 +391,8 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-012-06 — Obtenir l'adresse email du destinataire (projection locale alimentée par `bank.customers` ou appel REST, à décider dans un ADR en limitant les données personnelles)
 - [ ] BF-012-07 — `GET /notifications` : historique paginé du client courant
 - [ ] BF-012-08 — Ajouter Swagger et l'ajout au Docker Compose
+- [ ] BF-012-09 — Notifications dans l'application : `GET /notifications/stream` en Server-Sent Events, routé par la Gateway (jeton vérifié, flux limité au client courant), avec `PATCH /notifications/{id}/read` et un compteur de non-lues
+- [ ] BF-012-10 — En ligne, les emails partent vers un Mailpit interne, jamais exposé : aucun vrai email n'est envoyé
 
 ### Tests
 - [ ] Tests unitaires : construction du contenu et transitions de statut
@@ -382,6 +401,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ### Critères de validation
 - [ ] Notifications automatiques reçues dans Mailpit pour chaque opération
+- [ ] Une opération fait apparaître la notification dans l'application sans recharger la page
 
 ---
 
@@ -448,7 +468,9 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-015-04 — Règle `RAPID_SUCCESSION` : 5 opérations en moins de 2 minutes
 - [ ] BF-015-05 — Règle `CUMULATIVE_AMOUNT` : plus de 10 000 EUR sur une période courte
 - [ ] BF-015-06 — Stocker l'historique récent par client pour évaluer les fenêtres
-- [ ] BF-015-07 — Publier `FraudAlertDetected` sur `bank.fraud-alerts` (via Outbox), sans annuler le virement
+- [ ] BF-015-07 — Publier `FraudAlertDetected` sur `bank.fraud-alerts` (via Outbox). Les règles fenêtrées (`RAPID_SUCCESSION`, `CUMULATIVE_AMOUNT`) n'annulent pas le virement : elles créent seulement une alerte
+- [ ] BF-015-10 — Règle bloquante : `HIGH_AMOUNT` est évaluée **avant** l'exécution, et un virement suspect passe en attente de validation (saga de virement, BF-021-08) → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
+- [ ] BF-015-11 — API admin : `GET /analytics/fraud-reviews` (virements en attente) et `POST /analytics/fraud-reviews/{id}/decision` (`APPROVE` ou `REJECT`, motif obligatoire en cas de refus). `demo.admin` ne voit et ne décide que pour les clients de démonstration
 - [ ] BF-015-08 — API admin : `GET /analytics/fraud-alerts` (filtres) et `PATCH /analytics/fraud-alerts/{id}` (statut : OPEN, REVIEWED, DISMISSED)
 - [ ] BF-015-09 — Ajouter le contrat `FraudAlertDetected.v1.json`
 
@@ -458,6 +480,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ### Critères de validation
 - [ ] Les transactions suspectes sont détectées et consultables par l'administrateur
+- [ ] Un virement de plus de 5 000 EUR reste en attente, les fonds étant retenus, jusqu'à la décision de l'administrateur
 
 ---
 
@@ -525,6 +548,8 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
 - [ ] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
 - [ ] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
+- [ ] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
+- [ ] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE)
 
 ### Tests
 - [ ] Tests Vitest des composants et services associés
@@ -566,6 +591,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-020-04 — Exposer le lag des consumer groups (kafka-exporter ou métriques client)
 - [ ] BF-020-05 — Ajouter Prometheus au Docker Compose (scrape config)
 - [ ] BF-020-06 — Ajouter Grafana avec provisioning : dashboards « Santé des services », « Activité Kafka », « Transactions », « Erreurs et DLQ »
+- [ ] BF-020-11 — Publier Grafana en lecture seule anonyme (rôle `Viewer`, sans édition ni exploration), avec uniquement des métriques techniques et agrégées, aucune donnée client. Prometheus reste interne
 - [ ] BF-020-07 — Mettre en place des logs structurés JSON (date, niveau, service, `correlationId`, `transactionId`)
 - [ ] BF-020-08 — Propager le `correlationId` en HTTP et dans les en-têtes Kafka (MDC)
 - [ ] BF-020-09 — Masquer les données sensibles dans les logs (tokens, mots de passe, données bancaires)
@@ -582,16 +608,18 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ### Tâches
 - [ ] BF-021-01 — Étudier chorégraphie et orchestration, puis rédiger un ADR
-- [ ] BF-021-02 — Cas d'usage : initialisation client (`UserRegistered` → `CustomerCreated` → ouverture automatique d'un compte → `AccountCreated`)
+- [ ] BF-021-02 — Cas d'usage : initialisation client (`UserRegistered` → `CustomerCreated` → ouverture automatique d'un compte courant → `AccountCreated` → dépôt d'un bonus de bienvenue → `WelcomeBonusGranted`), le bonus étant une étape compensable de plus
 - [ ] BF-021-03 — Définir les états de la saga et sa persistance
 - [ ] BF-021-04 — Implémenter les actions de compensation (par exemple désactiver le profil ou l'utilisateur si l'ouverture de compte échoue)
 - [ ] BF-021-05 — Gérer les timeouts et les sagas bloquées
 - [ ] BF-021-06 — Ajouter les événements supplémentaires et documenter leurs contrats
 - [ ] BF-021-07 — Tests : chemin nominal, échec avec compensation, événements dupliqués
+- [ ] BF-021-08 — Cas d'usage : **virement contrôlé**. Un virement signalé par `HIGH_AMOUNT` passe en `PENDING_REVIEW` et son montant est retenu sur le compte source. La décision de l'administrateur l'exécute (`COMPLETED`) ou libère les fonds (`REJECTED`). L'attente n'a pas de délai limite → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
+- [ ] BF-021-09 — Vitrine : les virements de démonstration encore en `PENDING_REVIEW` sont refusés automatiquement chaque nuit, avec une notification au client
 
 ### Critères de validation
 - [ ] La saga démontre un chemin nominal et une compensation
-- [ ] Rappel du cahier des charges : un virement interne n'utilise pas de saga
+- [ ] Rappel du cahier des charges : un virement interne ordinaire n'utilise pas de saga (transaction locale) ; seul le virement suspect passe par la saga de virement contrôlé
 
 ---
 
@@ -601,7 +629,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ### Tâches
 - [ ] BF-022-01 — Introduire Kafka Streams dans l'Analytics & Fraud Service
-- [ ] BF-022-02 — Réécrire la règle `RAPID_SUCCESSION` avec des fenêtres temporelles (windowed count par client)
+- [ ] BF-022-02 — Réécrire la règle `RAPID_SUCCESSION` (elle remplace la version classique ; `HIGH_AMOUNT` reste une règle classique) avec des fenêtres temporelles (windowed count par client)
 - [ ] BF-022-03 — Réécrire la règle `CUMULATIVE_AMOUNT` avec une agrégation fenêtrée
 - [ ] BF-022-04 — (Optionnel) Calculer des statistiques temps réel via KTable et state stores
 - [ ] BF-022-05 — Utiliser `TopologyTestDriver` pour les tests
@@ -629,9 +657,9 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-023-10 — Catalogue des événements (`contracts/`) et des topics
 - [ ] BF-023-11 — ADR consolidés
 - [ ] BF-023-12 — Guide de démarrage et runbooks (DLQ, outbox bloquée, reset d'offsets)
-- [ ] BF-023-13 — Environnement « production simulée » : secrets externalisés, Kafka multi-broker et répliqué (étude), sauvegardes PostgreSQL
-- [ ] BF-023-14 — (Étude) Sécurité Kafka renforcée : TLS, SASL, ACL, comptes techniques distincts
-- [ ] BF-023-15 — (Étude) Avro et Schema Registry
+- [ ] BF-023-13 — Environnement « production simulée » : secrets externalisés, Kafka multi-broker et répliqué (étude, ADR seulement), sauvegardes PostgreSQL
+- [ ] BF-023-14 — (Étude, ADR seulement) Sécurité Kafka renforcée : TLS, SASL, ACL, comptes techniques distincts
+- [ ] BF-023-15 — (Étude, ADR seulement) Avro et Schema Registry
 
 ### Tâches — Déploiement sur le serveur maison (à avancer au jalon MVP 1)
 - [x] BF-023-16 — Déployer `main` sur le serveur maison (`https://bankflow.anthonypereira.dpdns.org`) :
@@ -651,9 +679,30 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 - [x] BF-023-18 — Gateway : déclarer `trusted-proxies` (adresses privées : `10.x`, `172.16-31.x`, `192.168.x`, `127.x`, `::1`, `fc..:`) pour que les en-têtes `X-Forwarded-*` envoyés par le front soient suivis. Critère : `POST /api/accounts` derrière le front renvoie un en-tête `Location` public (`http://localhost:8088/api/accounts/{id}` en local), avec un test d'intégration de la Gateway si possible
 
+- [ ] BF-023-19 — Mettre en ligne le Notification Service (`0.3.0`), après avoir mesuré la mémoire disponible sur le serveur
+- [ ] BF-023-20 — Mettre en ligne l'Analytics & Fraud Service (`0.4.0`)
+- [ ] BF-023-21 — Mettre en ligne Prometheus et Grafana (`0.5.0`), Grafana en lecture seule sous un chemin dédié (modification de `deploy-platform` sur demande explicite de l'utilisateur)
+
 ### Critères de validation — Déploiement
 - [ ] Un `git push` sur `main` met l'application à jour en ligne en moins de 5 minutes
 - [ ] Seuls le front et `/api` répondent depuis Internet
+
+---
+
+## BF-024 — Compléments de la version finale (hors cahier des charges)
+
+**Objectif fonctionnel :** rendre la vitrine plus complète et plus facile à découvrir.
+**Objectif pédagogique :** tests de bout en bout et génération de documents.
+
+### Tâches
+- [ ] BF-024-01 — Bénéficiaires (`0.4.0`) : carnet de bénéficiaires par client (libellé, IBAN fictif de la banque), CRUD avec contrôle d'appartenance, et choix d'un bénéficiaire dans le formulaire de virement
+- [ ] BF-024-02 — Relevés (`0.4.0`) : export de l'historique d'un compte sur une période, en CSV et en PDF, avec contrôle d'appartenance et période bornée
+- [ ] BF-024-03 — Tests E2E Playwright (`0.3.0`, enrichis à chaque release) : connexion, virement, virement suspect validé par l'administrateur, notifications ; lancés en CI sur la pile Docker Compose
+- [ ] BF-024-04 — Visite guidée (`1.0.0`) : page « Comment ça marche » qui présente l'architecture et permet de déclencher en direct une notification et une alerte de fraude avec les comptes de démonstration
+
+### Critères de validation
+- [ ] Les parcours E2E passent en CI
+- [ ] Un visiteur comprend l'architecture et voit un événement traverser les services depuis la visite guidée
 
 ---
 

@@ -67,11 +67,11 @@ git push origin main develop --tags
 |---|---|
 | `0.1.0` | **MVP 1, socle et première mise en ligne** : BF-001 à BF-005, BF-016 et le déploiement (BF-023-05, BF-023-06, BF-023-16) |
 | `0.2.0` | **MVP 2, cœur bancaire** : BF-006 à BF-009, BF-017 |
-| `0.3.0` | Événements fiables : BF-010 à BF-013 |
-| `0.4.0` | Analytics et fraude : BF-014, BF-015 |
-| `0.5.0` | Interface complémentaire (notifications, statistiques, administration) : BF-018 |
-| `0.6.0` | Fiabilité et monitoring : BF-019, BF-020 |
-| `1.0.0` | Saga, Kafka Streams, documentation et CI/CD : BF-021, BF-022, reste de BF-023, et validation finale |
+| `0.2.2` | Remise à niveau : BF-008-11, BF-009-10 et les mises à jour Dependabot |
+| `0.3.0` | **MVP 3, événements et notifications** : BF-010 à BF-013, BF-018-01, BF-024-03 (Playwright), BF-023-19 |
+| `0.4.0` | **MVP 4, fraude, sagas et statistiques** : BF-014, BF-015, BF-021, reste de BF-018, BF-024-01 et 02, BF-023-20 ([ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)) |
+| `0.5.0` | **MVP 5, observabilité et flux** : BF-019, BF-020, BF-022, BF-023-21 |
+| `1.0.0` | **Version finale** : reste de BF-023, BF-024-04 (visite guidée) et checklist de validation finale |
 
 ## 2. Messages de commit : Conventional Commits
 
