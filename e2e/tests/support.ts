@@ -10,7 +10,7 @@ export async function seConnecterEnClient(page: Page): Promise<void> {
 }
 
 /** Montant unique entre 1,01 et 9,99, en centimes entiers. */
-export function montantUnique(): { saisie: string; affiche: string } {
+export function genererMontantUnique(): { saisie: string; affiche: string } {
   const centimes = 101 + Math.floor(Math.random() * 899);
   const saisie = `${Math.floor(centimes / 100)},${String(centimes % 100).padStart(2, '0')}`;
   return { saisie, affiche: `${saisie} EUR` };

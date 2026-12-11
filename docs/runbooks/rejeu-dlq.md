@@ -4,7 +4,7 @@
 
 Un message arrive dans `<topic>.DLT` quand un consumer a échoué. Deux cas :
 - une erreur de format : le message part en DLT tout de suite ;
-- une erreur passagère (base injoignable, SMTP en panne) qui persiste après 4 nouvelles tentatives.
+- une erreur passagère (base injoignable, SMTP en panne) qui persiste après 10 nouvelles tentatives (environ 5 minutes).
 
 La DLT garde le message intact, avec la même clé et la même partition. Des en-têtes de diagnostic sont ajoutés : `kafka_dlt-exception-fqcn`, `kafka_dlt-exception-message`, `kafka_dlt-original-topic`, `kafka_dlt-original-partition` et `kafka_dlt-original-offset`.
 
@@ -65,3 +65,14 @@ docker exec -i bankflow-kafka /opt/kafka/bin/kafka-console-producer.sh \
 La DLT n'est pas vidée par le rejeu. Elle expire selon sa rétention (voir [topics.md](../kafka/topics.md)).
 
 Noter dans un ticket l'`eventId`, la cause et la date du rejeu.
+
+## Événement d'outbox en échec définitif
+
+Côté producteur, un événement que l'`OutboxPublisher` n'a pas pu publier après 10 tentatives passe en `FAILED` (log `en échec définitif`). Il bloque les événements suivants de la même clé, pour garder l'ordre. Après avoir corrigé la cause (Kafka, topic absent), le remettre en attente dans la base du service :
+
+```sql
+SELECT id, event_type, message_key, attempts, last_error FROM outbox_events WHERE status = 'FAILED';
+UPDATE outbox_events SET status = 'PENDING', attempts = 0, next_attempt_at = now() WHERE id = '<id>';
+```
+
+Un événement `FAILED` avec `last_error` d'une exception Jackson a un contenu illisible : ne pas le remettre en attente, mais le signaler comme un bug.

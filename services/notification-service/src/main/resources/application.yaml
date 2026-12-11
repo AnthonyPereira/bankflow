@@ -40,6 +40,11 @@ spring:
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
+    # Sans délai, un serveur SMTP qui ne répond plus bloquerait l'envoi indéfiniment
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   security:
     oauth2:
       resourceserver:
@@ -60,6 +65,7 @@ bankflow:
       heartbeat: 25s
       max-duration: 30m
       max-connections: 500
+      max-per-user: 5
   processed-events:
     # Événements traités gardés 30 jours, comme la rétention des topics
     retention: 30d

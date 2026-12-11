@@ -49,7 +49,7 @@ flowchart LR
 
 ## Banking Service : outbox
 
-Le Banking Service publie ses faits métier (comptes, dépôts, retraits, virements) par une Transactional Outbox ([ADR-009](../adr/ADR-009-evenements-outbox-consommation.md)). Le service métier écrit l'événement dans `outbox_events` dans la même transaction que l'opération : si elle est annulée, l'événement l'est aussi. `OutboxPublisher` lit chaque seconde un lot d'événements `PENDING` (`FOR UPDATE SKIP LOCKED`), les envoie en attendant l'accusé de Kafka, puis les marque `PUBLISHED`. En cas d'échec, la tentative suivante est repoussée de `min(2^n, 300)` secondes, et l'événement passe en `FAILED` après 10 tentatives. Les événements d'une même clé attendent le premier en échec, pour garder l'ordre par compte. `eventId` est l'identifiant de la ligne d'outbox, stable en cas de republication. Les événements publiés depuis plus de 7 jours sont purgés chaque nuit.
+Le Banking Service publie ses faits métier (comptes, dépôts, retraits, virements) par une Transactional Outbox ([ADR-009](../adr/ADR-009-evenements-outbox-consommation.md)). Le service métier écrit l'événement dans `outbox_events` dans la même transaction que l'opération : si elle est annulée, l'événement l'est aussi. `OutboxPublisher` lit chaque seconde un lot d'événements `PENDING` (`FOR UPDATE SKIP LOCKED`), les envoie en attendant l'accusé de Kafka, puis les marque `PUBLISHED`. En cas d'échec, la tentative suivante est repoussée de `min(2^n, 300)` secondes, et l'événement passe en `FAILED` après 10 tentatives. Le lot s'arrête au premier échec, car Kafka est alors probablement indisponible. Tant qu'un événement attend sa reprise ou reste `FAILED`, les suivants de la même clé ne partent pas, même d'un lot à l'autre : l'ordre par compte est garanti, avec une seule instance du service. Un événement `FAILED` se reprend à la main ([runbook](../runbooks/rejeu-dlq.md#événement-doutbox-en-échec-définitif)). `eventId` est l'identifiant de la ligne d'outbox, stable en cas de republication. Les événements publiés depuis plus de 7 jours sont purgés chaque nuit.
 
 ```mermaid
 flowchart LR
@@ -137,9 +137,9 @@ sequenceDiagram
 
 | Service | Erreur passagère | Erreur de format |
 |---|---|---|
-| Customer Service | 4 nouvelles tentatives (1 s, 2 s, 4 s, 8 s), puis `bank.users.DLT` | Envoi immédiat en `bank.users.DLT` |
-| Banking Service | 4 nouvelles tentatives (1 s, 2 s, 4 s, 8 s), puis `bank.customers.DLT` | Envoi immédiat en `bank.customers.DLT` |
-| Notification Service | 4 nouvelles tentatives (1 s, 2 s, 4 s, 8 s), puis `bank.transactions.DLT`, `bank.transfers.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
+| Customer Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.users.DLT` | Envoi immédiat en `bank.users.DLT` |
+| Banking Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.customers.DLT` | Envoi immédiat en `bank.customers.DLT` |
+| Notification Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
 
 Les trois consumers sont idempotents sur `eventId` (table `processed_events`). Pour rejouer une DLT, voir le [runbook de rejeu](../runbooks/rejeu-dlq.md).
 

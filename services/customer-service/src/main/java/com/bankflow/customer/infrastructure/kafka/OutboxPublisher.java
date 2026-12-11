@@ -4,7 +4,6 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
@@ -19,13 +18,16 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
  * Publie les événements de l'outbox sur Kafka (ADR-009). Un lot est lu avec {@code FOR UPDATE SKIP
  * LOCKED}, chaque événement est envoyé en attendant l'accusé de réception, puis marqué publié. Un
- * événement en échec est retenté avec un délai croissant ; les suivants de la même clé attendent,
- * pour garder l'ordre par clé.
+ * événement en échec est retenté avec un délai croissant, et le lot s'arrête aussitôt : Kafka est
+ * probablement indisponible. Tant qu'un événement attend sa reprise, ou reste en échec définitif
+ * ({@code FAILED}), les suivants de la même clé ne partent pas, même d'un lot à l'autre : l'ordre
+ * par clé est garanti. Cette garantie suppose une seule instance du service.
  */
 @Component
 public class OutboxPublisher {
@@ -84,13 +86,21 @@ public class OutboxPublisher {
             int attempts) {}
 
     private int publishPending() {
+        var now = Timestamp.from(clock.instant());
         List<Pending> pending =
                 jdbc.query(
-                        "SELECT id, event_type, event_version, topic, message_key,"
-                                + " payload::text AS payload, occurred_at, attempts"
-                                + " FROM outbox_events"
-                                + " WHERE status = 'PENDING' AND next_attempt_at <= ?"
-                                + " ORDER BY created_at LIMIT ? FOR UPDATE SKIP LOCKED",
+                        "SELECT e.id, e.event_type, e.event_version, e.topic, e.message_key,"
+                                + " e.payload::text AS payload, e.occurred_at, e.attempts"
+                                + " FROM outbox_events e"
+                                + " WHERE e.status = 'PENDING' AND e.next_attempt_at <= ?"
+                                // Un antérieur de même clé, en attente ou FAILED, bloque les
+                                // suivants
+                                + " AND NOT EXISTS (SELECT 1 FROM outbox_events o"
+                                + " WHERE o.topic = e.topic AND o.message_key = e.message_key"
+                                + " AND o.created_at < e.created_at"
+                                + " AND (o.status = 'FAILED' OR (o.status = 'PENDING'"
+                                + " AND o.next_attempt_at > ?)))"
+                                + " ORDER BY e.created_at LIMIT ? FOR UPDATE OF e SKIP LOCKED",
                         (rs, row) ->
                                 new Pending(
                                         rs.getObject("id", UUID.class),
@@ -101,34 +111,43 @@ public class OutboxPublisher {
                                         rs.getString("payload"),
                                         rs.getTimestamp("occurred_at").toInstant(),
                                         rs.getInt("attempts")),
-                        Timestamp.from(clock.instant()),
+                        now,
+                        now,
                         batchSize);
-        var failedKeys = new HashSet<String>();
         int published = 0;
         for (var event : pending) {
-            if (failedKeys.contains(event.key())) {
+            String json;
+            try {
+                json = buildEnvelope(event);
+            } catch (JacksonException exception) {
+                // Erreur permanente : inutile de retenter
+                markFailed(event, exception);
                 continue;
             }
             try {
-                send(event);
-                jdbc.update(
-                        "UPDATE outbox_events SET status = 'PUBLISHED', published_at = ?,"
-                                + " last_error = NULL WHERE id = ?",
-                        Timestamp.from(clock.instant()),
-                        event.id());
-                published++;
+                kafkaTemplate
+                        .send(event.topic(), event.key(), json)
+                        .get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (InterruptedException exception) {
+                // Arrêt du service : la tentative ne compte pas
+                Thread.currentThread().interrupt();
+                break;
             } catch (Exception exception) {
-                if (exception instanceof InterruptedException) {
-                    Thread.currentThread().interrupt();
-                }
-                failedKeys.add(event.key());
+                // Kafka est probablement indisponible : le reste du lot attend le prochain passage
                 recordFailure(event, exception);
+                break;
             }
+            jdbc.update(
+                    "UPDATE outbox_events SET status = 'PUBLISHED', published_at = ?,"
+                            + " last_error = NULL WHERE id = ?",
+                    Timestamp.from(clock.instant()),
+                    event.id());
+            published++;
         }
         return published;
     }
 
-    private void send(Pending event) throws Exception {
+    private String buildEnvelope(Pending event) {
         var envelope = new LinkedHashMap<String, Object>();
         envelope.put("eventId", event.id().toString());
         envelope.put("eventType", event.eventType());
@@ -136,25 +155,32 @@ public class OutboxPublisher {
         envelope.put("occurredAt", event.occurredAt().toString());
         envelope.put("producer", PRODUCER);
         envelope.put("payload", objectMapper.readTree(event.payload()));
-        var json = objectMapper.writeValueAsString(envelope);
-        kafkaTemplate
-                .send(event.topic(), event.key(), json)
-                .get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
+        return objectMapper.writeValueAsString(envelope);
+    }
+
+    private void markFailed(Pending event, Exception exception) {
+        int attempts = event.attempts() + 1;
+        jdbc.update(
+                "UPDATE outbox_events SET status = 'FAILED', attempts = ?, last_error = ?"
+                        + " WHERE id = ?",
+                attempts,
+                describeError(exception),
+                event.id());
+        log.error(
+                "Événement {} ({}) en échec définitif : contenu illisible",
+                event.id(),
+                event.eventType());
     }
 
     private void recordFailure(Pending event, Exception exception) {
         var cause = exception.getCause() != null ? exception.getCause() : exception;
-        var errorName = cause.getClass().getName();
-        if (errorName.length() > MAX_ERROR_LENGTH) {
-            errorName = errorName.substring(0, MAX_ERROR_LENGTH);
-        }
         int attempts = event.attempts() + 1;
         if (attempts >= maxAttempts) {
             jdbc.update(
                     "UPDATE outbox_events SET status = 'FAILED', attempts = ?, last_error = ?"
                             + " WHERE id = ?",
                     attempts,
-                    errorName,
+                    describeError(exception),
                     event.id());
             log.error(
                     "Événement {} ({}) en échec définitif après {} tentatives",
@@ -169,7 +195,7 @@ public class OutboxPublisher {
                         + " WHERE id = ?",
                 attempts,
                 Timestamp.from(clock.instant().plusSeconds(delay)),
-                errorName,
+                describeError(exception),
                 event.id());
         log.warn(
                 "Événement {} ({}) non publié, tentative {} : {}",
@@ -177,5 +203,14 @@ public class OutboxPublisher {
                 event.eventType(),
                 attempts,
                 cause.getClass().getSimpleName());
+    }
+
+    private static String describeError(Exception exception) {
+        var cause = exception.getCause() != null ? exception.getCause() : exception;
+        var errorName = cause.getClass().getName();
+        if (errorName.length() > MAX_ERROR_LENGTH) {
+            errorName = errorName.substring(0, MAX_ERROR_LENGTH);
+        }
+        return errorName;
     }
 }
