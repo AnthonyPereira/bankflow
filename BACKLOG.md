@@ -345,10 +345,10 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-010-06 — Documenter la politique de compatibilité (ajout de champ = compatible ; renommage ou suppression = nouvelle version)
 
 ### Tests
-- [ ] Test d'intégration : un virement publie `TransferCompleted` avec la bonne clé et la bonne enveloppe
+- [x] Test d'intégration : un virement publie `TransferCompleted` avec la bonne clé et la bonne enveloppe → `BankingEventsIntegrationTests`
 
 ### Critères de validation
-- [ ] Les événements sont visibles dans Kafka UI et leurs contrats sont documentés dans `contracts/`
+- [x] Les événements sont visibles dans Kafka UI et leurs contrats sont documentés dans `contracts/`
 
 ---
 
@@ -365,15 +365,15 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-011-05 — Gérer la publication répétée (at-least-once) : `eventId` stable pour que les consommateurs dédupliquent
 - [x] BF-011-06 — Purger ou archiver les événements publiés anciens
 - [x] BF-011-07 — Appliquer le pattern à l'Auth Service (`UserRegistered`) et au Customer Service si pertinent
-- [ ] BF-011-08 — Documenter le pattern (schéma de séquence)
+- [x] BF-011-08 — Documenter le pattern (schéma de séquence) → [flux d'événements](docs/kafka/flux-evenements.md)
 
 ### Tests
-- [ ] Test d'intégration : un rollback métier n'écrit aucun événement dans l'outbox
-- [ ] Test : Kafka indisponible, les événements restent `PENDING` puis sont publiés au retour de Kafka
-- [ ] Test : un crash après l'envoi mais avant le marquage provoque une republication avec le même `eventId`
+- [x] Test d'intégration : un rollback métier n'écrit aucun événement dans l'outbox → un retrait refusé (Banking) et une inscription refusée (Auth) n'écrivent rien
+- [x] Test : Kafka indisponible, les événements restent `PENDING` puis sont publiés au retour de Kafka → `OutboxPublisherFailureIntegrationTests`
+- [x] Test : un crash après l'envoi mais avant le marquage provoque une republication avec le même `eventId` → `OutboxPublisherRedeliveryIntegrationTests`
 
 ### Critères de validation
-- [ ] Aucun événement n'est perdu en cas d'indisponibilité de Kafka
+- [x] Aucun événement n'est perdu en cas d'indisponibilité de Kafka
 
 ---
 
@@ -384,24 +384,24 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ### Tâches
 - [x] BF-012-01 — Migration : table `notifications` (`customer_id`, `event_id`, `type`, `subject`, `content`, `status`, `attempts`, `created_at`, `sent_at`)
-- [ ] BF-012-02 — Consumers : `TransferCompleted` (bank.transfers), `DepositCompleted` et `WithdrawalCompleted` (bank.transactions), `FraudAlertDetected` (bank.fraud-alerts)
+- [x] BF-012-02 — Consumers : `TransferCompleted` (bank.transfers), `DepositCompleted` et `WithdrawalCompleted` (bank.transactions). `FraudAlertDetected` (bank.fraud-alerts) viendra avec l'Analytics & Fraud Service (0.4.0)
 - [x] BF-012-03 — Enregistrer la notification (`PENDING`) avant l'envoi, pour qu'une panne SMTP ne la fasse pas perdre
 - [x] BF-012-04 — Envoyer les emails via Mailpit (Spring Mail) avec des templates (Thymeleaf ou équivalent)
 - [x] BF-012-05 — Retenter l'envoi (job planifié avec backoff, statuts `SENT` et `FAILED`)
 - [x] BF-012-06 — Obtenir l'adresse email du destinataire (projection locale alimentée par `bank.customers` ou appel REST, à décider dans un ADR en limitant les données personnelles). Décidé : projection locale `customer_contacts` → voir [ADR-009](docs/adr/ADR-009-evenements-outbox-consommation.md)
 - [x] BF-012-07 — `GET /notifications` : historique paginé du client courant
-- [ ] BF-012-08 — Ajouter Swagger et l'ajout au Docker Compose
+- [x] BF-012-08 — Ajouter Swagger et l'ajout au Docker Compose
 - [x] BF-012-09 — Notifications dans l'application : `GET /notifications/stream` en Server-Sent Events, routé par la Gateway (jeton vérifié, flux limité au client courant), avec `PATCH /notifications/{id}/read` et un compteur de non-lues
 - [x] BF-012-10 — En ligne, les emails partent vers un Mailpit interne, jamais exposé : aucun vrai email n'est envoyé
 
 ### Tests
-- [ ] Tests unitaires : construction du contenu et transitions de statut
-- [ ] Test d'intégration : un événement produit un email visible dans Mailpit
-- [ ] Test : SMTP coupé, la notification reste `PENDING` puis passe à `SENT` après le retour du SMTP
+- [x] Tests unitaires : construction du contenu et transitions de statut → `NotificationServiceTests`, `NotificationTests`
+- [x] Test d'intégration : un événement produit un email visible dans Mailpit
+- [x] Test : SMTP coupé, la notification reste `PENDING` puis passe à `SENT` après le retour du SMTP → `NotificationMailerSmtpOutageIntegrationTests`
 
 ### Critères de validation
-- [ ] Notifications automatiques reçues dans Mailpit pour chaque opération
-- [ ] Une opération fait apparaître la notification dans l'application sans recharger la page
+- [x] Notifications automatiques reçues dans Mailpit pour chaque opération
+- [x] Une opération fait apparaître la notification dans l'application sans recharger la page → parcours E2E `notifications.spec.ts`
 
 ---
 
@@ -418,16 +418,16 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-013-05 — Créer les Dead Letter Topics (`<topic>.DLT`) avec des en-têtes de diagnostic
 - [x] BF-013-06 — Gérer les messages illisibles (poison pills) avec `ErrorHandlingDeserializer`
 - [x] BF-013-07 — Valider l'offset seulement après l'effet métier (ack manuel ou `AckMode.RECORD`)
-- [ ] BF-013-08 — Documenter une procédure de rejeu de la DLQ (runbook)
+- [x] BF-013-08 — Documenter une procédure de rejeu de la DLQ (runbook) → [rejeu d'une DLT](docs/runbooks/rejeu-dlq.md)
 - [ ] BF-013-09 — Généraliser à tous les consommateurs (Customer, Notification, Analytics & Fraud). Customer, Notification et Banking faits en 0.3.0 ; Analytics & Fraud avec la 0.4.0
 
 ### Tests
-- [ ] Test : un événement reçu deux fois ne produit qu'un seul effet métier
-- [ ] Test : un événement invalide part en DLQ sans bloquer la partition
-- [ ] Test : une erreur temporaire est retentée puis réussit
+- [x] Test : un événement reçu deux fois ne produit qu'un seul effet métier (Customer, Banking, Notification)
+- [x] Test : un événement invalide part en DLQ sans bloquer la partition (Customer, Banking, Notification)
+- [x] Test : une erreur temporaire est retentée puis réussit (Customer, Banking, Notification)
 
 ### Critères de validation
-- [ ] Retry, DLQ et idempotence démontrés pour chaque consommateur
+- [ ] Retry, DLQ et idempotence démontrés pour chaque consommateur : faits pour Customer, Banking et Notification ; Analytics & Fraud avec la 0.4.0
 
 ---
 
@@ -697,7 +697,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 ### Tâches
 - [ ] BF-024-01 — Bénéficiaires (`0.4.0`) : carnet de bénéficiaires par client (libellé, IBAN fictif de la banque), CRUD avec contrôle d'appartenance, et choix d'un bénéficiaire dans le formulaire de virement
 - [ ] BF-024-02 — Relevés (`0.4.0`) : export de l'historique d'un compte sur une période, en CSV et en PDF, avec contrôle d'appartenance et période bornée
-- [ ] BF-024-03 — Tests E2E Playwright (`0.3.0`, enrichis à chaque release) : connexion, virement, virement suspect validé par l'administrateur, notifications ; lancés en CI sur la pile Docker Compose
+- [ ] BF-024-03 — Tests E2E Playwright (`0.3.0`, enrichis à chaque release) : connexion, virement, virement suspect validé par l'administrateur, notifications ; lancés en CI sur la pile Docker Compose. Connexion, virement et notifications faits en 0.3.0 ; virement suspect avec la 0.4.0
 - [ ] BF-024-04 — Visite guidée (`1.0.0`) : page « Comment ça marche » qui présente l'architecture et permet de déclencher en direct une notification et une alerte de fraude avec les comptes de démonstration
 
 ### Critères de validation
