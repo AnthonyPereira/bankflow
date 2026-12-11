@@ -81,6 +81,7 @@ class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
         publisher.publishBatch();
         jdbc.update(
                 "UPDATE outbox_events SET attempts = 9, next_attempt_at = now()"
+                        + " - interval '1 second'"
                         + " WHERE event_type = 'DepositCompleted' AND message_key = ?",
                 accountId);
 
@@ -93,6 +94,39 @@ class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
                         String.class,
                         accountId);
         assertThat(status).isEqualTo("FAILED");
+    }
+
+    @Test
+    void unEvenementEnAttenteEstPublieAuRetourDeKafka() throws Exception {
+        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+                .thenReturn(
+                        CompletableFuture.failedFuture(new KafkaException("indisponible")),
+                        CompletableFuture.completedFuture(null));
+        var accountId = createAccount();
+
+        assertThat(publisher.publishBatch()).isZero();
+        var statusAvant =
+                jdbc.queryForObject(
+                        "SELECT status FROM outbox_events"
+                                + " WHERE event_type = 'DepositCompleted' AND message_key = ?",
+                        String.class,
+                        accountId);
+        assertThat(statusAvant).isEqualTo("PENDING");
+
+        jdbc.update(
+                "UPDATE outbox_events SET next_attempt_at = now() - interval '1 second'"
+                        + " WHERE message_key = ?",
+                accountId);
+
+        assertThat(publisher.publishBatch()).isEqualTo(1);
+        var row =
+                jdbc.queryForMap(
+                        "SELECT status, attempts, published_at FROM outbox_events"
+                                + " WHERE event_type = 'DepositCompleted' AND message_key = ?",
+                        accountId);
+        assertThat(row.get("status")).isEqualTo("PUBLISHED");
+        assertThat(row.get("attempts")).isEqualTo(1);
+        assertThat(row.get("published_at")).isNotNull();
     }
 
     @Test
