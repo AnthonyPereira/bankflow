@@ -1,5 +1,6 @@
 package com.bankflow.customer.application.customer;
 
+import com.bankflow.customer.application.event.ProcessedEventRecorder;
 import com.bankflow.customer.domain.customer.Customer;
 import com.bankflow.customer.domain.customer.CustomerRepository;
 import com.bankflow.customer.domain.customer.event.CustomerCreated;
@@ -7,6 +8,8 @@ import com.bankflow.customer.domain.customer.event.CustomerUpdated;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,21 +21,31 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CustomerRegistrationService {
 
+    static final String CONSUMER_NAME = "customer-service";
+
+    private static final Logger log = LoggerFactory.getLogger(CustomerRegistrationService.class);
+
     private final CustomerRepository customers;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final ProcessedEventRecorder processedEvents;
 
     CustomerRegistrationService(
-            CustomerRepository customers, ApplicationEventPublisher events, Clock clock) {
+            CustomerRepository customers,
+            ApplicationEventPublisher events,
+            Clock clock,
+            ProcessedEventRecorder processedEvents) {
         this.customers = customers;
         this.events = events;
         this.clock = clock;
+        this.processedEvents = processedEvents;
     }
 
     /**
-     * Crée le client s'il n'existe pas ; sinon passe en démonstration si l'événement le demande
-     * (jamais l'inverse). Dans tous les cas {@code CustomerCreated} est publié avec l'état actuel,
-     * pour que le Banking Service rattrape un événement perdu.
+     * Un événement déjà traité (même {@code eventId}) est acquitté sans effet. Sinon, crée le
+     * client s'il n'existe pas ; sinon passe en démonstration si l'événement le demande (jamais
+     * l'inverse). Dans tous les cas {@code CustomerCreated} est publié avec l'état actuel, pour que
+     * le Banking Service rattrape un événement perdu.
      *
      * <p>Un compte de démonstration n'étant jamais désactivé, le passage en démonstration réactive
      * un client suspendu : ce changement de statut est alors aussi publié ({@code
@@ -42,7 +55,11 @@ public class CustomerRegistrationService {
      *     créé le client entre-temps : l'appelant rejoue alors l'appel, qui trouvera le client
      */
     @Transactional
-    public void registerUser(UUID userId, String email, boolean demo) {
+    public void registerUser(UUID eventId, UUID userId, String email, boolean demo) {
+        if (!processedEvents.markProcessed(eventId, CONSUMER_NAME)) {
+            log.info("UserRegistered {} déjà traité", eventId);
+            return;
+        }
         var now = clock.instant();
         var customer =
                 customers

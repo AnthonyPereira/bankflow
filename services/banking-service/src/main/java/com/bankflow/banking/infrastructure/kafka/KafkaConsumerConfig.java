@@ -1,92 +1,83 @@
 package com.bankflow.banking.infrastructure.kafka;
 
+import com.bankflow.banking.infrastructure.kafka.exception.InvalidEventException;
 import java.time.DateTimeException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.KafkaException;
-import org.springframework.kafka.listener.CommonErrorHandler;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.ConsumerRecordRecoverer;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
-import org.springframework.kafka.listener.RetryListener;
 import org.springframework.util.backoff.ExponentialBackOff;
 import tools.jackson.core.JacksonException;
 
+/**
+ * Erreurs du consommateur : les erreurs permanentes partent directement en Dead Letter Topic
+ * ({@code <topic>.DLT}), les autres sont retentées 10 fois (de 1 s à 60 s, environ 5 minutes, pour
+ * couvrir un redémarrage de la base) puis y partent aussi. Un message en DLT ne bloque jamais la
+ * partition.
+ */
 @Configuration(proxyBeanMethods = false)
 class KafkaConsumerConfig {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaConsumerConfig.class);
 
-    static final long INITIAL_INTERVAL_MS = 1_000;
-    static final double MULTIPLIER = 2.0;
-    static final long MAX_INTERVAL_MS = 30_000;
-    static final int MAX_ATTEMPTS = 10;
+    private static final int MAX_ATTEMPTS = 10;
+    private static final double MULTIPLIER = 2.0;
 
     /**
-     * Une erreur de traitement (base indisponible, conflit) est retentée avec une attente qui
-     * double (1 s, 2 s, 4 s… jusqu'à 30 s), 10 fois au plus, puis le message est abandonné pour ne
-     * pas bloquer la partition, en attendant la DLQ de BF-013. Une erreur de format
-     * (désérialisation, JSON ou valeur invalide) ne se corrige pas en réessayant : elle est
-     * abandonnée aussitôt. Aucun journal n'indique la valeur du message : elle peut contenir des
-     * données personnelles. Les deux durées se règlent par propriété (les tests les
-     * raccourcissent).
+     * Le journal n'écrit jamais la valeur du message, qui contient des données personnelles : seuls
+     * le topic, la partition, l'offset et le type de la cause racine sont écrits. Le journal du
+     * framework, qui pourrait citer la valeur, est descendu au niveau DEBUG.
      */
-    @Bean
-    CommonErrorHandler createErrorHandler(
-            @Value("${bankflow.kafka.retry.initial-interval-ms:" + INITIAL_INTERVAL_MS + "}")
-                    long initialIntervalMs,
-            @Value("${bankflow.kafka.retry.max-interval-ms:" + MAX_INTERVAL_MS + "}")
-                    long maxIntervalMs) {
-        var handler =
-                new DefaultErrorHandler(
-                        KafkaConsumerConfig::logAbandonedRecord,
-                        createBackOff(initialIntervalMs, maxIntervalMs));
+    @Bean("kafkaErrorHandler")
+    DefaultErrorHandler createErrorHandler(
+            KafkaTemplate<String, String> kafkaTemplate,
+            @Value("${bankflow.kafka.retry.initial-interval-ms:1000}") long initialIntervalMs,
+            @Value("${bankflow.kafka.retry.max-interval-ms:60000}") long maxIntervalMs) {
+        var publisher =
+                new DeadLetterPublishingRecoverer(
+                        kafkaTemplate,
+                        (record, exception) ->
+                                new TopicPartition(record.topic() + ".DLT", record.partition()));
+        ConsumerRecordRecoverer recoverer =
+                (record, exception) -> {
+                    logDeadLetter(record, exception);
+                    publisher.accept(record, exception);
+                };
+        var backOff = new ExponentialBackOff(initialIntervalMs, MULTIPLIER);
+        backOff.setMaxInterval(maxIntervalMs);
+        backOff.setMaxAttempts(MAX_ATTEMPTS);
+        var handler = new DefaultErrorHandler(recoverer, backOff);
         handler.addNotRetryableExceptions(
-                IllegalArgumentException.class, JacksonException.class, DateTimeException.class);
-        handler.setRetryListeners(new LoggingRetryListener());
-        // Le journal du framework peut citer la cause, donc la valeur : il passe en DEBUG au profit
-        // des
-        // nôtres
+                InvalidEventException.class,
+                IllegalArgumentException.class,
+                JacksonException.class,
+                DateTimeException.class);
         handler.setLogLevel(KafkaException.Level.DEBUG);
         return handler;
     }
 
-    static ExponentialBackOff createBackOff(long initialIntervalMs, long maxIntervalMs) {
-        var backOff = new ExponentialBackOff(initialIntervalMs, MULTIPLIER);
-        backOff.setMaxInterval(maxIntervalMs);
-        backOff.setMaxAttempts(MAX_ATTEMPTS);
-        return backOff;
-    }
-
-    private static void logAbandonedRecord(ConsumerRecord<?, ?> record, Exception exception) {
+    private static void logDeadLetter(ConsumerRecord<?, ?> record, Exception exception) {
         log.error(
-                "Message {}-{}@{} abandonné après échec ({})",
+                "Message {}-{}@{} envoyé en DLT ({})",
                 record.topic(),
                 record.partition(),
                 record.offset(),
-                describeCause(exception));
+                findRootCause(exception).getClass().getName());
     }
 
-    private static String describeCause(Exception exception) {
-        var cause = exception.getCause() == null ? exception : exception.getCause();
-        return cause.getClass().getName();
-    }
-
-    /** Journalise chaque nouvel essai sans jamais citer le message ni le texte de l'erreur. */
-    private static final class LoggingRetryListener implements RetryListener {
-
-        @Override
-        public void failedDelivery(
-                ConsumerRecord<?, ?> record, Exception exception, int deliveryAttempt) {
-            log.warn(
-                    "Message {}-{}@{} en échec (essai {}) : {}",
-                    record.topic(),
-                    record.partition(),
-                    record.offset(),
-                    deliveryAttempt,
-                    describeCause(exception));
+    private static Throwable findRootCause(Throwable exception) {
+        var cause = exception;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
         }
+        return cause;
     }
 }

@@ -3,15 +3,16 @@ package com.bankflow.auth.infrastructure.kafka;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.bankflow.auth.application.outbox.AuthEvents;
 import com.bankflow.auth.domain.user.Role;
 import com.bankflow.auth.domain.user.User;
 import com.bankflow.auth.domain.user.UserRepository;
 import com.bankflow.auth.domain.user.event.UserRegistered;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,86 +30,27 @@ class UserRegisteredReplayerTests {
     private static final Instant CREATED_AT = Instant.parse("2026-01-02T03:04:05Z");
 
     private final UserRepository users = mock(UserRepository.class);
-    private final UserRegisteredPublisher publisher = mock(UserRegisteredPublisher.class);
-    private final List<Duration> sleeps = new ArrayList<>();
+    private final AuthEvents events = mock(AuthEvents.class);
 
     @ParameterizedTest
     @ValueSource(ints = {0, 2, 3, 5})
-    void chaqueUtilisateurEstEnvoyeUneSeuleFoisDansLOrdre(int total) {
+    void chaqueUtilisateurEstMisEnOutboxUneSeuleFoisDansLOrdre(int total) {
         var all = createUsers(total);
         stubPages(all);
-        var sent = recordSends(Integer.MAX_VALUE);
+        var written = recordEvents();
 
         var count = createReplayer(true).replayAll();
 
         assertThat(count).isEqualTo(total);
-        assertThat(sent)
+        assertThat(written)
                 .extracting(UserRegistered::email)
                 .containsExactlyElementsOf(all.stream().map(User::getEmail).toList());
     }
 
     @Test
-    void unEchecDEnvoiDurableArreteLeRejeuApresLesNouveauxEssais() {
+    void uneErreurDEcritureNEstPasPropageeParLeRejeuDeDemarrage() {
         stubPages(createUsers(5));
-        var sent = recordSends(2); // à partir du 3e, tous les envois échouent
-
-        var count = createReplayer(true).replayAll();
-
-        assertThat(count).isEqualTo(2);
-        assertThat(sent).hasSize(5); // 2 réussis, puis le 3e essayé une fois et retenté deux fois
-        assertThat(sleeps).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(2));
-    }
-
-    @Test
-    void unEchecPassagerEstRetenteSansPerdreDUtilisateur() {
-        var all = createUsers(5);
-        stubPages(all);
-        var sent = new ArrayList<UserRegistered>();
-        var calls = new int[] {0};
-        when(publisher.send(any()))
-                .thenAnswer(invocation -> {
-                    if (++calls[0] == 1) {
-                        return false; // premier envoi : métadonnées de Kafka pas encore lues
-                    }
-                    sent.add(invocation.getArgument(0));
-                    return true;
-                });
-
-        var count = createReplayer(true).replayAll();
-
-        assertThat(count).isEqualTo(5);
-        assertThat(sent)
-                .extracting(UserRegistered::email)
-                .containsExactlyElementsOf(all.stream().map(User::getEmail).toList());
-        assertThat(sleeps).containsExactly(Duration.ofSeconds(1));
-    }
-
-    @Test
-    void uneInterruptionPendantLAttenteArreteLeRejeu() throws InterruptedException {
-        stubPages(createUsers(2));
-        when(publisher.send(any())).thenReturn(false);
-        UserRegisteredReplayer.Sleeper interrupted =
-                duration -> {
-                    throw new InterruptedException();
-                };
-        var replayer =
-                new UserRegisteredReplayer(
-                        users,
-                        publisher,
-                        mock(PlatformTransactionManager.class),
-                        true,
-                        2,
-                        List.of(Duration.ofSeconds(1)),
-                        interrupted);
-
-        assertThat(replayer.replayAll()).isZero();
-        assertThat(Thread.interrupted()).isTrue();
-    }
-
-    @Test
-    void unEchecDEnvoiNePropageAucuneException() {
-        stubPages(createUsers(5));
-        recordSends(2);
+        doThrow(new IllegalStateException("base")).when(events).userRegistered(any());
 
         assertThatCode(createReplayer(true)::replaySafely).doesNotThrowAnyException();
     }
@@ -119,14 +61,14 @@ class UserRegisteredReplayerTests {
 
         assertThatCode(createReplayer(true)::replaySafely).doesNotThrowAnyException();
 
-        verifyNoInteractions(publisher);
+        verifyNoInteractions(events);
     }
 
     @Test
-    void sansLaProprieteDeRejeuRienNEstLuNiEnvoye() {
+    void sansLaProprieteDeRejeuRienNEstLuNiEcrit() {
         createReplayer(false).startReplay();
 
-        verifyNoInteractions(users, publisher);
+        verifyNoInteractions(users, events);
     }
 
     @Test
@@ -134,10 +76,10 @@ class UserRegisteredReplayerTests {
         var demo = User.registerDemo("demo@bankflow.local", "hash", Role.ROLE_CLIENT, CREATED_AT);
         stubPages(List.of(demo));
         var captor = ArgumentCaptor.forClass(UserRegistered.class);
-        when(publisher.send(captor.capture())).thenReturn(true);
 
         createReplayer(true).replayAll();
 
+        org.mockito.Mockito.verify(events).userRegistered(captor.capture());
         assertThat(captor.getValue())
                 .isEqualTo(
                         new UserRegistered(
@@ -150,13 +92,7 @@ class UserRegisteredReplayerTests {
 
     private UserRegisteredReplayer createReplayer(boolean enabled) {
         return new UserRegisteredReplayer(
-                users,
-                publisher,
-                mock(PlatformTransactionManager.class),
-                enabled,
-                2,
-                List.of(Duration.ofSeconds(1), Duration.ofSeconds(2)),
-                sleeps::add);
+                users, events, mock(PlatformTransactionManager.class), enabled, 2);
     }
 
     private static List<User> createUsers(int count) {
@@ -180,14 +116,16 @@ class UserRegisteredReplayerTests {
                 });
     }
 
-    /** Enregistre les envois ; le publisher échoue à partir du (limit + 1)-ième appel. */
-    private List<UserRegistered> recordSends(int limit) {
-        var sent = new ArrayList<UserRegistered>();
-        when(publisher.send(any()))
-                .thenAnswer(invocation -> {
-                    sent.add(invocation.getArgument(0));
-                    return sent.size() <= limit;
-                });
-        return sent;
+    /** Enregistre les événements écrits dans l'outbox, dans l'ordre. */
+    private List<UserRegistered> recordEvents() {
+        var written = new ArrayList<UserRegistered>();
+        org.mockito.Mockito.doAnswer(
+                        invocation -> {
+                            written.add(invocation.getArgument(0));
+                            return null;
+                        })
+                .when(events)
+                .userRegistered(any());
+        return written;
     }
 }

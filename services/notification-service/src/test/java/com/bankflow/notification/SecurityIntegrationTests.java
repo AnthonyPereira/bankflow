@@ -127,6 +127,11 @@ class SecurityIntegrationTests {
                 .isEqualTo(403);
     }
 
+    @Test
+    void laDocumentationOpenApiEstAccessibleSansJeton() throws Exception {
+        assertThat(get("/v3/api-docs", null).statusCode()).isEqualTo(200);
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
         if (token != null) {

@@ -13,4 +13,11 @@ export class NotificationUiService {
       politeness: 'assertive',
     });
   }
+
+  showInfo(message: string): void {
+    this.snackBar.open(message, 'Fermer', {
+      duration: DURATION_MS,
+      politeness: 'polite',
+    });
+  }
 }

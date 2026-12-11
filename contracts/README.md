@@ -12,9 +12,16 @@ Ces contrats sont la seule source de vérité : aucune classe Java n'est partag�
 | Topic | Producteur | Clé | Événements | Consommateur (group id) |
 |---|---|---|---|---|
 | `bank.users` | auth-service | `userId` | `UserRegistered` v1 | customer-service (`customer-service`) |
-| `bank.customers` | customer-service | `customerId` | `CustomerCreated` v1, `CustomerUpdated` v1 | banking-service (`banking-service`) |
+| `bank.customers` | customer-service | `customerId` | `CustomerCreated` v1, `CustomerUpdated` v1 | banking-service (`banking-service`), notification-service (`notification-service`, 0.3.0) |
+| `bank.accounts` | banking-service (outbox) | `accountId` | `AccountCreated` v1, `AccountClosed` v1 | analytics-fraud-service (0.4.0) |
+| `bank.transactions` | banking-service (outbox) | `accountId` | `DepositCompleted` v1, `WithdrawalCompleted` v1 | notification-service (`notification-service`), analytics-fraud-service (0.4.0) |
+| `bank.transfers` | banking-service (outbox) | `sourceAccountId` | `TransferCompleted` v1 | notification-service (`notification-service`), analytics-fraud-service (0.4.0) |
 
-**Idempotence** : l'Auth Service republie `UserRegistered` pour tous les utilisateurs à chaque démarrage, et le Customer Service peut republier `CustomerCreated`. Tout consommateur est donc idempotent sur la clé métier (`userId`, `customerId`), jamais sur `eventId`. Voir [ADR-004](../docs/adr/ADR-004-reference-client-banking.md).
+Chaque topic consommé a son Dead Letter Topic `<topic>.DLT` (BF-013), avec le même nombre de partitions.
+
+**Idempotence** : l'Auth Service republie `UserRegistered` pour tous les utilisateurs à chaque démarrage, et le Customer Service peut republier `CustomerCreated`, chaque fois avec un nouvel `eventId`. Les consommateurs de ces événements restent donc idempotents sur la clé métier (`userId`, `customerId`). Voir [ADR-004](../docs/adr/ADR-004-reference-client-banking.md).
+
+Les événements bancaires passent par l'outbox du Banking Service : leur `eventId` est stable, et les consommateurs les dédupliquent sur `eventId` dans leur table `processed_events`. Les montants sont des textes décimaux à deux décimales, jamais des nombres JSON. Voir [ADR-009](../docs/adr/ADR-009-evenements-outbox-consommation.md).
 
 Règles de consommation :
 

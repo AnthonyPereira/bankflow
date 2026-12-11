@@ -1,5 +1,6 @@
 package com.bankflow.banking.application.operation;
 
+import com.bankflow.banking.application.outbox.BankingEvents;
 import com.bankflow.banking.domain.account.AccountRepository;
 import com.bankflow.banking.domain.ledger.LedgerDirection;
 import com.bankflow.banking.domain.money.Money;
@@ -24,12 +25,15 @@ public class OperationService {
     private final AccountRepository accounts;
     private final LedgerWriter ledgerWriter;
     private final Clock clock;
+    private final BankingEvents events;
 
     OperationService(
             OperationGuard guard,
             AccountRepository accounts,
             LedgerWriter ledgerWriter,
-            Clock clock) {
+            Clock clock,
+            BankingEvents events) {
+        this.events = events;
         this.guard = guard;
         this.accounts = accounts;
         this.ledgerWriter = ledgerWriter;
@@ -74,6 +78,8 @@ public class OperationService {
                         description,
                         actor,
                         clock.instant().truncatedTo(ChronoUnit.MICROS));
-        return ledgerWriter.saveWithEntries(transaction, direction);
+        var saved = ledgerWriter.saveWithEntries(transaction, direction);
+        events.operationCompleted(saved, account.getCustomerId());
+        return saved;
     }
 }

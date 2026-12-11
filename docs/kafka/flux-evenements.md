@@ -1,6 +1,6 @@
 # Flux d'événements Kafka
 
-État au 2026-11-24, version `0.2.0`. Seuls les topics `bank.users` et `bank.customers` sont utilisés. Les autres topics ([topics.md](topics.md)) existent, mais personne n'y publie encore. Le format des messages est décrit dans [contracts/events](../../contracts/events/envelope.md).
+État au 2026-12-08, version `0.3.0` en cours. Tous les producteurs (Auth, Customer et Banking Service) publient leurs topics par une Transactional Outbox (section ci-dessous). Aucun service ne consomme encore ces trois topics ([topics.md](topics.md)). Le format des messages est décrit dans [contracts/events](../../contracts/events/envelope.md).
 
 ## Vue d'ensemble
 
@@ -47,6 +47,57 @@ flowchart LR
     UNUSED[("bank.accounts · bank.transfers<br/>bank.transactions · bank.fraud-alerts<br/>créés, pas encore utilisés")]
 ```
 
+## Banking Service : outbox
+
+Le Banking Service publie ses faits métier (comptes, dépôts, retraits, virements) par une Transactional Outbox ([ADR-009](../adr/ADR-009-evenements-outbox-consommation.md)). Le service métier écrit l'événement dans `outbox_events` dans la même transaction que l'opération : si elle est annulée, l'événement l'est aussi. `OutboxPublisher` lit chaque seconde un lot d'événements `PENDING` (`FOR UPDATE SKIP LOCKED`), les envoie en attendant l'accusé de Kafka, puis les marque `PUBLISHED`. En cas d'échec, la tentative suivante est repoussée de `min(2^n, 300)` secondes, et l'événement passe en `FAILED` après 10 tentatives. Le lot s'arrête au premier échec, car Kafka est alors probablement indisponible. Tant qu'un événement attend sa reprise ou reste `FAILED`, les suivants de la même clé ne partent pas, même d'un lot à l'autre : l'ordre par compte est garanti, avec une seule instance du service. Un événement `FAILED` se reprend à la main ([runbook](../runbooks/rejeu-dlq.md#événement-doutbox-en-échec-définitif)). `eventId` est l'identifiant de la ligne d'outbox, stable en cas de republication. Les événements publiés depuis plus de 7 jours sont purgés chaque nuit.
+
+```mermaid
+flowchart LR
+    SVC["AccountService<br/>OperationService<br/>TransferService"] -- "même transaction" --> OB[("outbox_events")]
+    OB --> PUB["OutboxPublisher<br/>toutes les secondes"]
+    PUB --> TA[("bank.accounts")]
+    PUB --> TT[("bank.transactions")]
+    PUB --> TR[("bank.transfers")]
+```
+
+Le diagramme suivant suit un dépôt, puis les deux pannes que l'outbox absorbe : Kafka indisponible, et un arrêt du service entre l'envoi et le marquage. Dans les deux cas, l'événement est republié avec le même `eventId`, et les consommateurs l'ignorent s'ils l'ont déjà traité (`processed_events`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant S as OperationService
+    participant DB as PostgreSQL (banking_db)
+    participant P as OutboxPublisher
+    participant K as Kafka
+    participant N as Notification Service
+
+    C->>S: POST /accounts/{id}/deposits
+    S->>DB: BEGIN : mise à jour du solde + INSERT outbox_events (PENDING)
+    S->>DB: COMMIT
+    S-->>C: 201 Created
+    Note over S,DB: Si l'opération échoue, le ROLLBACK annule aussi l'événement
+
+    loop Toutes les secondes
+        P->>DB: SELECT ... WHERE status = 'PENDING' FOR UPDATE SKIP LOCKED
+        P->>K: send(bank.transactions, clé = accountId, eventId = id de la ligne)
+        alt Kafka indisponible
+            K--xP: erreur ou délai dépassé
+            P->>DB: attempts + 1, next_attempt_at = maintenant + min(2^n, 300) s
+            Note over P,DB: FAILED après 10 tentatives ; les événements de même clé attendent
+        else Accusé reçu
+            K-->>P: ack (acks=all)
+            P->>DB: status = 'PUBLISHED', published_at
+            P->>DB: COMMIT
+        end
+    end
+
+    Note over P,DB: Arrêt du service après l'ack mais avant le COMMIT : la ligne reste PENDING
+    P->>K: nouvel envoi, même eventId
+    K->>N: le message arrive deux fois
+    N->>N: eventId déjà présent dans processed_events : ignoré
+```
+
 ## Inscription d'un client, pas à pas
 
 ```mermaid
@@ -74,26 +125,25 @@ sequenceDiagram
 
 | Règle | Classe ou réglage |
 |---|---|
-| Rien n'est publié si la transaction SQL échoue | `@TransactionalEventListener(phase = AFTER_COMMIT)` dans les deux publishers |
+| Rien n'est publié si la transaction SQL échoue | L'événement est écrit dans l'outbox, dans la transaction métier (`AuthEvents`, `CustomerEvents`, `BankingEvents`), puis publié par l'`OutboxPublisher` |
 | Le broker ne crée pas de doublon lors d'un renvoi | `acks: all` et `enable.idempotence: true` |
 | Un doublon ou un rejeu ne change rien | `CustomerRegistrationService` (idempotent sur `userId`), `CustomerRefSynchronizer` (idempotent sur `customerId`) |
 | Les messages d'un même client restent dans l'ordre | La clé Kafka fixe la partition, et `occurredAt` écarte les événements périmés côté Banking |
 | Un message n'est validé qu'une fois traité | `enable-auto-commit: false` |
-| Un message invalide ne bloque jamais la partition | Les consumers le journalisent puis l'ignorent |
+| Un message invalide ne bloque jamais la partition | Les consumers lèvent `InvalidEventException` : il part en Dead Letter Topic (`<topic>.DLT`) |
 | Les logs ne contiennent jamais de données personnelles | Seuls le topic, la partition, l'offset et le type d'exception sont journalisés |
 
 ## Gestion des erreurs des consumers
 
 | Service | Erreur passagère | Erreur de format |
 |---|---|---|
-| Customer Service | 2 nouvelles tentatives, 1 s d'intervalle, puis abandon | Message ignoré par le consumer |
-| Banking Service | Jusqu'à 10 essais, attente doublée de 1 s à 30 s, puis abandon | Abandon immédiat (`JacksonException`, `IllegalArgumentException`, `DateTimeException`) |
+| Customer Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.users.DLT` | Envoi immédiat en `bank.users.DLT` |
+| Banking Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.customers.DLT` | Envoi immédiat en `bank.customers.DLT` |
+| Notification Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
 
-Il n'y a pas encore de file de rejet (DLQ, BF-013) : un message abandonné est seulement journalisé.
+Les trois consumers sont idempotents sur `eventId` (table `processed_events`). Pour rejouer une DLT, voir le [runbook de rejeu](../runbooks/rejeu-dlq.md).
 
 ## Limites connues
 
-- **Événement perdu si Kafka est en panne au moment de l'envoi.** L'inscription réussit, mais le message n'est pas publié. `UserRegisteredReplayer` republie tous les utilisateurs au démarrage suivant de l'Auth Service. Comme `CustomerRegistrationService` republie toujours `CustomerCreated`, ce rejeu répare toute la chaîne. L'Outbox (BF-011) remplacera ce rattrapage.
-- **Pas de DLQ** (BF-013).
-- **Le Banking Service ne publie rien** : les virements se font en une seule transaction SQL, sans événement ni saga.
-- **Notification Service et Analytics & Fraud Service** : Kafka est configuré, mais ils n'ont encore aucun consumer.
+- **Kafka en panne au moment de l'envoi.** L'événement reste dans l'outbox et l'`OutboxPublisher` le retente. `UserRegisteredReplayer` remet tous les utilisateurs dans l'outbox au démarrage de l'Auth Service, pour amorcer les projections quand les topics ont expiré.
+- **Analytics & Fraud Service** : Kafka est configuré, mais il n'a encore aucun consumer (prévu en `0.4.0`).

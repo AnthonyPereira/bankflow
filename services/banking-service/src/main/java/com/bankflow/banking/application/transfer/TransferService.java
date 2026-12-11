@@ -4,6 +4,7 @@ import com.bankflow.banking.application.account.AccountAccess;
 import com.bankflow.banking.application.account.exception.AccountNotFoundException;
 import com.bankflow.banking.application.account.exception.CustomerSuspendedException;
 import com.bankflow.banking.application.operation.LedgerWriter;
+import com.bankflow.banking.application.outbox.BankingEvents;
 import com.bankflow.banking.application.transfer.exception.DestinationAccountNotFoundException;
 import com.bankflow.banking.application.transfer.exception.SameAccountTransferException;
 import com.bankflow.banking.application.transfer.exception.TransferCurrencyMismatchException;
@@ -44,6 +45,7 @@ public class TransferService {
     private final TransferRepository transfers;
     private final LedgerWriter ledgerWriter;
     private final Clock clock;
+    private final BankingEvents events;
 
     TransferService(
             AccountAccess access,
@@ -51,7 +53,9 @@ public class TransferService {
             CustomerRefRepository customerRefs,
             TransferRepository transfers,
             LedgerWriter ledgerWriter,
-            Clock clock) {
+            Clock clock,
+            BankingEvents events) {
+        this.events = events;
         this.access = access;
         this.accounts = accounts;
         this.customerRefs = customerRefs;
@@ -124,6 +128,7 @@ public class TransferService {
                 LedgerDirection.CREDIT,
                 actor,
                 now);
+        events.transferCompleted(transfer, source, destination);
         return new TransferView(
                 transfer, source.getAccountNumber(), destination.getAccountNumber(), true);
     }

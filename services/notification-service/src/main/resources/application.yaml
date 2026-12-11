@@ -40,6 +40,11 @@ spring:
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
+    # Sans délai, un serveur SMTP qui ne répond plus bloquerait l'envoi indéfiniment
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   security:
     oauth2:
       resourceserver:
@@ -48,6 +53,23 @@ spring:
           issuer-uri: ${JWT_ISSUER:https://bankflow.local/auth}
           audiences:
             - bankflow-api
+
+bankflow:
+  notifications:
+    # Envoi des emails en attente (Mailpit en local et sur le serveur, jamais exposé)
+    send-delay: ${NOTIFICATIONS_SEND_DELAY:5s}
+    max-attempts: 8
+    from: "BankFlow <no-reply@bankflow.local>"
+    # Flux SSE : le battement reste sous le read-timeout de 30 s de la Gateway
+    stream:
+      heartbeat: 25s
+      max-duration: 30m
+      max-connections: 500
+      max-per-user: 5
+  processed-events:
+    # Événements traités gardés 30 jours, comme la rétention des topics
+    retention: 30d
+    purge-cron: "0 45 3 * * *"
 
 server:
   port: 8084

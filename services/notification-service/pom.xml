@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.bankflow</groupId>
     <artifactId>notification-service</artifactId>
-    <version>0.2.2</version>
+    <version>0.3.0</version>
     <name>notification-service</name>
     <description>BankFlow - Notification Service</description>
     <properties>
@@ -18,6 +18,7 @@
         <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <google-java-format.version>2.0.0</google-java-format.version>
+        <springdoc.version>3.2.1</springdoc.version>
     </properties>
     <dependencies>
         <dependency>
@@ -70,6 +71,12 @@
         </dependency>
 
         <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+        </dependency>
+
+        <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
             <scope>runtime</scope>
@@ -78,6 +85,11 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

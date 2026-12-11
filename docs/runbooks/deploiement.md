@@ -102,6 +102,27 @@ Variables à connaître (toutes ont une valeur par défaut, rien à ajouter au `
 | En-tête `Location` d'une réponse de création | Commence par `https://bankflow.anthonypereira.dpdns.org/api/` |
 | `docker stats --no-stream` | Aucun conteneur près de sa limite de 512 Mo |
 
+## Mise en ligne de la MVP 3 (notification-service)
+
+La matrice de `deploy.yml` publie aussi l'image `notification-service`. **Aucun nouveau secret n'est nécessaire** : `NOTIFICATION_DB_PASSWORD` existe déjà dans `~/apps/bankflow/.env` (étape 4) et PostgreSQL connaît déjà `notification_user`.
+
+La PR de `deploy-platform` ajoute au compose :
+
+- `notification-service`, avec `MAIL_HOST: mailpit` et `MAIL_PORT: 1025` ;
+- `mailpit`, sur le réseau interne seulement, **sans port publié ni route Traefik** : aucun email ne sort du serveur (BF-012-10) ;
+- la limite mémoire de Kafka passée à 768 Mo, pour laisser de la place au nouveau service (3,3 Go disponibles sur 7,6 Go le 2026-12-08).
+
+L'ordre à respecter est le même que pour la MVP 2 : fusionner la release `0.3.0` dans `main`, attendre la publication des images, puis seulement fusionner la PR de `deploy-platform`. Un retour arrière vers la `0.2.2` impose d'annuler cette PR, car l'image `notification-service` n'existe qu'à partir de la `0.3.0`.
+
+### Vérifier après la mise en ligne
+
+| Vérification | Résultat attendu |
+|---|---|
+| `cd ~/apps/bankflow && docker compose -p bankflow ps` | `notification-service` et `mailpit` `healthy` |
+| Dépôt avec `demo.client` | La cloche affiche une nouvelle notification sans recharger la page |
+| `docker compose -p bankflow logs notification-service \| grep DLT` | Aucune ligne |
+| `docker stats --no-stream` | Kafka sous 768 Mo, aucun conteneur près de sa limite |
+
 ## Au quotidien
 
 | Besoin | Commande |

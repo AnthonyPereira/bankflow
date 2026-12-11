@@ -11,9 +11,10 @@ Les topics sont créés par le conteneur `kafka-init`, qui exécute [`infra/kafk
 | `bank.users` | 3 | 1 | 30 jours | `delete` | `userId` | Auth Service |
 | `bank.customers` | 3 | 1 | 30 jours | `delete` | `customerId` | Customer Service |
 | `bank.accounts` | 6 | 1 | 30 jours | `delete` | `accountId` | Banking Service |
-| `bank.transfers` | 6 | 1 | 30 jours | `delete` | `accountId` | Banking Service |
+| `bank.transfers` | 6 | 1 | 30 jours | `delete` | `sourceAccountId` | Banking Service |
 | `bank.transactions` | 6 | 1 | 30 jours | `delete` | `accountId` | Banking Service |
 | `bank.fraud-alerts` | 3 | 1 | 90 jours | `delete` | `customerId` | Analytics & Fraud Service |
+| `<topic>.DLT` (un par topic) | comme le topic | 1 | comme le topic | `delete` | celle du message d'origine | Consommateur en échec (BF-013) |
 
 ## Justification des choix
 
@@ -22,6 +23,7 @@ Les topics sont créés par le conteneur `kafka-init`, qui exécute [`infra/kafk
 - **Réplication à 1 :** l'environnement n'a qu'un seul broker. Un cluster répliqué est étudié dans BF-023-13.
 - **`min.insync.replicas=1` :** cette valeur est imposée par la réplication à 1. Avec `acks=all`, le broker confirme l'écriture dès que son unique réplique l'a enregistrée.
 - **`cleanup.policy=delete` :** les événements décrivent des faits passés. Ils ne sont pas compactés, pour que chaque événement reste consultable pendant la rétention.
+- **Dead Letter Topics :** un message que le consommateur ne peut pas traiter (illisible, invalide, ou en échec après les tentatives) y est republié avec des en-têtes de diagnostic, dans la partition de même numéro. Ils ont donc autant de partitions que le topic d'origine. Le rejeu est décrit dans le runbook de la DLQ.
 - **Rétention :** 30 jours laissent le temps de rejouer un consommateur. Les alertes de fraude sont gardées 90 jours pour permettre leur analyse.
 
 ## Accès

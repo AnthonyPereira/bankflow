@@ -20,6 +20,9 @@
     BankFlow
   </a>
   <span class="spacer"></span>
+  @if (!isAdmin()) {
+    <app-notification-bell />
+  }
   <button matButton type="button" (click)="logout()">
     <mat-icon aria-hidden="true" svgIcon="logout" />
     Se déconnecter
@@ -80,6 +83,17 @@
         >
           <mat-icon matListItemIcon aria-hidden="true" svgIcon="swap_horiz" />
           <span matListItemTitle>Faire un virement</span>
+        </a>
+        <a
+          mat-list-item
+          routerLink="/notifications"
+          routerLinkActive
+          #notificationsLink="routerLinkActive"
+          [activated]="notificationsLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="notifications" />
+          <span matListItemTitle>Notifications</span>
         </a>
         <a
           mat-list-item

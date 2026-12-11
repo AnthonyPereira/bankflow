@@ -4,18 +4,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.customer.CustomerApiTestSupport;
 import com.bankflow.customer.domain.customer.CustomerStatus;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 class UserRegisteredConsumerIntegrationTests extends CustomerApiTestSupport {
@@ -24,6 +32,8 @@ class UserRegisteredConsumerIntegrationTests extends CustomerApiTestSupport {
 
     @Autowired private KafkaTemplate<String, String> kafkaTemplate;
     @Autowired private UserRegisteredConsumer consumer;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private KafkaContainer kafka;
 
     @Test
     void unUserRegisteredCreeLeClientEtPublieCustomerCreated() throws Exception {
@@ -106,12 +116,12 @@ class UserRegisteredConsumerIntegrationTests extends CustomerApiTestSupport {
     void deuxMessagesConcurrentsPourLeMemeUtilisateurDonnentUnSeulClient() throws Exception {
         var userId = UUID.randomUUID();
         var email = generateUniqueEmail();
-        var value = buildEnvelope("UserRegistered", 1, userId, email, null);
         var start = new CountDownLatch(1);
         var pool = Executors.newFixedThreadPool(4);
         try {
             var tasks = new ArrayList<Future<?>>();
             for (var i = 0; i < 4; i++) {
+                var value = buildEnvelope("UserRegistered", 1, userId, email, null);
                 tasks.add(
                         pool.submit(() -> {
                             start.await();
@@ -137,26 +147,81 @@ class UserRegisteredConsumerIntegrationTests extends CustomerApiTestSupport {
     }
 
     @Test
-    void unMessageIllisibleEstIgnoreEtLeSuivantEstTraite() throws Exception {
+    void unMessageInvalideArriveEnDltEtLeSuivantEstTraite() throws Exception {
         var userId = UUID.randomUUID();
-        kafkaTemplate.send("bank.users", "cle-illisible", "ceci n'est pas du JSON").get();
-        kafkaTemplate.send("bank.users", "cle-vide", "{\"eventType\":\"UserRegistered\"}").get();
+        var illisible = "ceci n'est pas du JSON " + UUID.randomUUID();
+        kafkaTemplate.send("bank.users", "cle-illisible", illisible).get();
         kafkaTemplate
                 .send(
                         "bank.users",
                         "cle-version",
                         buildEnvelope("UserRegistered", 2, userId, generateUniqueEmail(), null))
                 .get();
-        kafkaTemplate
-                .send(
-                        "bank.users",
-                        "cle-type",
-                        buildEnvelope("AutreEvenement", 1, userId, generateUniqueEmail(), null))
-                .get();
 
         sendUserRegistered(userId, generateUniqueEmail(), null);
 
         assertThat(awaitCustomer(userId).getUserId()).isEqualTo(userId);
+        assertThat(awaitDeadLetters("bank.users.DLT", illisible)).isTrue();
+    }
+
+    @Test
+    void leMemeMessageRecuDeuxFoisNeCreeQuUnClientEtUneLigneProcessedEvents() throws Exception {
+        var eventId = UUID.randomUUID();
+        var userId = UUID.randomUUID();
+        var value =
+                buildEnvelope(eventId, "UserRegistered", 1, userId, generateUniqueEmail(), null);
+
+        consumer.consume(new ConsumerRecord<>("bank.users", 0, 0L, userId.toString(), value));
+        consumer.consume(new ConsumerRecord<>("bank.users", 0, 1L, userId.toString(), value));
+
+        assertThat(customerRepository.findAll().stream().filter(c -> c.getUserId().equals(userId)))
+                .hasSize(1);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT count(*) FROM processed_events WHERE event_id = ?",
+                                Integer.class,
+                                eventId))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void unEvenementRepublieAvecUnNouvelEventIdNeCreePasDeSecondClient() throws Exception {
+        var userId = UUID.randomUUID();
+        var email = generateUniqueEmail();
+        sendUserRegistered(userId, email, null);
+        var customer = awaitCustomer(userId);
+
+        sendUserRegistered(userId, email, null);
+
+        awaitEvents("bank.customers", customer.getId().toString(), "CustomerCreated", 2);
+        assertThat(customerRepository.findAll().stream().filter(c -> c.getUserId().equals(userId)))
+                .hasSize(1);
+    }
+
+    /** Lit le DLT jusqu'à y trouver cette valeur (attente bornée). */
+    private boolean awaitDeadLetters(String topic, String value) {
+        var properties =
+                Map.<String, Object>of(
+                        ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                        kafka.getBootstrapServers(),
+                        ConsumerConfig.GROUP_ID_CONFIG,
+                        "test-dlt-" + UUID.randomUUID(),
+                        ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                        "earliest");
+        try (var dltConsumer =
+                new KafkaConsumer<>(
+                        properties, new StringDeserializer(), new StringDeserializer())) {
+            dltConsumer.subscribe(List.of(topic));
+            var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+            while (System.nanoTime() < deadline) {
+                for (var record : dltConsumer.poll(Duration.ofMillis(500))) {
+                    if (value.equals(record.value())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private void sendUserRegistered(UUID userId, String email, Boolean demo) throws Exception {
@@ -170,6 +235,11 @@ class UserRegisteredConsumerIntegrationTests extends CustomerApiTestSupport {
 
     private static String buildEnvelope(
             String eventType, int version, UUID userId, String email, Boolean demo) {
+        return buildEnvelope(UUID.randomUUID(), eventType, version, userId, email, demo);
+    }
+
+    private static String buildEnvelope(
+            UUID eventId, String eventType, int version, UUID userId, String email, Boolean demo) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("userId", userId);
         payload.put("email", email);
@@ -177,7 +247,7 @@ class UserRegisteredConsumerIntegrationTests extends CustomerApiTestSupport {
             payload.put("demo", demo);
         }
         var envelope = new LinkedHashMap<String, Object>();
-        envelope.put("eventId", UUID.randomUUID());
+        envelope.put("eventId", eventId);
         envelope.put("eventType", eventType);
         envelope.put("eventVersion", version);
         envelope.put("occurredAt", Instant.now());

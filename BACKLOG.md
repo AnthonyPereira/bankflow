@@ -337,18 +337,18 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** contrats d'événements, choix des clés et ordre par partition.
 
 ### Tâches
-- [ ] BF-010-01 — Définir et versionner les contrats : `AccountCreated`, `AccountClosed`, `TransactionCompleted`, `TransferCompleted`, `DepositCompleted`, `WithdrawalCompleted`
-- [ ] BF-010-02 — Fixer le mapping événement → topic : comptes vers `bank.accounts`, virements vers `bank.transfers`, transactions, dépôts et retraits vers `bank.transactions` (à confirmer et documenter)
-- [ ] BF-010-03 — Utiliser `accountId` comme clé de partition pour garantir l'ordre par compte
-- [ ] BF-010-04 — Garder un payload minimal sans données personnelles inutiles, et ajouter `customerId` lorsque les consommateurs en ont besoin
-- [ ] BF-010-05 — Publication directe dans un premier temps (pour illustrer le problème de double écriture qu'Outbox résout)
-- [ ] BF-010-06 — Documenter la politique de compatibilité (ajout de champ = compatible ; renommage ou suppression = nouvelle version)
+- [x] BF-010-01 — Définir et versionner les contrats : `AccountCreated`, `AccountClosed`, `TransferCompleted`, `DepositCompleted`, `WithdrawalCompleted` (`TransactionCompleted` abandonné : il doublait les trois événements d'opération) → voir [ADR-009](docs/adr/ADR-009-evenements-outbox-consommation.md)
+- [x] BF-010-02 — Fixer le mapping événement → topic : comptes vers `bank.accounts`, virements vers `bank.transfers`, dépôts et retraits vers `bank.transactions` → `contracts/README.md`
+- [x] BF-010-03 — Utiliser `accountId` comme clé de partition pour garantir l'ordre par compte
+- [x] BF-010-04 — Garder un payload minimal sans données personnelles inutiles, et ajouter `customerId` lorsque les consommateurs en ont besoin
+- [x] BF-010-05 — ~~Publication directe dans un premier temps~~ : abandonné, le Banking Service publie directement via l'outbox ; le problème de double écriture est expliqué dans l'ADR-009 et visible dans les publishers directs du Customer et de l'Auth Service
+- [x] BF-010-06 — Documenter la politique de compatibilité (ajout de champ = compatible ; renommage ou suppression = nouvelle version)
 
 ### Tests
-- [ ] Test d'intégration : un virement publie `TransferCompleted` avec la bonne clé et la bonne enveloppe
+- [x] Test d'intégration : un virement publie `TransferCompleted` avec la bonne clé et la bonne enveloppe → `BankingEventsIntegrationTests`
 
 ### Critères de validation
-- [ ] Les événements sont visibles dans Kafka UI et leurs contrats sont documentés dans `contracts/`
+- [x] Les événements sont visibles dans Kafka UI et leurs contrats sont documentés dans `contracts/`
 
 ---
 
@@ -358,22 +358,22 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** résoudre le problème de double écriture (base de données et Kafka).
 
 ### Tâches
-- [ ] BF-011-01 — Migration : table `outbox_events` (`id`, `aggregate_type`, `aggregate_id`, `event_type`, `event_version`, `payload JSONB`, `topic`, `message_key`, `status`, `attempts`, `created_at`, `published_at`)
-- [ ] BF-011-02 — Écrire dans l'outbox au sein de la même transaction que l'opération métier (remplace la publication directe de BF-010)
-- [ ] BF-011-03 — Publisher indépendant (scheduler) : lecture par lots avec `FOR UPDATE SKIP LOCKED`, envoi vers Kafka, marquage `PUBLISHED`
-- [ ] BF-011-04 — Reprise après échec : compteur de tentatives, backoff et statut `FAILED` après N tentatives, avec alerte
-- [ ] BF-011-05 — Gérer la publication répétée (at-least-once) : `eventId` stable pour que les consommateurs dédupliquent
-- [ ] BF-011-06 — Purger ou archiver les événements publiés anciens
-- [ ] BF-011-07 — Appliquer le pattern à l'Auth Service (`UserRegistered`) et au Customer Service si pertinent
-- [ ] BF-011-08 — Documenter le pattern (schéma de séquence)
+- [x] BF-011-01 — Migration : table `outbox_events` (`id`, `aggregate_type`, `aggregate_id`, `event_type`, `event_version`, `payload JSONB`, `topic`, `message_key`, `status`, `attempts`, `created_at`, `published_at`)
+- [x] BF-011-02 — Écrire dans l'outbox au sein de la même transaction que l'opération métier (remplace la publication directe de BF-010)
+- [x] BF-011-03 — Publisher indépendant (scheduler) : lecture par lots avec `FOR UPDATE SKIP LOCKED`, envoi vers Kafka, marquage `PUBLISHED`
+- [x] BF-011-04 — Reprise après échec : compteur de tentatives, backoff et statut `FAILED` après N tentatives, avec alerte
+- [x] BF-011-05 — Gérer la publication répétée (at-least-once) : `eventId` stable pour que les consommateurs dédupliquent
+- [x] BF-011-06 — Purger ou archiver les événements publiés anciens
+- [x] BF-011-07 — Appliquer le pattern à l'Auth Service (`UserRegistered`) et au Customer Service si pertinent
+- [x] BF-011-08 — Documenter le pattern (schéma de séquence) → [flux d'événements](docs/kafka/flux-evenements.md)
 
 ### Tests
-- [ ] Test d'intégration : un rollback métier n'écrit aucun événement dans l'outbox
-- [ ] Test : Kafka indisponible, les événements restent `PENDING` puis sont publiés au retour de Kafka
-- [ ] Test : un crash après l'envoi mais avant le marquage provoque une republication avec le même `eventId`
+- [x] Test d'intégration : un rollback métier n'écrit aucun événement dans l'outbox → un retrait refusé (Banking) et une inscription refusée (Auth) n'écrivent rien
+- [x] Test : Kafka indisponible, les événements restent `PENDING` puis sont publiés au retour de Kafka → `OutboxPublisherFailureIntegrationTests`
+- [x] Test : un crash après l'envoi mais avant le marquage provoque une republication avec le même `eventId` → `OutboxPublisherRedeliveryIntegrationTests`
 
 ### Critères de validation
-- [ ] Aucun événement n'est perdu en cas d'indisponibilité de Kafka
+- [x] Aucun événement n'est perdu en cas d'indisponibilité de Kafka
 
 ---
 
@@ -383,25 +383,25 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** consommateur multi-topics et gestion des échecs d'un système externe.
 
 ### Tâches
-- [ ] BF-012-01 — Migration : table `notifications` (`customer_id`, `event_id`, `type`, `subject`, `content`, `status`, `attempts`, `created_at`, `sent_at`)
-- [ ] BF-012-02 — Consumers : `TransferCompleted` (bank.transfers), `DepositCompleted` et `WithdrawalCompleted` (bank.transactions), `FraudAlertDetected` (bank.fraud-alerts)
-- [ ] BF-012-03 — Enregistrer la notification (`PENDING`) avant l'envoi, pour qu'une panne SMTP ne la fasse pas perdre
-- [ ] BF-012-04 — Envoyer les emails via Mailpit (Spring Mail) avec des templates (Thymeleaf ou équivalent)
-- [ ] BF-012-05 — Retenter l'envoi (job planifié avec backoff, statuts `SENT` et `FAILED`)
-- [ ] BF-012-06 — Obtenir l'adresse email du destinataire (projection locale alimentée par `bank.customers` ou appel REST, à décider dans un ADR en limitant les données personnelles)
-- [ ] BF-012-07 — `GET /notifications` : historique paginé du client courant
-- [ ] BF-012-08 — Ajouter Swagger et l'ajout au Docker Compose
-- [ ] BF-012-09 — Notifications dans l'application : `GET /notifications/stream` en Server-Sent Events, routé par la Gateway (jeton vérifié, flux limité au client courant), avec `PATCH /notifications/{id}/read` et un compteur de non-lues
-- [ ] BF-012-10 — En ligne, les emails partent vers un Mailpit interne, jamais exposé : aucun vrai email n'est envoyé
+- [x] BF-012-01 — Migration : table `notifications` (`customer_id`, `event_id`, `type`, `subject`, `content`, `status`, `attempts`, `created_at`, `sent_at`)
+- [x] BF-012-02 — Consumers : `TransferCompleted` (bank.transfers), `DepositCompleted` et `WithdrawalCompleted` (bank.transactions). `FraudAlertDetected` (bank.fraud-alerts) viendra avec l'Analytics & Fraud Service (0.4.0)
+- [x] BF-012-03 — Enregistrer la notification (`PENDING`) avant l'envoi, pour qu'une panne SMTP ne la fasse pas perdre
+- [x] BF-012-04 — Envoyer les emails via Mailpit (Spring Mail) avec des templates (Thymeleaf ou équivalent)
+- [x] BF-012-05 — Retenter l'envoi (job planifié avec backoff, statuts `SENT` et `FAILED`)
+- [x] BF-012-06 — Obtenir l'adresse email du destinataire (projection locale alimentée par `bank.customers` ou appel REST, à décider dans un ADR en limitant les données personnelles). Décidé : projection locale `customer_contacts` → voir [ADR-009](docs/adr/ADR-009-evenements-outbox-consommation.md)
+- [x] BF-012-07 — `GET /notifications` : historique paginé du client courant
+- [x] BF-012-08 — Ajouter Swagger et l'ajout au Docker Compose
+- [x] BF-012-09 — Notifications dans l'application : `GET /notifications/stream` en Server-Sent Events, routé par la Gateway (jeton vérifié, flux limité au client courant), avec `PATCH /notifications/{id}/read` et un compteur de non-lues
+- [x] BF-012-10 — En ligne, les emails partent vers un Mailpit interne, jamais exposé : aucun vrai email n'est envoyé
 
 ### Tests
-- [ ] Tests unitaires : construction du contenu et transitions de statut
-- [ ] Test d'intégration : un événement produit un email visible dans Mailpit
-- [ ] Test : SMTP coupé, la notification reste `PENDING` puis passe à `SENT` après le retour du SMTP
+- [x] Tests unitaires : construction du contenu et transitions de statut → `NotificationServiceTests`, `NotificationTests`
+- [x] Test d'intégration : un événement produit un email visible dans Mailpit
+- [x] Test : SMTP coupé, la notification reste `PENDING` puis passe à `SENT` après le retour du SMTP → `NotificationMailerSmtpOutageIntegrationTests`
 
 ### Critères de validation
-- [ ] Notifications automatiques reçues dans Mailpit pour chaque opération
-- [ ] Une opération fait apparaître la notification dans l'application sans recharger la page
+- [x] Notifications automatiques reçues dans Mailpit pour chaque opération
+- [x] Une opération fait apparaître la notification dans l'application sans recharger la page → parcours E2E `notifications.spec.ts`
 
 ---
 
@@ -411,23 +411,23 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** retry, Dead Letter Topics, erreurs temporaires et permanentes, gestion des offsets.
 
 ### Tâches
-- [ ] BF-013-01 — Créer la table `processed_events` (`event_id`, `consumer_name`, `processed_at`) avec une contrainte unique sur (`event_id`, `consumer_name`) dans chaque service consommateur
-- [ ] BF-013-02 — Insérer dans `processed_events` et appliquer l'effet métier dans la même transaction locale
-- [ ] BF-013-03 — Classifier les erreurs : temporaires (BDD, SMTP, réseau), qui sont retentées, et permanentes (désérialisation, validation, erreur métier), qui partent directement en DLQ
-- [ ] BF-013-04 — Configurer `DefaultErrorHandler` avec un backoff exponentiel et un nombre de tentatives borné, ou des retry topics non bloquants (`@RetryableTopic`)
-- [ ] BF-013-05 — Créer les Dead Letter Topics (`<topic>.DLT`) avec des en-têtes de diagnostic
-- [ ] BF-013-06 — Gérer les messages illisibles (poison pills) avec `ErrorHandlingDeserializer`
-- [ ] BF-013-07 — Valider l'offset seulement après l'effet métier (ack manuel ou `AckMode.RECORD`)
-- [ ] BF-013-08 — Documenter une procédure de rejeu de la DLQ (runbook)
-- [ ] BF-013-09 — Généraliser à tous les consommateurs (Customer, Notification, Analytics & Fraud)
+- [x] BF-013-01 — Créer la table `processed_events` (`event_id`, `consumer_name`, `processed_at`) avec une contrainte unique sur (`event_id`, `consumer_name`) dans chaque service consommateur
+- [x] BF-013-02 — Insérer dans `processed_events` et appliquer l'effet métier dans la même transaction locale
+- [x] BF-013-03 — Classifier les erreurs : temporaires (BDD, SMTP, réseau), qui sont retentées, et permanentes (désérialisation, validation, erreur métier), qui partent directement en DLQ
+- [x] BF-013-04 — Configurer `DefaultErrorHandler` avec un backoff exponentiel et un nombre de tentatives borné, ou des retry topics non bloquants (`@RetryableTopic`)
+- [x] BF-013-05 — Créer les Dead Letter Topics (`<topic>.DLT`) avec des en-têtes de diagnostic
+- [x] BF-013-06 — Gérer les messages illisibles (poison pills) avec `ErrorHandlingDeserializer`
+- [x] BF-013-07 — Valider l'offset seulement après l'effet métier (ack manuel ou `AckMode.RECORD`)
+- [x] BF-013-08 — Documenter une procédure de rejeu de la DLQ (runbook) → [rejeu d'une DLT](docs/runbooks/rejeu-dlq.md)
+- [ ] BF-013-09 — Généraliser à tous les consommateurs (Customer, Notification, Analytics & Fraud). Customer, Notification et Banking faits en 0.3.0 ; Analytics & Fraud avec la 0.4.0
 
 ### Tests
-- [ ] Test : un événement reçu deux fois ne produit qu'un seul effet métier
-- [ ] Test : un événement invalide part en DLQ sans bloquer la partition
-- [ ] Test : une erreur temporaire est retentée puis réussit
+- [x] Test : un événement reçu deux fois ne produit qu'un seul effet métier (Customer, Banking, Notification)
+- [x] Test : un événement invalide part en DLQ sans bloquer la partition (Customer, Banking, Notification)
+- [x] Test : une erreur temporaire est retentée puis réussit (Customer, Banking, Notification)
 
 ### Critères de validation
-- [ ] Retry, DLQ et idempotence démontrés pour chaque consommateur
+- [ ] Retry, DLQ et idempotence démontrés pour chaque consommateur : faits pour Customer, Banking et Notification ; Analytics & Fraud avec la 0.4.0
 
 ---
 
@@ -542,14 +542,14 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 ## BF-018 — Angular : notifications, statistiques et administration
 
 ### Tâches
-- [ ] BF-018-01 — Écran « Notifications » : historique paginé
+- [x] BF-018-01 — Écran « Notifications » : historique paginé
 - [ ] BF-018-02 — Écran « Statistiques » : graphiques des dépenses et revenus par période et par compte, et répartition (Chart.js / ng2-charts)
 - [ ] BF-018-03 — Écran admin « Clients » : liste paginée et filtrable, détail d'un client et de ses comptes → avancé en MVP 2, voir BF-017-08 (le reste, par exemple le filtre sur les alertes de fraude, reste ici)
 - [ ] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
 - [ ] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
 - [ ] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
 - [ ] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
-- [ ] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE)
+- [ ] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE). La cloche est livrée en 0.3.0 ; le reste vient avec la fraude bloquante (0.4.0)
 
 ### Tests
 - [ ] Tests Vitest des composants et services associés
@@ -697,7 +697,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 ### Tâches
 - [ ] BF-024-01 — Bénéficiaires (`0.4.0`) : carnet de bénéficiaires par client (libellé, IBAN fictif de la banque), CRUD avec contrôle d'appartenance, et choix d'un bénéficiaire dans le formulaire de virement
 - [ ] BF-024-02 — Relevés (`0.4.0`) : export de l'historique d'un compte sur une période, en CSV et en PDF, avec contrôle d'appartenance et période bornée
-- [ ] BF-024-03 — Tests E2E Playwright (`0.3.0`, enrichis à chaque release) : connexion, virement, virement suspect validé par l'administrateur, notifications ; lancés en CI sur la pile Docker Compose
+- [ ] BF-024-03 — Tests E2E Playwright (`0.3.0`, enrichis à chaque release) : connexion, virement, virement suspect validé par l'administrateur, notifications ; lancés en CI sur la pile Docker Compose. Connexion, virement et notifications faits en 0.3.0 ; virement suspect avec la 0.4.0
 - [ ] BF-024-04 — Visite guidée (`1.0.0`) : page « Comment ça marche » qui présente l'architecture et permet de déclencher en direct une notification et une alerte de fraude avec les comptes de démonstration
 
 ### Critères de validation
@@ -705,6 +705,23 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] Un visiteur comprend l'architecture et voit un événement traverser les services depuis la visite guidée
 
 ---
+
+## Dette technique relevée par la revue de la 0.3.0
+
+Points non bloquants, à traiter avec la `0.4.0` ou plus tard :
+
+- [ ] Outbox : colonne `seq BIGSERIAL` pour trier dans l'ordre d'écriture plutôt que par `created_at`, et verrou consultatif par clé si un service tourne un jour en plusieurs instances
+- [ ] Outbox : compteur ou indicateur de santé des événements `FAILED` (aujourd'hui seulement un log)
+- [ ] Outbox : envoi du lot hors transaction (réservation courte, envoi, marquage) pour ne pas tenir de verrou pendant un envoi Kafka
+- [ ] Rejeu de `UserRegistered` au démarrage : `eventId` déterministe, pour que `processed_events` dédoublonne les rejeux
+- [ ] Notification : heartbeat et diffusion SSE en parallèle, pour qu'un client lent ne retarde pas les autres ni le consumer Kafka
+- [ ] Notification : garder `processed_events` plus longtemps que la rétention des topics (35 jours), ou rendre l'insertion des notifications tolérante au conflit
+- [ ] Notification : valider le format de `amount`, `currency` et `balanceAfter` (erreur permanente plutôt que SQL), et une exception dédiée à la place de `IllegalArgumentException`
+- [ ] Notification : `sub` de JWT non UUID → 401 au lieu de 500 ; gestion de `Last-Event-ID` à la reconnexion SSE ; purge des anciennes notifications
+- [ ] Gateway : quota d'ouvertures de `/api/notifications/stream` par IP
+- [ ] Front : `location` nginx dédiée au flux SSE (`proxy_buffering off` explicite) ; supprimer l'entrée redondante de `proxy.conf.json`
+- [ ] Image Spring : vérifier `-Xss512k` et `MaxMetaspaceSize=192m` sous charge
+- [ ] CI : filtre `paths` sur `e2e.yml` pour ne pas reconstruire toute la pile à chaque PR
 
 ## Exigences transverses (à vérifier à chaque lot)
 

@@ -27,7 +27,7 @@ class CustomerApiIntegrationTests extends CustomerApiTestSupport {
         assertThat(put("/customers/me", token, "{}").statusCode()).isEqualTo(404);
 
         var email = generateUniqueEmail();
-        registrationService.registerUser(userId, email, false);
+        registrationService.registerUser(UUID.randomUUID(), userId, email, false);
 
         var after = get("/customers/me", token);
         assertThat(after.statusCode()).isEqualTo(200);

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/TransferCompleted.v1.json",
+  "title": "TransferCompleted v1",
+  "description": "Payload publié sur bank.transfers après l'exécution d'un virement, avec sourceAccountId comme clé de message (ordre garanti par compte émetteur). Publié par banking-service via l'outbox (ADR-009) : l'`eventId` de l'enveloppe est stable, une republication garde le même. Les consommateurs dédupliquent sur `eventId`. Il porte les deux customerId pour que l'émetteur et le bénéficiaire soient notifiés. Le libellé saisi par le client n'est pas publié.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "transferId",
+    "sourceAccountId",
+    "sourceCustomerId",
+    "destinationAccountId",
+    "destinationCustomerId",
+    "amount",
+    "currency",
+    "performedByRole"
+  ],
+  "properties": {
+    "transferId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sourceAccountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sourceCustomerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "destinationAccountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "destinationCustomerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^\\d{1,15}\\.\\d{2}$",
+      "description": "Montant décimal exact en texte, toujours deux décimales (ex. \"150.00\"), jamais un nombre JSON."
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "EUR",
+        "USD"
+      ]
+    },
+    "performedByRole": {
+      "type": "string",
+      "enum": [
+        "CLIENT",
+        "ADMIN"
+      ],
+      "description": "ADMIN : opération faite par un conseiller au nom du client (ADR-005)."
+    }
+  }
+}
