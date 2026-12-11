@@ -4,6 +4,19 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 
 ## [Non publié]
 
+### Ajouté
+
+- **Événements bancaires** (BF-010, [ADR-009](docs/adr/ADR-009-evenements-outbox-consommation.md)) : le Banking Service publie `AccountCreated`, `AccountClosed`, `DepositCompleted`, `WithdrawalCompleted` et `TransferCompleted`, avec le compte comme clé de partition. Contrats versionnés dans `contracts/`. #124 #126
+- **Transactional Outbox** (BF-011) : les événements sont écrits dans la même transaction que l'opération, puis publiés par un planificateur qui retente avec une attente croissante. Un événement n'est jamais perdu ni publié sans opération validée. Étendue à l'Auth Service et au Customer Service. #126 #130
+- **Notification Service** (BF-012) : chaque dépôt, retrait ou virement crée une notification et un email, envoyé à un Mailpit interne qui n'est jamais exposé. Une panne SMTP ne perd rien : l'envoi est retenté. Swagger disponible hors `prod-sim`. #128 #138
+- **Notifications en temps réel** (BF-012-09, BF-018-01) : flux SSE routé par la Gateway, cloche avec compteur de non-lues et écran « Notifications » paginé. #131 #132
+- **Consommation fiable** (BF-013) : chaque consumer est idempotent sur `eventId`, retente les erreurs temporaires et envoie les messages invalides dans `<topic>.DLT` sans bloquer la partition. Runbook de rejeu. #127 #130 #136 #139
+- **Tests de bout en bout** (BF-024-03) : parcours Playwright lancés en CI sur la pile Docker Compose (connexion, dépôt avec notification en temps réel, virement). #125 #137
+
+### Modifié
+
+- **Mémoire** : JVM allégées dans l'image Spring commune, et Kafka passe à 768 Mo sur le serveur. #125
+
 ## [0.2.2] — 2026-12-08
 
 ### Ajouté
