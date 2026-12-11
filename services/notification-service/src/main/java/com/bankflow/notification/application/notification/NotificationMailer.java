@@ -5,8 +5,6 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +20,9 @@ import org.thymeleaf.context.Context;
 
 /**
  * Envoie les emails des notifications en attente, avec reprise espacée en cas d'échec. Les journaux
- * ne citent jamais l'adresse ni le contenu.
+ * ne citent jamais l'adresse ni le contenu. Chaque email est envoyé et marqué dans sa propre
+ * transaction : un échec ne renvoie pas les emails déjà partis. Le passage s'arrête à la première
+ * panne SMTP.
  */
 @Service
 public class NotificationMailer {
@@ -41,10 +41,9 @@ public class NotificationMailer {
             LEFT JOIN customer_contacts c ON c.customer_id = n.customer_id
             WHERE n.status = 'PENDING' AND n.next_attempt_at <= ?
             ORDER BY n.created_at
-            LIMIT %d
+            LIMIT 1
             FOR UPDATE OF n SKIP LOCKED
-            """
-                    .formatted(BATCH_SIZE);
+            """;
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
@@ -74,12 +73,29 @@ public class NotificationMailer {
     /** Envoie un lot de notifications en attente et renvoie le nombre d'emails envoyés. */
     @Scheduled(fixedDelayString = "${bankflow.notifications.send-delay}")
     public int sendPending() {
-        return Objects.requireNonNullElse(transaction.execute(status -> sendBatch()), 0);
+        int sent = 0;
+        for (int i = 0; i < BATCH_SIZE; i++) {
+            var outcome = transaction.execute(status -> sendNext(Instant.now(clock)));
+            if (outcome == null || outcome == Outcome.NONE || outcome == Outcome.SMTP_FAILURE) {
+                // Plus rien à envoyer, ou serveur SMTP en panne : le prochain passage reprendra
+                break;
+            }
+            if (outcome == Outcome.SENT) {
+                sent++;
+            }
+        }
+        return sent;
     }
 
-    private int sendBatch() {
-        var now = Instant.now(clock);
-        List<PendingNotification> pending =
+    private enum Outcome {
+        NONE,
+        SENT,
+        SKIPPED,
+        SMTP_FAILURE
+    }
+
+    private Outcome sendNext(Instant now) {
+        var pending =
                 jdbc.query(
                         SELECT_PENDING,
                         (rs, row) ->
@@ -90,31 +106,25 @@ public class NotificationMailer {
                                         rs.getInt("attempts"),
                                         rs.getString("email")),
                         Timestamp.from(now));
-        int sent = 0;
-        for (var notification : pending) {
-            if (sendOne(notification, now)) {
-                sent++;
-            }
+        if (pending.isEmpty()) {
+            return Outcome.NONE;
         }
-        return sent;
-    }
-
-    private boolean sendOne(PendingNotification notification, Instant now) {
+        var notification = pending.getFirst();
         if (notification.email() == null) {
             recordFailure(notification, now, "contact inconnu");
-            return false;
+            return Outcome.SKIPPED;
         }
         try {
             send(notification);
         } catch (RuntimeException | MessagingException exception) {
             recordFailure(notification, now, exception.getClass().getName());
-            return false;
+            return Outcome.SMTP_FAILURE;
         }
         jdbc.update(
                 "UPDATE notifications SET status = 'SENT', sent_at = ? WHERE id = ?",
                 Timestamp.from(now),
                 notification.id());
-        return true;
+        return Outcome.SENT;
     }
 
     private void send(PendingNotification notification) throws MessagingException {
