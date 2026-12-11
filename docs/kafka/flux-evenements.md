@@ -60,6 +60,44 @@ flowchart LR
     PUB --> TR[("bank.transfers")]
 ```
 
+Le diagramme suivant suit un dépôt, puis les deux pannes que l'outbox absorbe : Kafka indisponible, et un arrêt du service entre l'envoi et le marquage. Dans les deux cas, l'événement est republié avec le même `eventId`, et les consommateurs l'ignorent s'ils l'ont déjà traité (`processed_events`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant S as OperationService
+    participant DB as PostgreSQL (banking_db)
+    participant P as OutboxPublisher
+    participant K as Kafka
+    participant N as Notification Service
+
+    C->>S: POST /accounts/{id}/deposits
+    S->>DB: BEGIN : mise à jour du solde + INSERT outbox_events (PENDING)
+    S->>DB: COMMIT
+    S-->>C: 201 Created
+    Note over S,DB: Si l'opération échoue, le ROLLBACK annule aussi l'événement
+
+    loop Toutes les secondes
+        P->>DB: SELECT ... WHERE status = 'PENDING' FOR UPDATE SKIP LOCKED
+        P->>K: send(bank.transactions, clé = accountId, eventId = id de la ligne)
+        alt Kafka indisponible
+            K--xP: erreur ou délai dépassé
+            P->>DB: attempts + 1, next_attempt_at = maintenant + min(2^n, 300) s
+            Note over P,DB: FAILED après 10 tentatives ; les événements de même clé attendent
+        else Accusé reçu
+            K-->>P: ack (acks=all)
+            P->>DB: status = 'PUBLISHED', published_at
+            P->>DB: COMMIT
+        end
+    end
+
+    Note over P,DB: Arrêt du service après l'ack mais avant le COMMIT : la ligne reste PENDING
+    P->>K: nouvel envoi, même eventId
+    K->>N: le message arrive deux fois
+    N->>N: eventId déjà présent dans processed_events : ignoré
+```
+
 ## Inscription d'un client, pas à pas
 
 ```mermaid
@@ -101,11 +139,11 @@ sequenceDiagram
 |---|---|---|
 | Customer Service | 4 nouvelles tentatives (1 s, 2 s, 4 s, 8 s), puis `bank.users.DLT` | Envoi immédiat en `bank.users.DLT` |
 | Banking Service | 4 nouvelles tentatives (1 s, 2 s, 4 s, 8 s), puis `bank.customers.DLT` | Envoi immédiat en `bank.customers.DLT` |
+| Notification Service | 4 nouvelles tentatives (1 s, 2 s, 4 s, 8 s), puis `bank.transactions.DLT`, `bank.transfers.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
 
-Les deux consumers sont idempotents sur `eventId` (table `processed_events`).
+Les trois consumers sont idempotents sur `eventId` (table `processed_events`). Pour rejouer une DLT, voir le [runbook de rejeu](../runbooks/rejeu-dlq.md).
 
 ## Limites connues
 
 - **Kafka en panne au moment de l'envoi.** L'événement reste dans l'outbox et l'`OutboxPublisher` le retente. `UserRegisteredReplayer` remet tous les utilisateurs dans l'outbox au démarrage de l'Auth Service, pour amorcer les projections quand les topics ont expiré.
-- **Le Banking Service ne publie rien** : les virements se font en une seule transaction SQL, sans événement ni saga.
-- **Notification Service et Analytics & Fraud Service** : Kafka est configuré, mais ils n'ont encore aucun consumer.
+- **Analytics & Fraud Service** : Kafka est configuré, mais il n'a encore aucun consumer (prévu en `0.4.0`).
