@@ -65,7 +65,8 @@ class OutboxPublisherFailureIntegrationTests extends CustomerApiTestSupport {
 
         var status =
                 jdbc.queryForObject(
-                        "SELECT status FROM outbox_events WHERE message_key = ?",
+                        "SELECT status FROM outbox_events WHERE event_type = 'CustomerCreated'"
+                                + " AND message_key = ?",
                         String.class,
                         customer.getId().toString());
         assertThat(status).isEqualTo("FAILED");
@@ -82,7 +83,8 @@ class OutboxPublisherFailureIntegrationTests extends CustomerApiTestSupport {
         // Les deux CustomerCreated partagent la clé : seul le premier est tenté
         var attempts =
                 jdbc.queryForList(
-                        "SELECT attempts FROM outbox_events WHERE message_key = ?"
+                        "SELECT attempts FROM outbox_events WHERE event_type = 'CustomerCreated'"
+                                + " AND message_key = ?"
                                 + " ORDER BY created_at",
                         Integer.class,
                         customer.getId().toString());

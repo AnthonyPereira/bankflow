@@ -175,6 +175,7 @@ class OnboardingSagaIntegrationTests extends CustomerApiTestSupport {
         ageSaga(saga, Duration.ofMinutes(10));
 
         for (var attempt = 1; attempt <= 5; attempt++) {
+            ageSaga(saga, Duration.ofMinutes(10));
             sagaService.recoverStalledSagas();
             var current = sagaRepository.findById(saga.getId()).orElseThrow();
             assertThat(current.getState()).isEqualTo(OnboardingSagaState.ACCOUNT_REQUESTED);
@@ -186,6 +187,7 @@ class OnboardingSagaIntegrationTests extends CustomerApiTestSupport {
                 "OpenWelcomeAccount",
                 6);
 
+        ageSaga(saga, Duration.ofMinutes(10));
         sagaService.recoverStalledSagas();
         var compensating = sagaRepository.findById(saga.getId()).orElseThrow();
         assertThat(compensating.getState()).isEqualTo(OnboardingSagaState.COMPENSATING);
@@ -193,6 +195,7 @@ class OnboardingSagaIntegrationTests extends CustomerApiTestSupport {
         awaitEvents(
                 OnboardingCommands.COMMANDS_TOPIC, customer.getId().toString(), "CancelWelcome", 1);
 
+        ageSaga(saga, Duration.ofMinutes(10));
         sagaService.recoverStalledSagas();
         var stillCompensating = sagaRepository.findById(saga.getId()).orElseThrow();
         assertThat(stillCompensating.getState()).isEqualTo(OnboardingSagaState.COMPENSATING);
