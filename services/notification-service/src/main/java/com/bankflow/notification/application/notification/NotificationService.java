@@ -62,12 +62,30 @@ public class NotificationService {
                                     NotificationType.WITHDRAWAL_COMPLETED,
                                     now));
             case "TransferCompleted" -> {
-                created.add(build(event, event.customerId(), NotificationType.TRANSFER_SENT, now));
+                var sourceType =
+                        event.reviewed()
+                                ? NotificationType.TRANSFER_VALIDATED
+                                : NotificationType.TRANSFER_SENT;
+                created.add(build(event, event.customerId(), sourceType, now));
                 var destination = event.destinationCustomerId();
                 if (destination != null && !destination.equals(event.customerId())) {
                     created.add(build(event, destination, NotificationType.TRANSFER_RECEIVED, now));
                 }
             }
+            case "TransferReviewRequested" ->
+                    created.add(
+                            build(
+                                    event,
+                                    event.customerId(),
+                                    NotificationType.TRANSFER_PENDING_REVIEW,
+                                    now));
+            case "TransferRejected" ->
+                    created.add(
+                            build(
+                                    event,
+                                    event.customerId(),
+                                    NotificationType.TRANSFER_REJECTED,
+                                    now));
             default ->
                     throw new IllegalArgumentException(
                             "Type d'événement non géré : " + event.eventType());
@@ -89,6 +107,10 @@ public class NotificationService {
                     case WITHDRAWAL_COMPLETED -> "Retrait de " + amount + " effectué";
                     case TRANSFER_SENT -> "Virement de " + amount + " envoyé";
                     case TRANSFER_RECEIVED -> "Virement de " + amount + " reçu";
+                    case TRANSFER_PENDING_REVIEW ->
+                            "Virement de " + amount + " en attente de validation";
+                    case TRANSFER_REJECTED -> rejectedSubject(event, amount);
+                    case TRANSFER_VALIDATED -> "Virement de " + amount + " validé et envoyé";
                 };
         var content =
                 switch (type) {
@@ -106,11 +128,70 @@ public class NotificationService {
                                     + ".";
                     case TRANSFER_SENT -> "Votre virement de " + amount + " a été exécuté.";
                     case TRANSFER_RECEIVED -> "Vous avez reçu un virement de " + amount + ".";
+                    case TRANSFER_PENDING_REVIEW ->
+                            "Un virement de "
+                                    + amount
+                                    + " est en attente de validation par votre conseiller.";
+                    case TRANSFER_REJECTED -> rejectedContent(event, amount);
+                    case TRANSFER_VALIDATED ->
+                            "Votre virement de "
+                                    + amount
+                                    + " a été validé par votre conseiller et envoyé.";
                 };
-        if ("ADMIN".equals(event.performedByRole()) && type != NotificationType.TRANSFER_RECEIVED) {
+        if ("ADMIN".equals(event.performedByRole()) && mentionAllowed(type)) {
             content += ADVISOR_MENTION;
         }
         return Notification.createPending(customerId, event.eventId(), type, subject, content, now);
+    }
+
+    /** Les nouveaux textes citent déjà le conseiller quand il intervient. */
+    private static boolean mentionAllowed(NotificationType type) {
+        return type == NotificationType.DEPOSIT_COMPLETED
+                || type == NotificationType.WITHDRAWAL_COMPLETED
+                || type == NotificationType.TRANSFER_SENT;
+    }
+
+    private static String rejectedSubject(BankingEvent event, String amount) {
+        return switch (event.reasonCode() == null ? "" : event.reasonCode()) {
+            case "DESTINATION_ACCOUNT_CLOSED" ->
+                    "Virement de " + amount + " refusé : compte du bénéficiaire clôturé";
+            case "CUSTOMER_SUSPENDED" -> "Virement de " + amount + " refusé : compte suspendu";
+            case "REVIEW_REJECTED" ->
+                    event.reason() == null
+                            ? "Virement de " + amount + " refusé"
+                            : "Virement de " + amount + " refusé : " + event.reason();
+            default -> "Virement de " + amount + " refusé";
+        };
+    }
+
+    private static String rejectedContent(BankingEvent event, String amount) {
+        return switch (event.reasonCode() == null ? "" : event.reasonCode()) {
+            case "DESTINATION_ACCOUNT_CLOSED" ->
+                    "Votre virement de "
+                            + amount
+                            + " a été refusé car le compte du bénéficiaire est clôturé."
+                            + " Les fonds retenus vous ont été rendus.";
+            case "CUSTOMER_SUSPENDED" ->
+                    "Votre virement de "
+                            + amount
+                            + " a été refusé car votre compte est suspendu."
+                            + " Les fonds retenus vous ont été rendus.";
+            case "REVIEW_REJECTED" ->
+                    event.reason() == null
+                            ? "Votre virement de "
+                                    + amount
+                                    + " a été refusé par votre conseiller."
+                                    + " Les fonds retenus vous ont été rendus."
+                            : "Votre virement de "
+                                    + amount
+                                    + " a été refusé par votre conseiller : "
+                                    + event.reason()
+                                    + ". Les fonds retenus vous ont été rendus.";
+            default ->
+                    "Votre virement de "
+                            + amount
+                            + " a été refusé. Les fonds retenus vous ont été rendus.";
+        };
     }
 
     /** Montant avec la virgule décimale, suivi de la devise (« 150,00 EUR »). */

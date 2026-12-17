@@ -55,6 +55,10 @@
         "ADMIN"
       ],
       "description": "ADMIN : opération faite par un conseiller au nom du client (ADR-005)."
+    },
+    "reviewed": {
+      "type": "boolean",
+      "description": "Présent et vrai seulement quand le virement a été exécuté après validation d'un conseiller (ADR-008) ; absent ou faux sinon."
     }
   }
 }
