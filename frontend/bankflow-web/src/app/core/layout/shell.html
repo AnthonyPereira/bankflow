@@ -143,6 +143,28 @@
         </a>
         <a
           mat-list-item
+          routerLink="/administration/indicateurs"
+          routerLinkActive
+          #indicatorsLink="routerLinkActive"
+          [activated]="indicatorsLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="dashboard" />
+          <span matListItemTitle>Indicateurs</span>
+        </a>
+        <a
+          mat-list-item
+          routerLink="/administration/transactions"
+          routerLinkActive
+          #transactionsLink="routerLinkActive"
+          [activated]="transactionsLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="receipt_long" />
+          <span matListItemTitle>Transactions</span>
+        </a>
+        <a
+          mat-list-item
           routerLink="/administration/virements-en-attente"
           routerLinkActive
           #pendingTransfersLink="routerLinkActive"

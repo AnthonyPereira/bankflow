@@ -5,6 +5,7 @@ import com.bankflow.analytics.application.fraud.exception.InvalidAlertStatusExce
 import com.bankflow.analytics.application.fraud.exception.InvalidDecisionException;
 import com.bankflow.analytics.application.fraud.exception.ReviewAlreadyDecidedException;
 import com.bankflow.analytics.application.fraud.exception.ReviewNotFoundException;
+import com.bankflow.analytics.application.global.exception.InvalidGlobalWindowException;
 import com.bankflow.analytics.application.statistics.exception.InvalidStatisticsRangeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -22,6 +23,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> handleInvalidStatisticsRange(
             InvalidStatisticsRangeException exception) {
         return buildProblem(HttpStatus.BAD_REQUEST, "INVALID_DATE_RANGE", exception);
+    }
+
+    @ExceptionHandler(InvalidGlobalWindowException.class)
+    ResponseEntity<ProblemDetail> handleInvalidGlobalWindow(
+            InvalidGlobalWindowException exception) {
+        return buildProblem(HttpStatus.BAD_REQUEST, "INVALID_GLOBAL_WINDOW", exception);
     }
 
     @ExceptionHandler(InvalidDecisionException.class)

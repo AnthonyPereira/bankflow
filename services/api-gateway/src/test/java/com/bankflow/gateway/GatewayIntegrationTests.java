@@ -358,6 +358,17 @@ class GatewayIntegrationTests {
     }
 
     @Test
+    void leTableauDeBordAdminEstRelayeAuServiceBancaire() throws Exception {
+        var response =
+                send(
+                        get("/api/admin/transactions")
+                                .header("Authorization", formatBearer(createValidToken())));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(LAST_REQUEST.get().path()).isEqualTo("/admin/transactions");
+    }
+
+    @Test
     void laSondeDeSanteResteAccessibleSansJwt() throws Exception {
         assertThat(send(get("/actuator/health/readiness")).statusCode()).isEqualTo(200);
     }
