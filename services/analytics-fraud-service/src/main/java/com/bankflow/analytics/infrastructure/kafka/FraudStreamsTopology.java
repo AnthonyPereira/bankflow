@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.serialization.Serde;
 import org.apache.kafka.common.serialization.Serdes;
 import org.apache.kafka.common.utils.Bytes;
@@ -82,7 +83,8 @@ class FraudStreamsTopology {
         var operations =
                 builder.stream(
                                 List.of(TOPIC_TRANSACTIONS, TOPIC_TRANSFERS),
-                                Consumed.with(Serdes.String(), Serdes.String()))
+                                Consumed.with(Serdes.String(), Serdes.String())
+                                        .withTimestampExtractor(this::eventTime))
                         .flatMapValues(this::parse)
                         .selectKey((sourceKey, operation) -> operation.customerId());
 
@@ -137,6 +139,23 @@ class FraudStreamsTopology {
                                                 + ".",
                                         tally.latest(),
                                         cumulativeWindow)));
+    }
+
+    /**
+     * Temps d'événement : {@code occurredAt} de l'enveloppe, pour que les fenêtres suivent l'heure
+     * de l'opération et non celle de l'écriture dans Kafka. Sans date lisible, on garde l'heure du
+     * message.
+     */
+    long eventTime(ConsumerRecord<Object, Object> record, long partitionTime) {
+        try {
+            if (record.value() instanceof String message) {
+                return EventEnvelopes.requireInstant(objectMapper.readTree(message), "occurredAt")
+                        .toEpochMilli();
+            }
+        } catch (InvalidEventException | JacksonException | IllegalArgumentException exception) {
+            log.debug("Date d'événement illisible, heure du message conservée");
+        }
+        return record.timestamp();
     }
 
     /** Une opération par événement utile ; les autres types et les messages invalides : aucune. */

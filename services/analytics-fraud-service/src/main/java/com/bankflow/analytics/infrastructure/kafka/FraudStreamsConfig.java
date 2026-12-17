@@ -6,14 +6,17 @@ import org.apache.kafka.streams.StreamsBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.annotation.EnableKafkaStreams;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Branche la topologie des règles fenêtrées sur le {@link StreamsBuilder} fourni par Spring Boot
- * (qui active {@code @EnableKafkaStreams} dès que {@code kafka-streams} est présent). La topologie
- * est construite avant le démarrage de l'application Streams.
+ * Branche la topologie des règles fenêtrées sur le {@link StreamsBuilder} de Spring Kafka.
+ * {@code @EnableKafkaStreams} crée ce builder (Spring Boot ne l'active pas seul) et Boot en lit la
+ * configuration dans {@code spring.kafka.streams.*}. La topologie est construite avant le démarrage
+ * de l'application Streams, qui se lance en tâche de fond sans bloquer le démarrage du service.
  */
 @Configuration(proxyBeanMethods = false)
+@EnableKafkaStreams
 class FraudStreamsConfig {
 
     @Bean
