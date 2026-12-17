@@ -41,7 +41,7 @@ spring:
             - id: banking-service
               uri: ${BANKING_SERVICE_URL:http://localhost:8083}
               predicates:
-                - Path=/api/accounts/**,/api/transfers/**,/api/transactions/**
+                - Path=/api/accounts/**,/api/transfers/**,/api/transactions/**,/api/beneficiaries/**,/api/beneficiaries
               filters:
                 - StripPrefix=1
             - id: notification-service

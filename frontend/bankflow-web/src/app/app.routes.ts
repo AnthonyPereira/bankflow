@@ -50,6 +50,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/transfer/transfer').then((m) => m.TransferPage),
       },
       {
+        path: 'beneficiaires',
+        title: 'Bénéficiaires · BankFlow',
+        canActivate: [clientGuard],
+        loadComponent: () =>
+          import('./features/beneficiaries/beneficiaries').then((m) => m.Beneficiaries),
+      },
+      {
         path: 'statistiques',
         title: 'Statistiques · BankFlow',
         canActivate: [clientGuard],
