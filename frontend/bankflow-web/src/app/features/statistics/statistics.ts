@@ -115,7 +115,7 @@ export class Statistics {
   }
 
   protected getDayLabel(day: DayPoint): string {
-    return day.date.slice(5).replace('-', '/');
+    return `${day.date.slice(8)}/${day.date.slice(5, 7)}`;
   }
 
   protected getTypeLabel(type: OperationType): string {
