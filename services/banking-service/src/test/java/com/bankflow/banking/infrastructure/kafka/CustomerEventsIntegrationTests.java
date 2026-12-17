@@ -215,6 +215,9 @@ class CustomerEventsIntegrationTests extends BankingApiTestSupport {
 
         awaitTrue(() -> countRefs(customerId) == 1);
         assertThat(awaitDeadLetter(illisible)).isTrue();
+        // Chaque message envoyé en DLT incrémente le compteur avec son topic de destination
+        assertThat(prometheus())
+                .contains("bankflow_dlt_messages_total{topic=\"bank.customers.DLT\"}");
     }
 
     @Test
@@ -241,6 +244,13 @@ class CustomerEventsIntegrationTests extends BankingApiTestSupport {
                                 Integer.class,
                                 eventId))
                 .isEqualTo(1);
+    }
+
+    /** Sortie du point Prometheus du service, accessible sans jeton. */
+    private String prometheus() throws Exception {
+        var response = send("GET", "/actuator/prometheus", null, null);
+        assertThat(response.statusCode()).isEqualTo(200);
+        return response.body();
     }
 
     /** Lit le DLT jusqu'à y trouver cette valeur (attente bornée). */

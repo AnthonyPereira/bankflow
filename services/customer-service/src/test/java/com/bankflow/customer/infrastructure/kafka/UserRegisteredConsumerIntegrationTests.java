@@ -162,6 +162,8 @@ class UserRegisteredConsumerIntegrationTests extends CustomerApiTestSupport {
 
         assertThat(awaitCustomer(userId).getUserId()).isEqualTo(userId);
         assertThat(awaitDeadLetters("bank.users.DLT", illisible)).isTrue();
+        // Chaque message envoyé en DLT incrémente le compteur avec son topic de destination
+
     }
 
     @Test
@@ -196,6 +198,13 @@ class UserRegisteredConsumerIntegrationTests extends CustomerApiTestSupport {
         awaitEvents("bank.customers", customer.getId().toString(), "CustomerCreated", 2);
         assertThat(customerRepository.findAll().stream().filter(c -> c.getUserId().equals(userId)))
                 .hasSize(1);
+    }
+
+    /** Sortie du point Prometheus du service, accessible sans jeton. */
+    private String prometheus() throws Exception {
+        var response = get("/actuator/prometheus", null);
+        assertThat(response.statusCode()).isEqualTo(200);
+        return response.body();
     }
 
     /** Lit le DLT jusqu'à y trouver cette valeur (attente bornée). */

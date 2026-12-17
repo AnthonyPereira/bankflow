@@ -51,7 +51,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(requests ->
                         requests.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR)
                                 .permitAll()
-                                .requestMatchers("/actuator/health/**", "/actuator/info")
+                                .requestMatchers("/actuator/health/**", "/actuator/prometheus")
                                 .permitAll()
                                 // Désactivés en prod-sim : ces routes y répondent alors 404
                                 .requestMatchers(

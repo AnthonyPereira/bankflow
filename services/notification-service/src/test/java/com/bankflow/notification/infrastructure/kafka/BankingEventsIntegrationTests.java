@@ -3,6 +3,10 @@ package com.bankflow.notification.infrastructure.kafka;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.notification.NotificationTestSupport;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,12 +18,16 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 
 class BankingEventsIntegrationTests extends NotificationTestSupport {
 
     @Autowired
     @Qualifier("kafkaContainer")
     private org.testcontainers.kafka.KafkaContainer kafkaContainer;
+
+    @Value("${local.server.port}")
+    private int port;
 
     @Test
     void unDepotEnregistreUneNotificationPuisEnvoieLEmail() throws Exception {
@@ -114,6 +122,27 @@ class BankingEventsIntegrationTests extends NotificationTestSupport {
 
         awaitTrue(() -> countNotifications(customerId) == 1);
         awaitTrue(() -> readDlt("bank.transactions.DLT").contains(garbage));
+        // Chaque message envoyé en DLT incrémente le compteur avec son topic de destination
+        assertThat(prometheus())
+                .contains("bankflow_dlt_messages_total{topic=\"bank.transactions.DLT\"}");
+    }
+
+    /** Sortie du point Prometheus du service, accessible sans jeton. */
+    private String prometheus() throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            var response =
+                    client.send(
+                            HttpRequest.newBuilder(
+                                            URI.create(
+                                                    "http://127.0.0.1:"
+                                                            + port
+                                                            + "/actuator/prometheus"))
+                                    .GET()
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(200);
+            return response.body();
+        }
     }
 
     private List<String> readDlt(String topic) {

@@ -373,6 +373,30 @@ class GatewayIntegrationTests {
         assertThat(send(get("/actuator/health/readiness")).statusCode()).isEqualTo(200);
     }
 
+    @Test
+    void prometheusDeLaGatewayEstPublicSansJwt() throws Exception {
+        var response = send(get("/actuator/prometheus"));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("jvm_");
+    }
+
+    @Test
+    void actuatorDesServicesNAucuneRouteViaLaGateway() throws Exception {
+        // Sans jeton : refusé par la sécurité, jamais routé
+        assertThat(send(get("/api/actuator/prometheus")).statusCode()).isEqualTo(401);
+
+        // Avec un jeton valide : aucune route ne correspond, la requête n'est pas relayée
+        LAST_REQUEST.set(null);
+        var response =
+                send(
+                        get("/api/actuator/prometheus")
+                                .header("Authorization", formatBearer(createValidToken())));
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(LAST_REQUEST.get()).isNull();
+    }
+
     private HttpRequest.Builder get(String path) {
         return HttpRequest.newBuilder(buildUri(path)).GET();
     }
