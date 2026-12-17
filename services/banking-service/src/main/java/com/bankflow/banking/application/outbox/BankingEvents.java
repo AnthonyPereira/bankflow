@@ -93,7 +93,12 @@ public class BankingEvents {
                 transaction.getCreatedAt());
     }
 
-    public void transferCompleted(Transfer transfer, Account source, Account destination) {
+    /**
+     * {@code reviewed} vaut vrai seulement pour un virement exécuté après validation d'un
+     * conseiller (ADR-008) ; le champ facultatif du contrat est alors ajouté au payload.
+     */
+    public void transferCompleted(
+            Transfer transfer, Account source, Account destination, boolean reviewed) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("transferId", transfer.getId().toString());
         payload.put("sourceAccountId", transfer.getSourceAccountId().toString());
@@ -103,6 +108,9 @@ public class BankingEvents {
         payload.put("amount", formatAmount(transfer.getAmount().amount()));
         payload.put("currency", transfer.getCurrency().name());
         payload.put("performedByRole", transfer.getPerformedByRole().name());
+        if (reviewed) {
+            payload.put("reviewed", true);
+        }
         var occurredAt =
                 transfer.getCompletedAt() != null
                         ? transfer.getCompletedAt()

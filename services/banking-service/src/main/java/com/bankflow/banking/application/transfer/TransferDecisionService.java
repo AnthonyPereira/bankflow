@@ -125,7 +125,7 @@ public class TransferDecisionService {
                 LedgerDirection.CREDIT,
                 actor,
                 now);
-        events.transferCompleted(transfer, source, destination);
+        events.transferCompleted(transfer, source, destination, true);
     }
 
     /**

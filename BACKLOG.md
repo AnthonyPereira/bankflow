@@ -549,7 +549,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
 - [ ] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
 - [x] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
-- [ ] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE). La cloche est livrée en 0.3.0 ; le reste vient avec la fraude bloquante (0.4.0)
+- [x] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE). La cloche est livrée en 0.3.0 ; le reste vient avec la fraude bloquante (0.4.0)
 
 ### Tests
 - [ ] Tests Vitest des composants et services associés
@@ -696,7 +696,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ### Tâches
 - [x] BF-024-01 — Bénéficiaires (`0.4.0`) : carnet de bénéficiaires par client (libellé, IBAN fictif de la banque), CRUD avec contrôle d'appartenance, et choix d'un bénéficiaire dans le formulaire de virement
-- [ ] BF-024-02 — Relevés (`0.4.0`) : export de l'historique d'un compte sur une période, en CSV et en PDF, avec contrôle d'appartenance et période bornée
+- [x] BF-024-02 — Relevés (`0.4.0`) : export de l'historique d'un compte sur une période, en CSV et en PDF, avec contrôle d'appartenance et période bornée
 - [ ] BF-024-03 — Tests E2E Playwright (`0.3.0`, enrichis à chaque release) : connexion, virement, virement suspect validé par l'administrateur, notifications ; lancés en CI sur la pile Docker Compose. Connexion, virement et notifications faits en 0.3.0 ; virement suspect avec la 0.4.0
 - [ ] BF-024-04 — Visite guidée (`1.0.0`) : page « Comment ça marche » qui présente l'architecture et permet de déclencher en direct une notification et une alerte de fraude avec les comptes de démonstration
 

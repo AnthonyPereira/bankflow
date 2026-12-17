@@ -163,7 +163,7 @@ public class TransferService {
                 LedgerDirection.CREDIT,
                 actor,
                 now);
-        events.transferCompleted(transfer, source, destination);
+        events.transferCompleted(transfer, source, destination, false);
         return new TransferView(
                 transfer, source.getAccountNumber(), destination.getAccountNumber(), true);
     }

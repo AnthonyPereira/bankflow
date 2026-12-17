@@ -66,13 +66,17 @@ sequenceDiagram
     F->>F: alerte HIGH_AMOUNT + revue OPEN
     F->>K2: TransferReviewDecided (APPROVED ou REJECTED, motif)
     K2->>B: TransferDecisionConsumer (idempotent sur eventId)
+    participant N as Notification Service
     alt APPROVED et contrôles d'exécution passés
         B->>B: réservation levée, débit, crédit, deux Transaction + LedgerEntry, COMPLETED
-        B->>K4: TransferCompleted (outbox)
+        B->>K4: TransferCompleted (outbox, reviewed = true)
+        K4->>N: « Virement de … validé et envoyé » au client source
     else REJECTED, destination clôturée ou client suspendu
         B->>B: réservation levée, statut REJECTED avec reasonCode
         B->>K3: TransferRejected (outbox)
+        K3->>N: « Virement de … refusé : motif » au client source
     end
+    K1->>N: TransferReviewRequested → « Virement de … en attente de validation » au client source
 ```
 
 - Le Banking Service traite chaque décision dans une transaction qui porte aussi la marque `processed_events` : une double livraison n'a qu'un effet.
@@ -203,7 +207,7 @@ sequenceDiagram
 |---|---|---|
 | Customer Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.users.DLT` | Envoi immédiat en `bank.users.DLT` |
 | Banking Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.customers.DLT` | Envoi immédiat en `bank.customers.DLT` |
-| Notification Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
+| Notification Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT`, `bank.transfer-reviews.DLT`, `bank.transfer-outcomes.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
 
 Les trois consumers sont idempotents sur `eventId` (table `processed_events`). Pour rejouer une DLT, voir le [runbook de rejeu](../runbooks/rejeu-dlq.md).
 
