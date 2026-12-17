@@ -679,7 +679,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 - [x] BF-023-18 — Gateway : déclarer `trusted-proxies` (adresses privées : `10.x`, `172.16-31.x`, `192.168.x`, `127.x`, `::1`, `fc..:`) pour que les en-têtes `X-Forwarded-*` envoyés par le front soient suivis. Critère : `POST /api/accounts` derrière le front renvoie un en-tête `Location` public (`http://localhost:8088/api/accounts/{id}` en local), avec un test d'intégration de la Gateway si possible
 
-- [ ] BF-023-19 — Mettre en ligne le Notification Service (`0.3.0`), après avoir mesuré la mémoire disponible sur le serveur
+- [x] BF-023-19 — Mettre en ligne le Notification Service (`0.3.0`), après avoir mesuré la mémoire disponible sur le serveur
 - [ ] BF-023-20 — Mettre en ligne l'Analytics & Fraud Service (`0.4.0`)
 - [ ] BF-023-21 — Mettre en ligne Prometheus et Grafana (`0.5.0`), Grafana en lecture seule sous un chemin dédié (modification de `deploy-platform` sur demande explicite de l'utilisateur)
 
