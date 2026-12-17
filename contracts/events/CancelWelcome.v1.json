@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/CancelWelcome.v1.json",
+  "title": "CancelWelcome v1",
+  "description": "Commande de la saga de bienvenue (ADR-008, section 2.6) : annuler la saga, en inversant le bonus s'il a été versé et en clôturant le compte s'il est à zéro. Publiée par customer-service sur bank.onboarding-commands, consommée par banking-service, qui répond WelcomeCancelled ou WelcomeStepFailed sur bank.onboarding-replies. Une commande Open ou Grant reçue après l'annulation ne fait rien.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sagaId",
+    "customerId"
+  ],
+  "properties": {
+    "sagaId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de la saga de bienvenue, repris des commandes précédentes."
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client concerné. Sert aussi de clé Kafka du message."
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/WelcomeAccountOpened.v1.json",
+  "title": "WelcomeAccountOpened v1",
+  "description": "Réponse de la saga de bienvenue (ADR-008, section 2.6) : le compte courant du client est ouvert. Publiée par banking-service sur bank.onboarding-replies (clé customerId), consommée par customer-service, qui enchaîne l'étape suivante de la saga. Déduplication sur l'`eventId` de l'enveloppe.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sagaId",
+    "customerId",
+    "accountId"
+  ],
+  "properties": {
+    "sagaId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de la saga de bienvenue, repris de la commande."
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client concerné."
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Compte courant ouvert, tel que publié dans AccountCreated."
+    }
+  }
+}

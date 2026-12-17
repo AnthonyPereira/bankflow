@@ -50,6 +50,19 @@ export const routes: Routes = [
         loadComponent: () => import('./features/transfer/transfer').then((m) => m.TransferPage),
       },
       {
+        path: 'beneficiaires',
+        title: 'Bénéficiaires · BankFlow',
+        canActivate: [clientGuard],
+        loadComponent: () =>
+          import('./features/beneficiaries/beneficiaries').then((m) => m.Beneficiaries),
+      },
+      {
+        path: 'statistiques',
+        title: 'Statistiques · BankFlow',
+        canActivate: [clientGuard],
+        loadComponent: () => import('./features/statistics/statistics').then((m) => m.Statistics),
+      },
+      {
         path: 'notifications',
         title: 'Notifications · BankFlow',
         canActivate: [clientGuard],
@@ -78,6 +91,32 @@ export const routes: Routes = [
             title: 'Fiche client · BankFlow',
             loadComponent: () =>
               import('./features/customers/customer-detail').then((m) => m.CustomerDetail),
+          },
+          {
+            path: 'virements-en-attente',
+            title: 'Virements en attente · BankFlow',
+            loadComponent: () =>
+              import('./features/fraud-reviews/fraud-reviews').then((m) => m.FraudReviews),
+          },
+          {
+            path: 'indicateurs',
+            title: 'Indicateurs · BankFlow',
+            loadComponent: () =>
+              import('./features/admin-indicators/admin-indicators').then((m) => m.AdminIndicators),
+          },
+          {
+            path: 'transactions',
+            title: 'Transactions · BankFlow',
+            loadComponent: () =>
+              import('./features/admin-transactions/admin-transactions').then(
+                (m) => m.AdminTransactions,
+              ),
+          },
+          {
+            path: 'alertes-de-fraude',
+            title: 'Alertes de fraude · BankFlow',
+            loadComponent: () =>
+              import('./features/fraud-alerts/fraud-alerts').then((m) => m.FraudAlerts),
           },
         ],
       },

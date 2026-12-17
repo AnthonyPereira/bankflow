@@ -35,6 +35,12 @@ public class User {
     @Column(nullable = false, updatable = false)
     private boolean demo;
 
+    /** Motif de désactivation permanente, {@code null} tant que le compte est actif. */
+    @Column(name = "disabled_reason", length = 32)
+    private String disabledReason;
+
+    private static final String ONBOARDING_FAILED_REASON = "ONBOARDING_FAILED";
+
     @Column(name = "failed_login_attempts", nullable = false)
     private int failedLoginAttempts;
 
@@ -93,6 +99,22 @@ public class User {
         }
         this.enabled = false;
         this.updatedAt = now;
+    }
+
+    /**
+     * Désactive le compte parce que l'ouverture de son compte n'a pas abouti (saga de bienvenue en
+     * échec, ADR-008 § 2.6) : à la connexion, un message explicite est affiché.
+     *
+     * @throws DemoAccountCannotBeDisabledException pour un compte de démonstration
+     */
+    public void disableForOnboardingFailure(Instant now) {
+        disable(now);
+        this.disabledReason = ONBOARDING_FAILED_REASON;
+    }
+
+    /** Vrai si le compte est désactivé parce que l'ouverture du compte n'a pas abouti. */
+    public boolean isDisabledForOnboardingFailure() {
+        return !enabled && ONBOARDING_FAILED_REASON.equals(disabledReason);
     }
 
     public UUID getId() {

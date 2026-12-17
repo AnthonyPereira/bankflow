@@ -5,6 +5,7 @@ import com.bankflow.banking.application.account.exception.AccountNotFoundExcepti
 import com.bankflow.banking.application.account.exception.CustomerSuspendedException;
 import com.bankflow.banking.application.operation.LedgerWriter;
 import com.bankflow.banking.application.outbox.BankingEvents;
+import com.bankflow.banking.application.transfer.config.TransfersProperties;
 import com.bankflow.banking.application.transfer.exception.DestinationAccountNotFoundException;
 import com.bankflow.banking.application.transfer.exception.SameAccountTransferException;
 import com.bankflow.banking.application.transfer.exception.TransferCurrencyMismatchException;
@@ -22,6 +23,7 @@ import com.bankflow.banking.domain.transaction.Transaction;
 import com.bankflow.banking.domain.transaction.TransactionType;
 import com.bankflow.banking.domain.transfer.Transfer;
 import com.bankflow.banking.domain.transfer.TransferRepository;
+import com.bankflow.banking.domain.transfer.TransferStatus;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -29,6 +31,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
  * soit le sens du virement : deux virements croisés ne peuvent pas s'interbloquer.
  */
 @Service
+@EnableConfigurationProperties(TransfersProperties.class)
 public class TransferService {
 
     private final AccountAccess access;
@@ -46,6 +50,7 @@ public class TransferService {
     private final LedgerWriter ledgerWriter;
     private final Clock clock;
     private final BankingEvents events;
+    private final TransfersProperties properties;
 
     TransferService(
             AccountAccess access,
@@ -54,7 +59,8 @@ public class TransferService {
             TransferRepository transfers,
             LedgerWriter ledgerWriter,
             Clock clock,
-            BankingEvents events) {
+            BankingEvents events,
+            TransfersProperties properties) {
         this.events = events;
         this.access = access;
         this.accounts = accounts;
@@ -62,6 +68,7 @@ public class TransferService {
         this.transfers = transfers;
         this.ledgerWriter = ledgerWriter;
         this.clock = clock;
+        this.properties = properties;
     }
 
     /**
@@ -104,12 +111,40 @@ public class TransferService {
         }
 
         var money = new Money(amount, source.getCurrency());
+        var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+
+        // ADR-008 : au-dessus du seuil de revue, les fonds sont réservés et la décision d'un
+        // conseiller est demandée. Aucun débit, aucun crédit, aucune écriture comptable.
+        if (money.amount().compareTo(properties.reviewThreshold()) > 0) {
+            source.hold(money);
+            accounts.saveAndFlush(source);
+            var pending =
+                    transfers.saveAndFlush(
+                            Transfer.createPendingReview(
+                                    source.getId(),
+                                    destination.getId(),
+                                    money,
+                                    description,
+                                    source.getCustomerId(),
+                                    actor,
+                                    now));
+            // Le booléen demo indique au destinataire de l'événement si la revue appartient à
+            // l'administrateur de démonstration (ADR-007, section 5).
+            var demo =
+                    customerRefs
+                            .findById(source.getCustomerId())
+                            .map(CustomerRef::isDemo)
+                            .orElse(false);
+            events.transferReviewRequested(pending, source, destination, demo);
+            return new TransferView(
+                    pending, source.getAccountNumber(), destination.getAccountNumber(), true);
+        }
+
         source.debit(money);
         destination.credit(money);
         accounts.saveAndFlush(source);
         accounts.saveAndFlush(destination);
 
-        var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var transfer =
                 transfers.saveAndFlush(
                         Transfer.createCompleted(
@@ -128,7 +163,7 @@ public class TransferService {
                 LedgerDirection.CREDIT,
                 actor,
                 now);
-        events.transferCompleted(transfer, source, destination);
+        events.transferCompleted(transfer, source, destination, false);
         return new TransferView(
                 transfer, source.getAccountNumber(), destination.getAccountNumber(), true);
     }
@@ -140,8 +175,14 @@ public class TransferService {
         var source = accounts.findById(transfer.getSourceAccountId()).orElseThrow();
         var destination = accounts.findById(transfer.getDestinationAccountId()).orElseThrow();
         var sourceVisible = access.isVisible(actor, source);
-        if (!sourceVisible && !access.isVisible(actor, destination)) {
-            throw new TransferNotFoundException();
+        if (!sourceVisible) {
+            // Un virement en attente de revue ou refusé est invisible pour le titulaire de la
+            // destination : un virement refusé ne lui a jamais rien apporté (ADR-008).
+            if (transfer.getStatus() == TransferStatus.PENDING_REVIEW
+                    || transfer.getStatus() == TransferStatus.REJECTED
+                    || !access.isVisible(actor, destination)) {
+                throw new TransferNotFoundException();
+            }
         }
         return new TransferView(
                 transfer, source.getAccountNumber(), destination.getAccountNumber(), sourceVisible);

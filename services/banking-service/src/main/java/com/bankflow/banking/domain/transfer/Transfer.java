@@ -48,6 +48,9 @@ public class Transfer implements Persistable<UUID> {
     @Column(name = "rejection_code", length = 64)
     private String rejectionCode;
 
+    @Column(name = "rejection_reason", length = 280)
+    private String rejectionReason;
+
     @Column(name = "created_by_customer_id", nullable = false, updatable = false)
     private UUID createdByCustomerId;
 
@@ -75,19 +78,20 @@ public class Transfer implements Persistable<UUID> {
             String description,
             UUID createdByCustomerId,
             Actor actor,
-            Instant now) {
+            Instant now,
+            TransferStatus status) {
         this.id = UUID.randomUUID();
         this.sourceAccountId = sourceAccountId;
         this.destinationAccountId = destinationAccountId;
         this.amount = amount.amount();
         this.currency = amount.currency();
         this.description = description;
-        this.status = TransferStatus.COMPLETED;
+        this.status = status;
         this.createdByCustomerId = createdByCustomerId;
         this.performedByUserId = actor.userId();
         this.performedByRole = actor.role();
         this.createdAt = now;
-        this.completedAt = now;
+        this.completedAt = status == TransferStatus.COMPLETED ? now : null;
     }
 
     /** Virement exécuté sur-le-champ : les soldes sont modifiés dans la même transaction. */
@@ -106,12 +110,46 @@ public class Transfer implements Persistable<UUID> {
                 description,
                 sourceCustomerId,
                 actor,
-                now);
+                now,
+                TransferStatus.COMPLETED);
+    }
+
+    /** Virement en attente de revue (ADR-008) : les fonds sont réservés, rien n'est exécuté. */
+    public static Transfer createPendingReview(
+            UUID sourceAccountId,
+            UUID destinationAccountId,
+            Money amount,
+            String description,
+            UUID sourceCustomerId,
+            Actor actor,
+            Instant now) {
+        return new Transfer(
+                sourceAccountId,
+                destinationAccountId,
+                amount,
+                description,
+                sourceCustomerId,
+                actor,
+                now,
+                TransferStatus.PENDING_REVIEW);
     }
 
     @Override
     public boolean isNew() {
         return newEntity;
+    }
+
+    /** Décision d'un conseiller : le virement attendu est exécuté comme un virement ordinaire. */
+    public void markCompleted(Instant now) {
+        this.status = TransferStatus.COMPLETED;
+        this.completedAt = now;
+    }
+
+    /** Décision d'un conseiller ou contrôle au moment de l'exécution : le virement est refusé. */
+    public void markRejected(String rejectionCode, String rejectionReason, Instant now) {
+        this.status = TransferStatus.REJECTED;
+        this.rejectionCode = rejectionCode;
+        this.rejectionReason = rejectionReason;
     }
 
     @PostLoad
@@ -153,12 +191,20 @@ public class Transfer implements Persistable<UUID> {
         return rejectionCode;
     }
 
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
     public UUID getCreatedByCustomerId() {
         return createdByCustomerId;
     }
 
     public PerformedByRole getPerformedByRole() {
         return performedByRole;
+    }
+
+    public UUID getPerformedByUserId() {
+        return performedByUserId;
     }
 
     public Instant getCreatedAt() {

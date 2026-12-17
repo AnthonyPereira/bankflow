@@ -44,8 +44,122 @@ flowchart LR
     PUBU --> TU --> CONSU
     PUBC --> TC --> CONSC
 
-    UNUSED[("bank.accounts · bank.transfers<br/>bank.transactions · bank.fraud-alerts<br/>créés, pas encore utilisés")]
+    subgraph AF["Analytics & Fraud Service"]
+        direction TB
+        CONSB["BankingStatisticsConsumer<br/>group analytics-fraud-service"]
+        STATS[("daily_statistics")]
+        OPS[("customer_operations")]
+        RULES["FraudRuleEngine<br/>RAPID_SUCCESSION, CUMULATIVE_AMOUNT"]
+        CONSB --> STATS
+        CONSB --> OPS
+        OPS --> RULES
+    end
+
+    PUBB[("bank.transactions · bank.transfers<br/>clés : accountId")]
+    PUBB --> CONSB
+    RULES -- "FraudAlertDetected" --> TFA[("bank.fraud-alerts<br/>clé : customerId")]
+
+    UNUSED[("bank.accounts<br/>créé, pas encore utilisé")]
 ```
+
+## Détection de fraude fenêtrée (BF-015)
+
+En plus de la revue des virements au-dessus du seuil (ci-dessus), l'Analytics &amp; Fraud Service applique des règles fenêtrées aux opérations déjà consommées sur `bank.transactions` et `bank.transfers`. Chaque événement décode une opération par client (dépôt, retrait ou virement émis) écrite dans `customer_operations` dans la même transaction que l'agrégation des statistiques : le consommateur et l'idempotence sur `eventId` restent uniques.
+
+```mermaid
+flowchart LR
+    K1[("bank.transactions<br/>bank.transfers")] --> C["BankingStatisticsConsumer"]
+    C --> S["StatisticsService<br/>daily_statistics + customer_operations<br/>même transaction"]
+    S --> E["FraudRuleEngine"]
+    E --> A[("fraud_alerts<br/>au plus une alerte par<br/>client et règle par fenêtre")]
+    E --> O["OutboxPublisher"]
+    O --> K2[("bank.fraud-alerts")]
+```
+
+- **RAPID_SUCCESSION** (sévérité MEDIUM) : au moins 5 opérations du même client dans les 2 minutes.
+- **CUMULATIVE_AMOUNT** (sévérité HIGH) : somme des retraits et virements émis en EUR du même client supérieure à 10 000 sur 24 h.
+- Les seuils sont réglés dans `application.yaml` sous `bankflow.fraud`. Une alerte de même règle pour le même client dans la fenêtre de la règle n'est pas recréée, et le virement n'est jamais annulé : les règles observent, elles ne bloquent pas.
+- Chaque alerte publie `FraudAlertDetected` v1 sur `bank.fraud-alerts` par l'outbox, avec `customerId` comme clé de message (contrat [FraudAlertDetected.v1.json](../../contracts/events/FraudAlertDetected.v1.json)).
+```
+
+## Annulation d'une opération (0.4.0)
+
+Quand un conseiller annule un dépôt ou un retrait (écriture inverse), le Banking Service publie `OperationCompensated` v1 sur `bank.transactions` par l'outbox, dans la même transaction que l'écriture de compensation (contrat [OperationCompensated.v1.json](../../contracts/events/OperationCompensated.v1.json)). La clé de message est l'`accountId`, la même que `DepositCompleted` ou `WithdrawalCompleted` : l'ordre par compte est conservé. Le payload porte `originalOccurredAt`, le moment de l'opération annulée, car la déduction porte sur son jour et non sur celui de la compensation.
+
+- **Analytics & Fraud Service** : déduit le montant et une opération de `daily_statistics`, sur le jour de `originalOccurredAt` (même conversion Europe/Paris que l'existant), idempotent sur `eventId`, sans jamais passer sous zéro. La déduction n'écrit rien dans `customer_operations` : elle n'alimente pas l'historique des règles de fraude.
+- **Notification Service** : ignore le type sans créer de notification et sans le renvoyer en DLT.
+
+## Saga de virement contrôlé (ADR-008)
+
+Un virement au-dessus du seuil de revue traverse un aller-retour entre le Banking Service et l'Analytics & Fraud Service :
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Banking Service
+    participant K1 as bank.transfer-reviews
+    participant F as Analytics & Fraud Service
+    participant K2 as bank.transfer-decisions
+    participant K3 as bank.transfer-outcomes
+    participant K4 as bank.transfers
+
+    B->>B: virement PENDING_REVIEW, fonds réservés (outbox)
+    B->>K1: TransferReviewRequested (demo : client de démonstration ?)
+    F->>F: alerte HIGH_AMOUNT + revue OPEN
+    F->>K2: TransferReviewDecided (APPROVED ou REJECTED, motif)
+    K2->>B: TransferDecisionConsumer (idempotent sur eventId)
+    participant N as Notification Service
+    alt APPROVED et contrôles d'exécution passés
+        B->>B: réservation levée, débit, crédit, deux Transaction + LedgerEntry, COMPLETED
+        B->>K4: TransferCompleted (outbox, reviewed = true)
+        K4->>N: « Virement de … validé et envoyé » au client source
+    else REJECTED, destination clôturée ou client suspendu
+        B->>B: réservation levée, statut REJECTED avec reasonCode
+        B->>K3: TransferRejected (outbox)
+        K3->>N: « Virement de … refusé : motif » au client source
+    end
+    K1->>N: TransferReviewRequested → « Virement de … en attente de validation » au client source
+```
+
+- Le Banking Service traite chaque décision dans une transaction qui porte aussi la marque `processed_events` : une double livraison n'a qu'un effet.
+- La première décision traitée pour un virement gagne : une décision contradictoire suivante est acquittée sans effet.
+- Le refus est décidé avant toute modification de solde ; un virement inconnu part en `bank.transfer-decisions.DLT`.
+- L'Analytics &amp; Fraud Service consomme aussi `bank.transfer-outcomes` (contrat TransferRejected v1) : une revue encore APPROVED ou OPEN passe REJECTED avec le motif de l'événement, ou à défaut un libellé français selon le `reasonCode`, et l'alerte `HIGH_AMOUNT` du virement passe de OPEN à REVIEWED. Un rejeu du même `eventId` ne change rien ; une revue inconnue ou déjà REJECTED est acquittée sans effet ; tout autre type d'événement publié sur ce topic est ignoré sans DLT, seul un message inexploitable y part.
+
+## Saga de bienvenue (ADR-008, section 2.6)
+
+L'ouverture d'un compte pour un nouveau client est orchestrée par le Customer Service :
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Customer Service
+    participant K1 as bank.onboarding-commands
+    participant B as Banking Service
+    participant K2 as bank.onboarding-replies
+
+    C->>K1: OpenWelcomeAccount (sagaId, customerId)
+    K1->>B: OnboardingCommandsConsumer (idempotent sur eventId)
+    B->>B: ouvre le compte courant EUR (AccountCreated publié)
+    B->>K2: WelcomeAccountOpened (outbox, même transaction)
+    C->>K1: GrantWelcomeBonus
+    B->>B: dépôt du bonus (DepositCompleted publié)
+    B->>K2: WelcomeBonusGranted (outbox)
+    opt échec ou annulation
+        B->>K2: WelcomeStepFailed ou WelcomeCancelled (outbox)
+        C->>K1: CancelWelcome
+        B->>B: écriture inverse du bonus, clôture du compte à zéro
+        B->>K2: WelcomeCancelled (outbox)
+    end
+```
+
+- Les commandes et les réponses d'une même saga partagent la clé `customerId` : elles restent ordonnées.
+- Si la référence du client n'est pas encore arrivée sur `bank.customers`, l'ouverture est rejetée comme erreur passagère (10 tentatives, puis DLT) : la commande est rejouée sans réponse d'échec.
+- Un client de démonstration ou un client ayant atteint sa limite de comptes reçoit `WelcomeStepFailed` : le Customer Service arrête alors la saga et notifie l'échec à l'Auth Service sur `bank.onboarding-failures`.
+- Un client devenu inéligible en cours de parcours (client suspendu par un admin, compte clôturé avant le bonus) reçoit `WelcomeSkipped` du Banking Service, qui ne crédite rien : la saga passe en `COMPLETED`, sans compensation, sans suspension du client ni notification d'échec.
+- Si le compte a une activité postérieure au bonus (fonds retenus, dépôt ou dépense), le Banking Service répond `WelcomeCancellationRefused` sans rien débiter ni clôturer : le Customer Service passe la saga en `MANUAL_REVIEW` (revue manuelle), sans suspendre le client ni notifier d'échec.
+- Une commande reçue après l'annulation de la saga est acquittée sans effet.
+- Une annulation alors qu'aucun compte n'avait été ouvert laisse une ligne `welcome_accounts` annulée sans compte : un `OpenWelcomeAccount` ou un `GrantWelcomeBonus` tardif de cette saga ne fait rien.
 
 ## Banking Service : outbox
 
@@ -139,11 +253,12 @@ sequenceDiagram
 |---|---|---|
 | Customer Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.users.DLT` | Envoi immédiat en `bank.users.DLT` |
 | Banking Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.customers.DLT` | Envoi immédiat en `bank.customers.DLT` |
-| Notification Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
+| Notification Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT`, `bank.transfer-reviews.DLT`, `bank.transfer-outcomes.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
+| Analytics &amp; Fraud Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT`, `bank.transfer-reviews.DLT` ou `bank.transfer-outcomes.DLT` | Envoi immédiat dans la DLT du topic d'origine |
 
 Les trois consumers sont idempotents sur `eventId` (table `processed_events`). Pour rejouer une DLT, voir le [runbook de rejeu](../runbooks/rejeu-dlq.md).
 
 ## Limites connues
 
 - **Kafka en panne au moment de l'envoi.** L'événement reste dans l'outbox et l'`OutboxPublisher` le retente. `UserRegisteredReplayer` remet tous les utilisateurs dans l'outbox au démarrage de l'Auth Service, pour amorcer les projections quand les topics ont expiré.
-- **Analytics & Fraud Service** : Kafka est configuré, mais il n'a encore aucun consumer (prévu en `0.4.0`).
+- **Analytics & Fraud Service** : consomme `bank.transactions`, `bank.transfers` (statistiques et règles de fraude fenêtrées), `bank.transfer-reviews` (revues des virements bloqués) et `bank.transfer-outcomes` (refus de virements notifiés par le Banking Service).

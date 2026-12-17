@@ -64,6 +64,11 @@ bankflow:
     # Purge nocturne des événements publiés depuis plus de 7 jours
     retention: 7d
     purge-cron: "0 30 3 * * *"
+  onboarding:
+    # Saga d'initialisation client (ADR-010) : reprise des sagas sans progrès
+    stale-after: ${ONBOARDING_STALE_AFTER:5m}
+    poll-delay: ${ONBOARDING_POLL_DELAY:30s}
+    max-attempts: 5
 
 server:
   # Derrière la Gateway : reprend les en-têtes X-Forwarded-* (même configuration que le Banking Service)

@@ -419,7 +419,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-013-06 — Gérer les messages illisibles (poison pills) avec `ErrorHandlingDeserializer`
 - [x] BF-013-07 — Valider l'offset seulement après l'effet métier (ack manuel ou `AckMode.RECORD`)
 - [x] BF-013-08 — Documenter une procédure de rejeu de la DLQ (runbook) → [rejeu d'une DLT](docs/runbooks/rejeu-dlq.md)
-- [ ] BF-013-09 — Généraliser à tous les consommateurs (Customer, Notification, Analytics & Fraud). Customer, Notification et Banking faits en 0.3.0 ; Analytics & Fraud avec la 0.4.0
+- [x] BF-013-09 — Généraliser à tous les consommateurs (Customer, Notification, Analytics & Fraud). Customer, Notification et Banking faits en 0.3.0 ; Analytics & Fraud avec la 0.4.0
 
 ### Tests
 - [x] Test : un événement reçu deux fois ne produit qu'un seul effet métier (Customer, Banking, Notification)
@@ -437,15 +437,15 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** projections alimentées par événements et cohérence éventuelle.
 
 ### Tâches
-- [ ] BF-014-01 — Créer le projet `analytics-fraud-service` (modules `analytics` et `fraud` séparés en packages)
-- [ ] BF-014-02 — Migration : `daily_statistics` (`customer_id`, `date`, `total_income`, `total_expenses`, `transaction_count`, unique sur `customer_id` et `date`) et projections complémentaires (par compte ou par type)
-- [ ] BF-014-03 — Consumers : `TransferCompleted`, `TransactionCompleted`, `DepositCompleted`, `WithdrawalCompleted`, et `AccountCreated` et `CustomerCreated` si nécessaire
-- [ ] BF-014-04 — Agréger de façon idempotente (`processed_events`) avec des montants en BigDecimal
-- [ ] BF-014-05 — API `/analytics/me/summary` : total des dépenses et revenus, nombre de transactions
-- [ ] BF-014-06 — API `/analytics/me/expenses?period=&accountId=` : dépenses par période et par compte
-- [ ] BF-014-07 — API `/analytics/me/trends` : évolution et répartition des opérations
-- [ ] BF-014-08 — API admin `/analytics/global` : indicateurs globaux
-- [ ] BF-014-09 — Ajouter Swagger et l'ajout au Docker Compose
+- [x] BF-014-01 — Créer le projet `analytics-fraud-service` (modules `analytics` et `fraud` séparés en packages)
+- [x] BF-014-02 — Migration : `daily_statistics` (`customer_id`, `date`, `total_income`, `total_expenses`, `transaction_count`, unique sur `customer_id` et `date`) et projections complémentaires (par compte ou par type)
+- [x] BF-014-03 — Consumers : `TransferCompleted`, `TransactionCompleted`, `DepositCompleted`, `WithdrawalCompleted`, et `AccountCreated` et `CustomerCreated` si nécessaire
+- [x] BF-014-04 — Agréger de façon idempotente (`processed_events`) avec des montants en BigDecimal
+- [x] BF-014-05 — API `/analytics/me/summary` : total des dépenses et revenus, nombre de transactions
+- [x] BF-014-06 — API `/analytics/me/expenses?period=&accountId=` : dépenses par période et par compte
+- [x] BF-014-07 — API `/analytics/me/trends` : évolution et répartition des opérations
+- [x] BF-014-08 — API admin `/analytics/global` : indicateurs globaux
+- [x] BF-014-09 — Ajouter Swagger et l'ajout au Docker Compose
 
 ### Tests
 - [ ] Tests unitaires des agrégations
@@ -462,17 +462,17 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** règles sur fenêtres temporelles et publication d'événements dérivés.
 
 ### Tâches
-- [ ] BF-015-01 — Migration : `fraud_alerts` (`transaction_id`, `customer_id`, `rule_code`, `severity`, `description`, `status`, `created_at`)
-- [ ] BF-015-02 — Définir un moteur de règles extensible (interface `FraudRule`) avec des seuils configurables (`application.yml`)
-- [ ] BF-015-03 — Règle `HIGH_AMOUNT` : virement supérieur à 5 000 EUR
-- [ ] BF-015-04 — Règle `RAPID_SUCCESSION` : 5 opérations en moins de 2 minutes
-- [ ] BF-015-05 — Règle `CUMULATIVE_AMOUNT` : plus de 10 000 EUR sur une période courte
-- [ ] BF-015-06 — Stocker l'historique récent par client pour évaluer les fenêtres
-- [ ] BF-015-07 — Publier `FraudAlertDetected` sur `bank.fraud-alerts` (via Outbox). Les règles fenêtrées (`RAPID_SUCCESSION`, `CUMULATIVE_AMOUNT`) n'annulent pas le virement : elles créent seulement une alerte
-- [ ] BF-015-10 — Règle bloquante : `HIGH_AMOUNT` est évaluée **avant** l'exécution, et un virement suspect passe en attente de validation (saga de virement, BF-021-08) → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
-- [ ] BF-015-11 — API admin : `GET /analytics/fraud-reviews` (virements en attente) et `POST /analytics/fraud-reviews/{id}/decision` (`APPROVE` ou `REJECT`, motif obligatoire en cas de refus). `demo.admin` ne voit et ne décide que pour les clients de démonstration
-- [ ] BF-015-08 — API admin : `GET /analytics/fraud-alerts` (filtres) et `PATCH /analytics/fraud-alerts/{id}` (statut : OPEN, REVIEWED, DISMISSED)
-- [ ] BF-015-09 — Ajouter le contrat `FraudAlertDetected.v1.json`
+- [x] BF-015-01 — Migration : `fraud_alerts` (`transaction_id`, `customer_id`, `rule_code`, `severity`, `description`, `status`, `created_at`)
+- [x] BF-015-02 — Définir un moteur de règles extensible (interface `FraudRule`) avec des seuils configurables (`application.yml`)
+- [x] BF-015-03 — Règle `HIGH_AMOUNT` : virement supérieur à 5 000 EUR
+- [x] BF-015-04 — Règle `RAPID_SUCCESSION` : 5 opérations en moins de 2 minutes
+- [x] BF-015-05 — Règle `CUMULATIVE_AMOUNT` : plus de 10 000 EUR sur une période courte
+- [x] BF-015-06 — Stocker l'historique récent par client pour évaluer les fenêtres
+- [x] BF-015-07 — Publier `FraudAlertDetected` sur `bank.fraud-alerts` (via Outbox). Les règles fenêtrées (`RAPID_SUCCESSION`, `CUMULATIVE_AMOUNT`) n'annulent pas le virement : elles créent seulement une alerte
+- [x] BF-015-10 — Règle bloquante : `HIGH_AMOUNT` est évaluée **avant** l'exécution, et un virement suspect passe en attente de validation (saga de virement, BF-021-08) → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
+- [x] BF-015-11 — API admin : `GET /analytics/fraud-reviews` (virements en attente) et `POST /analytics/fraud-reviews/{id}/decision` (`APPROVE` ou `REJECT`, motif obligatoire en cas de refus). `demo.admin` ne voit et ne décide que pour les clients de démonstration
+- [x] BF-015-08 — API admin : `GET /analytics/fraud-alerts` (filtres) et `PATCH /analytics/fraud-alerts/{id}` (statut : OPEN, REVIEWED, DISMISSED)
+- [x] BF-015-09 — Ajouter le contrat `FraudAlertDetected.v1.json`
 
 ### Tests
 - [ ] Tests unitaires de chaque règle (cas aux limites des seuils et des fenêtres)
@@ -543,13 +543,13 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ### Tâches
 - [x] BF-018-01 — Écran « Notifications » : historique paginé
-- [ ] BF-018-02 — Écran « Statistiques » : graphiques des dépenses et revenus par période et par compte, et répartition (Chart.js / ng2-charts)
+- [x] BF-018-02 — Écran « Statistiques » : graphiques des dépenses et revenus par période et par compte, et répartition (Chart.js / ng2-charts)
 - [ ] BF-018-03 — Écran admin « Clients » : liste paginée et filtrable, détail d'un client et de ses comptes → avancé en MVP 2, voir BF-017-08 (le reste, par exemple le filtre sur les alertes de fraude, reste ici)
-- [ ] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
-- [ ] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
-- [ ] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
-- [ ] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
-- [ ] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE). La cloche est livrée en 0.3.0 ; le reste vient avec la fraude bloquante (0.4.0)
+- [x] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
+- [x] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
+- [x] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
+- [x] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
+- [x] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE). La cloche est livrée en 0.3.0 ; le reste vient avec la fraude bloquante (0.4.0)
 
 ### Tests
 - [ ] Tests Vitest des composants et services associés
@@ -607,15 +607,15 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** coordonner un processus traversant plusieurs services.
 
 ### Tâches
-- [ ] BF-021-01 — Étudier chorégraphie et orchestration, puis rédiger un ADR
-- [ ] BF-021-02 — Cas d'usage : initialisation client (`UserRegistered` → `CustomerCreated` → ouverture automatique d'un compte courant → `AccountCreated` → dépôt d'un bonus de bienvenue → `WelcomeBonusGranted`), le bonus étant une étape compensable de plus
-- [ ] BF-021-03 — Définir les états de la saga et sa persistance
-- [ ] BF-021-04 — Implémenter les actions de compensation (par exemple désactiver le profil ou l'utilisateur si l'ouverture de compte échoue)
-- [ ] BF-021-05 — Gérer les timeouts et les sagas bloquées
-- [ ] BF-021-06 — Ajouter les événements supplémentaires et documenter leurs contrats
-- [ ] BF-021-07 — Tests : chemin nominal, échec avec compensation, événements dupliqués
-- [ ] BF-021-08 — Cas d'usage : **virement contrôlé**. Un virement signalé par `HIGH_AMOUNT` passe en `PENDING_REVIEW` et son montant est retenu sur le compte source. La décision de l'administrateur l'exécute (`COMPLETED`) ou libère les fonds (`REJECTED`). L'attente n'a pas de délai limite → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
-- [ ] BF-021-09 — Vitrine : les virements de démonstration encore en `PENDING_REVIEW` sont refusés automatiquement chaque nuit, avec une notification au client
+- [x] BF-021-01 — Étudier chorégraphie et orchestration, puis rédiger un ADR
+- [x] BF-021-02 — Cas d'usage : initialisation client (`UserRegistered` → `CustomerCreated` → ouverture automatique d'un compte courant → `AccountCreated` → dépôt d'un bonus de bienvenue → `WelcomeBonusGranted`), le bonus étant une étape compensable de plus
+- [x] BF-021-03 — Définir les états de la saga et sa persistance
+- [x] BF-021-04 — Implémenter les actions de compensation (par exemple désactiver le profil ou l'utilisateur si l'ouverture de compte échoue)
+- [x] BF-021-05 — Gérer les timeouts et les sagas bloquées
+- [x] BF-021-06 — Ajouter les événements supplémentaires et documenter leurs contrats
+- [x] BF-021-07 — Tests : chemin nominal, échec avec compensation, événements dupliqués
+- [x] BF-021-08 — Cas d'usage : **virement contrôlé**. Un virement signalé par `HIGH_AMOUNT` passe en `PENDING_REVIEW` et son montant est retenu sur le compte source. La décision de l'administrateur l'exécute (`COMPLETED`) ou libère les fonds (`REJECTED`). L'attente n'a pas de délai limite → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
+- [x] BF-021-09 — Vitrine : les virements de démonstration encore en `PENDING_REVIEW` sont refusés automatiquement chaque nuit, avec une notification au client
 
 ### Critères de validation
 - [ ] La saga démontre un chemin nominal et une compensation
@@ -679,7 +679,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 - [x] BF-023-18 — Gateway : déclarer `trusted-proxies` (adresses privées : `10.x`, `172.16-31.x`, `192.168.x`, `127.x`, `::1`, `fc..:`) pour que les en-têtes `X-Forwarded-*` envoyés par le front soient suivis. Critère : `POST /api/accounts` derrière le front renvoie un en-tête `Location` public (`http://localhost:8088/api/accounts/{id}` en local), avec un test d'intégration de la Gateway si possible
 
-- [ ] BF-023-19 — Mettre en ligne le Notification Service (`0.3.0`), après avoir mesuré la mémoire disponible sur le serveur
+- [x] BF-023-19 — Mettre en ligne le Notification Service (`0.3.0`), après avoir mesuré la mémoire disponible sur le serveur
 - [ ] BF-023-20 — Mettre en ligne l'Analytics & Fraud Service (`0.4.0`)
 - [ ] BF-023-21 — Mettre en ligne Prometheus et Grafana (`0.5.0`), Grafana en lecture seule sous un chemin dédié (modification de `deploy-platform` sur demande explicite de l'utilisateur)
 
@@ -695,9 +695,9 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** tests de bout en bout et génération de documents.
 
 ### Tâches
-- [ ] BF-024-01 — Bénéficiaires (`0.4.0`) : carnet de bénéficiaires par client (libellé, IBAN fictif de la banque), CRUD avec contrôle d'appartenance, et choix d'un bénéficiaire dans le formulaire de virement
-- [ ] BF-024-02 — Relevés (`0.4.0`) : export de l'historique d'un compte sur une période, en CSV et en PDF, avec contrôle d'appartenance et période bornée
-- [ ] BF-024-03 — Tests E2E Playwright (`0.3.0`, enrichis à chaque release) : connexion, virement, virement suspect validé par l'administrateur, notifications ; lancés en CI sur la pile Docker Compose. Connexion, virement et notifications faits en 0.3.0 ; virement suspect avec la 0.4.0
+- [x] BF-024-01 — Bénéficiaires (`0.4.0`) : carnet de bénéficiaires par client (libellé, IBAN fictif de la banque), CRUD avec contrôle d'appartenance, et choix d'un bénéficiaire dans le formulaire de virement
+- [x] BF-024-02 — Relevés (`0.4.0`) : export de l'historique d'un compte sur une période, en CSV et en PDF, avec contrôle d'appartenance et période bornée
+- [x] BF-024-03 — Tests E2E Playwright (`0.3.0`, enrichis à chaque release) : connexion, virement, virement suspect validé par l'administrateur, notifications ; lancés en CI sur la pile Docker Compose. Connexion, virement et notifications faits en 0.3.0 ; virement suspect avec la 0.4.0
 - [ ] BF-024-04 — Visite guidée (`1.0.0`) : page « Comment ça marche » qui présente l'architecture et permet de déclencher en direct une notification et une alerte de fraude avec les comptes de démonstration
 
 ### Critères de validation

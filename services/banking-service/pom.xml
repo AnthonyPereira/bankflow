@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.bankflow</groupId>
     <artifactId>banking-service</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
     <name>banking-service</name>
     <description>BankFlow - Banking Service</description>
     <properties>
@@ -56,6 +56,11 @@
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>2.2.2</version>
         </dependency>
         <dependency>
             <groupId>org.springdoc</groupId>

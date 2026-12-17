@@ -49,6 +49,9 @@ public interface AccountRepository
     @Query("select a.id from Account a where a.accountNumber = :accountNumber")
     Optional<UUID> findIdByAccountNumber(@Param("accountNumber") String accountNumber);
 
+    /** Identifiant d'un compte actif portant ce numéro, pour le carnet de bénéficiaires. */
+    Optional<UUID> findIdByAccountNumberAndStatus(String accountNumber, AccountStatus status);
+
     /** Verrouille le compte pour sérialiser ses modifications (clôture, puis opérations). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id = :id")

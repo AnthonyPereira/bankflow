@@ -63,19 +63,15 @@ Profils Spring : `dev` (défaut), `prod-sim` (serveur maison) et `test` (tests a
 - **Runner** : il ne doit **jamais** être enregistré sur `bankflow`, car le dépôt est public.
 - **Procédure** : [docs/runbooks/deploiement.md](docs/runbooks/deploiement.md).
 
-## État d'avancement (2026-11-24)
+## État d'avancement (2026-12-17)
 
-**MVP 2 en ligne en `0.2.2`** sur `https://bankflow.anthonypereira.dpdns.org` depuis le 2026-12-08 (voir [CHANGELOG](CHANGELOG.md)) : clients, comptes, dépôts, retraits et virements, en plus de la MVP 1. Le jalon MVP 2 du [BACKLOG](BACKLOG.md) est terminé, BF-023-17 compris.
-- `0.1.0` (tag `v0.1.0`, #39) : contenu de la MVP 1, après trois revues de code complètes. Elle n'a jamais été mise en ligne, car le build des images Spring échouait.
-- `0.1.1` (tag `v0.1.1`, hotfix #51) : `unzip` installé dans l'image de build, pour que le wrapper Maven vérifie la bonne archive.
-- `0.2.0` (tag `v0.2.0`, #77) : MVP 2, avec les [ADR-005 à 007](docs/adr/). En ligne, aucun client n'avait de fiche : sur le serveur, la première lecture des métadonnées de Kafka dépassait `max.block.ms` (3 s) et le rejeu de `UserRegistered` s'arrêtait après 0 utilisateur.
-- `0.2.1` (tag `v0.2.1`, hotfix #102) : le rejeu retente un envoi en échec pendant environ deux minutes. `max.block.ms` reste à 3 s pour ne pas bloquer une inscription.
-- `0.2.2` (tag `v0.2.2`) : purge des clés d'idempotence (BF-008-11), limite de 10 virements par minute et par utilisateur (BF-009-10) et mises à jour Dependabot (#101, #121).
-- Décisions clés de la MVP 2 : l'administrateur agit en **conseiller au nom des clients** sans jamais avoir de compte à son nom ni de fiche client ; plafond de 10 000,00 par opération et au plus 5 comptes actifs par client ; `demo.client` reçoit des comptes et un historique recréés s'ils disparaissent ; `demo.admin` est restreint aux clients de démonstration par le claim `demo` ; la Gateway limite les opérations à 60 par minute et par IP, et les virements à 30 par IP et 10 par utilisateur (le quota de `demo.client` est partagé par tous ses visiteurs, voir ADR-007).
-- Comptes de démonstration (BF-016-15) : créés au démarrage de l'Auth Service, servis par `GET /auth/demo-accounts`. Ils suivent les mêmes règles que les autres comptes (verrouillage temporaire compris, `demo.admin` est un vrai administrateur), mais ne peuvent jamais être désactivés définitivement. `DEMO_ACCOUNTS_ENABLED=false` masque le tableau et ne les crée plus, sans les désactiver. Les mots de passe sont publics : `demo.client@bankflow.local` / `demo-client-bankflow` et `demo.admin@bankflow.local` / `demo-admin-bankflow`. Le vrai compte admin (`ADMIN_EMAIL` / `ADMIN_PASSWORD`, dans `~/apps/bankflow/.env` sur le serveur) reste secret.
-- Déploiement : `deploy-platform` cherche lui-même les nouvelles versions (cron toutes les 5 min, `actions/github-script`, sans `gh`). L'état est gardé dans `~/apps/bankflow/.version` et `.derniere`. Seul `GHCR_PULL_TOKEN` (deploy-platform) est nécessaire. En pratique, le cron GitHub est irrégulier (parfois plusieurs heures entre deux runs) : après une fusion dans `main` et la publication des images, lancer `gh workflow run deploy.yml -R AnthonyPereira/deploy-platform --ref main -f app=bankflow -f version=<SHA de main>`. Il n'y a pas d'accès SSH au serveur depuis cette machine : les logs des conteneurs sont à demander à l'utilisateur.
-- Protection de `main` : `require_last_push_approval` est désactivé (dépôt à une seule personne).
-- État du dépôt : seules `main` (`0.2.2`) et `develop` existent, sans PR ouverte. Les PR Dependabot sont regroupées dans une seule PR avant chaque release (#101, #121). Les PR Dependabot Maven 3.10.2 (#43 et #48) ont été fermées sans fusion.
+**`0.3.0` en ligne** sur `https://bankflow.anthonypereira.dpdns.org` (tag `v0.3.0`, #142) : événements, outbox et notifications. Le Notification Service et un Mailpit interne ont été ajoutés au compose de `deploy-platform` le 2026-12-17, avec Kafka à 768 Mo. Déploiement réussi ; la cloche n'a pas été testée en ligne par Claude.
+
+**`0.4.0` prête sur `release/0.4.0`, pas en ligne** (#160 à #172) : virements suspects avec validation admin, alertes de fraude, bonus de bienvenue, statistiques, tableau de bord admin, bénéficiaires, relevés CSV/PDF. Revue de code faite, corrections dans #171.
+- Fusion dans `main` et modification de `deploy-platform` : **accord explicite de l'utilisateur requis**.
+- Compose de production à adapter (BF-023-20) : service `analytics-fraud-service` (port 8085, 512 Mo, base `analytics_db` à vérifier sur le serveur), `ANALYTICS_SERVICE_URL` sur la Gateway, Kafka pour l'Auth Service, `kafka-init` rejoué avant les services.
+- Les statistiques antérieures à la rétention Kafka (30 jours) ne seront pas reconstituées.
+- Poste local : lancer les agents un par un et laisser les tests Java à la CI quand la mémoire est basse.
 
 ### Prochaines étapes
 

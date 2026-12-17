@@ -9,6 +9,7 @@ import com.bankflow.banking.application.idempotency.IdempotencyKeys;
 import com.bankflow.banking.application.idempotency.RequestFingerprint;
 import com.bankflow.banking.application.idempotency.model.StoredResponse;
 import com.bankflow.banking.application.transfer.TransferService;
+import com.bankflow.banking.domain.transfer.TransferStatus;
 import jakarta.validation.Valid;
 import java.util.HashMap;
 import java.util.UUID;
@@ -69,8 +70,13 @@ class TransferController {
                                             request.destinationIban(),
                                             amount,
                                             request.description());
+                            // ADR-008 : un virement en attente de revue est accepté, pas créé.
+                            var status =
+                                    view.transfer().getStatus() == TransferStatus.PENDING_REVIEW
+                                            ? HttpStatus.ACCEPTED
+                                            : HttpStatus.CREATED;
                             return new StoredResponse(
-                                    HttpStatus.CREATED.value(),
+                                    status.value(),
                                     json.writeValueAsString(TransferResponse.createFrom(view)));
                         });
         return IdempotentResponses.createResponse(result, json, "/transfers/{id}");

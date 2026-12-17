@@ -19,6 +19,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class NotificationStreamsTests {
@@ -49,6 +51,33 @@ class NotificationStreamsTests {
 
         // Un autre utilisateur n'est pas concerné par le plafond
         assertThat(streams.open(UUID.randomUUID(), NOW.plusSeconds(600))).isNotNull();
+    }
+
+    @Test
+    void desOuverturesSimultaneesDuMemeCompteNeDepassentPasLePlafond() throws Exception {
+        var streams = streams(50);
+        var userId = UUID.randomUUID();
+        var accepted = new AtomicInteger();
+        var refused = new AtomicInteger();
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int i = 0; i < 12; i++) {
+                executor.submit(() -> {
+                    try {
+                        streams.open(userId, NOW.plusSeconds(600));
+                        accepted.incrementAndGet();
+                    } catch (TooManyUserStreamsException exception) {
+                        refused.incrementAndGet();
+                    }
+                    return null;
+                });
+            }
+        }
+
+        assertThat(accepted.get()).isEqualTo(5);
+        assertThat(refused.get()).isEqualTo(7);
+        assertThat(streams.openStreams()).isEqualTo(5);
+        assertThat(streams.emittersOf(userId)).hasSize(5);
     }
 
     @Test

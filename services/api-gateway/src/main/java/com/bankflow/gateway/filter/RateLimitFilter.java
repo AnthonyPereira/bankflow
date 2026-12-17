@@ -31,13 +31,17 @@ class RateLimitFilter extends OncePerRequestFilter {
 
     // Toutes les opérations bancaires d'une même adresse partagent un seul compteur
     private static final String OPERATIONS_BUCKET = "operations";
+    // L'ouverture du flux de notifications est une requête GET longue, limitée comme une écriture
+    private static final String STREAM_PATH = "/api/notifications/stream";
     private static final List<PathPattern> OPERATION_PATTERNS =
             Stream.of(
                             "/api/accounts",
                             "/api/accounts/*/deposits",
                             "/api/accounts/*/withdrawals",
                             "/api/accounts/*/close",
-                            "/api/transactions/*/compensations")
+                            "/api/transactions/*/compensations",
+                            "/api/beneficiaries",
+                            "/api/beneficiaries/**")
                     .map(PathPatternParser.defaultInstance::parse)
                     .toList();
 
@@ -50,13 +54,20 @@ class RateLimitFilter extends OncePerRequestFilter {
             @Value("${bankflow.rate-limit.login-per-minute}") long login,
             @Value("${bankflow.rate-limit.register-per-minute}") long register,
             @Value("${bankflow.rate-limit.transfers-per-minute}") long transfers,
-            @Value("${bankflow.rate-limit.operations-per-minute}") long operations) {
+            @Value("${bankflow.rate-limit.operations-per-minute}") long operations,
+            @Value("${bankflow.rate-limit.notification-stream-per-minute}")
+                    long notificationStream) {
         this.operationsPerMinute = operations;
         this.limitsPerMinute =
                 Map.of(
-                        "/api/auth/login", login,
-                        "/api/auth/register", register,
-                        "/api/transfers", transfers);
+                        "/api/auth/login",
+                        login,
+                        "/api/auth/register",
+                        register,
+                        "/api/transfers",
+                        transfers,
+                        STREAM_PATH,
+                        notificationStream);
     }
 
     // Le tri se fait ici plutôt que dans shouldNotFilter : le chemin n'est normalisé qu'une fois
@@ -64,11 +75,28 @@ class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (!HttpMethod.POST.matches(request.getMethod())) {
+        var isPost = HttpMethod.POST.matches(request.getMethod());
+        // Le carnet de bénéficiaires s'écrit aussi par PUT et DELETE : même compteur
+        var isWrite =
+                isPost
+                        || HttpMethod.PUT.matches(request.getMethod())
+                        || HttpMethod.DELETE.matches(request.getMethod());
+        // L'ouverture du flux SSE est un GET : même limitation par adresse que les écritures
+        var isStreamOpen =
+                !isWrite
+                        && HttpMethod.GET.matches(request.getMethod())
+                        && STREAM_PATH.equals(RequestPaths.normalizePath(request));
+        if (!isWrite && !isStreamOpen) {
             chain.doFilter(request, response);
             return;
         }
         var path = RequestPaths.normalizePath(request);
+        if (!isPost && !isStreamOpen && !isOperation(path)) {
+            // Les écritures limitées ne sont que celles des opérations et du flux (bénéficiaires
+            // ici)
+            chain.doFilter(request, response);
+            return;
+        }
         var bucketName = path;
         var perMinute = limitsPerMinute.get(path);
         if (perMinute == null && isOperation(path)) {

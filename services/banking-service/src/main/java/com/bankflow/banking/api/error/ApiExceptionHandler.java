@@ -6,9 +6,13 @@ import com.bankflow.banking.application.account.exception.AccountNumberUnavailab
 import com.bankflow.banking.application.account.exception.CustomerNotFoundException;
 import com.bankflow.banking.application.account.exception.CustomerNotReadyException;
 import com.bankflow.banking.application.account.exception.CustomerSuspendedException;
+import com.bankflow.banking.application.beneficiary.exception.BeneficiaryAccountNotFoundException;
+import com.bankflow.banking.application.beneficiary.exception.BeneficiaryAlreadyExistsException;
+import com.bankflow.banking.application.beneficiary.exception.BeneficiaryLimitReachedException;
 import com.bankflow.banking.application.idempotency.IdempotencyKeys;
 import com.bankflow.banking.application.idempotency.exception.IdempotencyKeyReusedException;
 import com.bankflow.banking.application.idempotency.exception.InvalidIdempotencyKeyException;
+import com.bankflow.banking.application.statement.exception.StatementTooLargeException;
 import com.bankflow.banking.application.transaction.exception.InvalidPeriodException;
 import com.bankflow.banking.application.transaction.exception.TransactionNotFoundException;
 import com.bankflow.banking.application.transfer.exception.DestinationAccountNotFoundException;
@@ -17,7 +21,9 @@ import com.bankflow.banking.application.transfer.exception.TransferCurrencyMisma
 import com.bankflow.banking.application.transfer.exception.TransferNotFoundException;
 import com.bankflow.banking.domain.account.exception.AccountBalanceNotZeroException;
 import com.bankflow.banking.domain.account.exception.AccountClosedException;
+import com.bankflow.banking.domain.account.exception.AccountHeldFundsException;
 import com.bankflow.banking.domain.account.exception.InsufficientFundsException;
+import com.bankflow.banking.domain.beneficiary.exception.BeneficiaryNotFoundException;
 import com.bankflow.banking.domain.transaction.exception.AlreadyCompensatedException;
 import com.bankflow.banking.domain.transaction.exception.CompensationNotAllowedException;
 import java.util.LinkedHashMap;
@@ -87,6 +93,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return buildProblem(HttpStatus.CONFLICT, "ACCOUNT_BALANCE_NOT_ZERO", exception);
     }
 
+    @ExceptionHandler(AccountHeldFundsException.class)
+    ProblemDetail handleAccountHeldFunds(AccountHeldFundsException exception) {
+        return buildProblem(HttpStatus.CONFLICT, "ACCOUNT_HELD_FUNDS", exception);
+    }
+
     @ExceptionHandler(AccountNumberUnavailableException.class)
     ProblemDetail handleAccountNumberUnavailable(AccountNumberUnavailableException exception) {
         return buildProblem(
@@ -135,6 +146,27 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return buildProblem(HttpStatus.CONFLICT, "ALREADY_COMPENSATED", exception);
     }
 
+    @ExceptionHandler(BeneficiaryNotFoundException.class)
+    ProblemDetail handleBeneficiaryNotFound(BeneficiaryNotFoundException exception) {
+        return buildProblem(HttpStatus.NOT_FOUND, "BENEFICIARY_NOT_FOUND", exception);
+    }
+
+    @ExceptionHandler(BeneficiaryAccountNotFoundException.class)
+    ProblemDetail handleBeneficiaryAccountNotFound(BeneficiaryAccountNotFoundException exception) {
+        return buildProblem(
+                HttpStatus.UNPROCESSABLE_CONTENT, "BENEFICIARY_ACCOUNT_NOT_FOUND", exception);
+    }
+
+    @ExceptionHandler(BeneficiaryAlreadyExistsException.class)
+    ProblemDetail handleBeneficiaryAlreadyExists(BeneficiaryAlreadyExistsException exception) {
+        return buildProblem(HttpStatus.CONFLICT, "BENEFICIARY_ALREADY_EXISTS", exception);
+    }
+
+    @ExceptionHandler(BeneficiaryLimitReachedException.class)
+    ProblemDetail handleBeneficiaryLimitReached(BeneficiaryLimitReachedException exception) {
+        return buildProblem(HttpStatus.CONFLICT, "BENEFICIARY_LIMIT_REACHED", exception);
+    }
+
     @ExceptionHandler(IdempotencyKeyReusedException.class)
     ProblemDetail handleIdempotencyKeyReused(IdempotencyKeyReusedException exception) {
         return buildProblem(HttpStatus.UNPROCESSABLE_CONTENT, "IDEMPOTENCY_KEY_REUSED", exception);
@@ -151,6 +183,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> handleInvalidPeriod(
             InvalidPeriodException exception, WebRequest request) {
         return buildFieldErrorResponse(exception, "from", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(StatementTooLargeException.class)
+    ProblemDetail handleStatementTooLarge(StatementTooLargeException exception) {
+        return buildProblem(HttpStatus.UNPROCESSABLE_CONTENT, "STATEMENT_TOO_LARGE", exception);
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)

@@ -13,6 +13,8 @@ public record AccountResponse(
         String label,
         Currency currency,
         String balance,
+        String heldAmount,
+        String availableBalance,
         AccountStatus status,
         Instant createdAt,
         Instant closedAt) {
@@ -25,6 +27,8 @@ public record AccountResponse(
                 account.getLabel(),
                 account.getCurrency(),
                 account.getBalance().toApiString(),
+                account.getHeldAmount().toApiString(),
+                account.getAvailableBalance().toApiString(),
                 account.getStatus(),
                 account.getCreatedAt(),
                 account.getClosedAt());

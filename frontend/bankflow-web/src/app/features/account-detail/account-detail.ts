@@ -59,6 +59,7 @@ import {
   OperationsService,
 } from '../operations/operations.service';
 import { MAX_REASON_LENGTH, MIN_REASON_LENGTH } from './account-detail.models';
+import { StatementExport } from './statement-export';
 
 export const CLOSED_MESSAGE = 'Le compte a été clôturé.';
 export const CANCELLED_MESSAGE = "L'opération a été annulée.";
@@ -114,6 +115,7 @@ function createOperationForm(builder: NonNullableFormBuilder) {
     Pager,
     ReactiveFormsModule,
     RouterLink,
+    StatementExport,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account-detail.html',

@@ -45,7 +45,14 @@
                 </th>
                 <td class="iban">{{ formatIban(account.accountNumber) }}</td>
                 <td>{{ account.currency }}</td>
-                <td class="numeric">{{ account.balance | amount: account.currency }}</td>
+                <td class="numeric">
+                  {{ account.balance | amount: account.currency }}
+                  @if (account.heldAmount !== '0.00') {
+                    <span class="held"
+                      >dont {{ account.heldAmount | amount: account.currency }} retenus</span
+                    >
+                  }
+                </td>
                 <td>
                   @if (account.status === 'CLOSED') {
                     <span class="badge closed">Clôturé</span>

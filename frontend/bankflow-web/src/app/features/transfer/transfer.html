@@ -57,8 +57,8 @@
             <dt>Compte source</dt>
             <dd>
               {{ getAccountLabel(account) }} ·
-              <span class="iban">{{ formatIban(account.accountNumber) }}</span> · solde
-              {{ account.balance | amount: account.currency }}
+              <span class="iban">{{ formatIban(account.accountNumber) }}</span> · solde disponible
+              {{ account.availableBalance | amount: account.currency }}
             </dd>
           </dl>
         }
@@ -70,7 +70,7 @@
             @for (account of activeAccounts(); track account.id) {
               <option [value]="account.id">
                 {{ getAccountLabel(account) }} ·
-                {{ account.balance | amount: account.currency }}
+                {{ account.availableBalance | amount: account.currency }} disponible
               </option>
             }
           </select>
@@ -79,6 +79,24 @@
           } @else if (form.controls.sourceAccountId.hasError('required')) {
             <mat-error>Choisissez le compte à débiter.</mat-error>
           }
+        </mat-form-field>
+      }
+
+      @if (!isAdmin() && beneficiaryChoices().length > 0) {
+        <mat-form-field appearance="outline">
+          <mat-label>Choisir un bénéficiaire</mat-label>
+          <select
+            matNativeControl
+            [value]="selectedBeneficiaryId()"
+            (change)="chooseBeneficiary($any($event.target).value)"
+          >
+            <option value="">Saisie libre</option>
+            @for (beneficiary of beneficiaryChoices(); track beneficiary.id) {
+              <option [value]="beneficiary.id">
+                {{ beneficiary.label }} · {{ formatIban(beneficiary.iban) }}
+              </option>
+            }
+          </select>
         </mat-form-field>
       }
 
@@ -171,11 +189,22 @@
         <div>
           @if (outcome(); as result) {
             @if (result.kind === 'success') {
-              <h2 id="result-title" tabindex="-1">Virement effectué</h2>
-              <p class="form-info">
-                Le virement de {{ result.transfer.amount | amount: result.transfer.currency }} vers
-                {{ formatIban(result.transfer.destinationIban) }} a été effectué.
-              </p>
+              @if (result.transfer.status === 'PENDING_REVIEW') {
+                <h2 id="result-title" tabindex="-1">Virement en attente de validation</h2>
+                <p class="form-info">
+                  Le virement de
+                  {{ result.transfer.amount | amount: result.transfer.currency }} vers
+                  {{ formatIban(result.transfer.destinationIban) }} doit être validé par un
+                  conseiller. Le montant est retenu sur votre compte en attendant.
+                </p>
+              } @else {
+                <h2 id="result-title" tabindex="-1">Virement effectué</h2>
+                <p class="form-info">
+                  Le virement de
+                  {{ result.transfer.amount | amount: result.transfer.currency }} vers
+                  {{ formatIban(result.transfer.destinationIban) }} a été effectué.
+                </p>
+              }
               <div class="actions">
                 <a matButton="filled" [routerLink]="['/comptes', summary()?.source?.id]"
                   >Voir le compte source</a

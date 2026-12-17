@@ -128,6 +128,111 @@ class NotificationServiceTests {
     }
 
     @Test
+    void uneDemandeDeRevueNotifieLEmetteurEnAttenteDeValidation() {
+        var source = UUID.randomUUID();
+
+        service.recordBankingEvent(review("CLIENT", source));
+
+        var saved = savedNotifications();
+        assertThat(saved).hasSize(1);
+        var notification = saved.getFirst();
+        assertThat(notification.getType()).isEqualTo(NotificationType.TRANSFER_PENDING_REVIEW);
+        assertThat(notification.getSubject())
+                .isEqualTo("Virement de 6000,00 EUR en attente de validation");
+        assertThat(notification.getContent())
+                .isEqualTo(
+                        "Un virement de 6000,00 EUR est en attente de validation"
+                                + " par votre conseiller.");
+    }
+
+    @Test
+    void unRefusDuConseillerMetLeMotifDansLeContenuEtPasDansLeSujet() {
+        var source = UUID.randomUUID();
+
+        service.recordBankingEvent(
+                rejection("REVIEW_REJECTED", "Origine des fonds inconnue", source));
+
+        var notification = savedNotifications().getFirst();
+        assertThat(notification.getType()).isEqualTo(NotificationType.TRANSFER_REJECTED);
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
+        assertThat(notification.getContent())
+                .isEqualTo(
+                        "Votre virement de 6000,00 EUR a été refusé par votre conseiller : Origine"
+                                + " des fonds inconnue. Les fonds retenus vous ont été rendus.");
+    }
+
+    @Test
+    void unSujetDeRefusResteCourtMemeAvecUnMotifDe280Caracteres() {
+        var motif = "M".repeat(280);
+
+        service.recordBankingEvent(rejection("REVIEW_REJECTED", motif, UUID.randomUUID()));
+
+        var notification = savedNotifications().getFirst();
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
+        assertThat(notification.getContent())
+                .startsWith("Votre virement de 6000,00 EUR a été refusé par votre conseiller : ")
+                .contains(motif);
+    }
+
+    @Test
+    void unRefusSansMotifNEciteAucunMotif() {
+        var source = UUID.randomUUID();
+
+        service.recordBankingEvent(rejection("REVIEW_REJECTED", null, source));
+
+        var notification = savedNotifications().getFirst();
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
+        assertThat(notification.getContent())
+                .isEqualTo(
+                        "Votre virement de 6000,00 EUR a été refusé par votre conseiller."
+                                + " Les fonds retenus vous ont été rendus.");
+    }
+
+    @Test
+    void unRefusPourCompteDestinationClotureAdapteLeTexte() {
+        service.recordBankingEvent(
+                rejection("DESTINATION_ACCOUNT_CLOSED", null, UUID.randomUUID()));
+
+        var notification = savedNotifications().getFirst();
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
+        assertThat(notification.getContent())
+                .isEqualTo(
+                        "Votre virement de 6000,00 EUR a été refusé car le compte du bénéficiaire"
+                                + " est clôturé. Les fonds retenus vous ont été rendus.");
+    }
+
+    @Test
+    void unRefusPourClientSuspenduAdapteLeTexte() {
+        service.recordBankingEvent(rejection("CUSTOMER_SUSPENDED", null, UUID.randomUUID()));
+
+        var notification = savedNotifications().getFirst();
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
+        assertThat(notification.getContent())
+                .isEqualTo(
+                        "Votre virement de 6000,00 EUR a été refusé car votre compte est suspendu."
+                                + " Les fonds retenus vous ont été rendus.");
+    }
+
+    @Test
+    void unVirementValideNotifieLEmetteurQuIlAEteEnvoye() {
+        var source = UUID.randomUUID();
+        var destination = UUID.randomUUID();
+
+        service.recordBankingEvent(transferValidated("CLIENT", source, destination));
+
+        var saved = savedNotifications();
+        assertThat(saved).hasSize(2);
+        var validated = saved.get(0);
+        assertThat(validated.getType()).isEqualTo(NotificationType.TRANSFER_VALIDATED);
+        assertThat(validated.getCustomerId()).isEqualTo(source);
+        assertThat(validated.getSubject()).isEqualTo("Virement de 20,50 EUR validé et envoyé");
+        assertThat(validated.getContent())
+                .isEqualTo(
+                        "Votre virement de 20,50 EUR a été validé par votre conseiller et envoyé.");
+        assertThat(saved.get(1).getType()).isEqualTo(NotificationType.TRANSFER_RECEIVED);
+    }
+
+    @Test
     void unEvenementDejaTraiteNeCreeRien() {
         when(processedEvents.markProcessed(any(), any())).thenReturn(false);
 
@@ -168,5 +273,53 @@ class NotificationServiceTests {
                 role,
                 source,
                 destination);
+    }
+
+    private static BankingEvent transferValidated(String role, UUID source, UUID destination) {
+        return new BankingEvent(
+                UUID.randomUUID(),
+                "TransferCompleted",
+                UUID.randomUUID(),
+                "20.50",
+                "EUR",
+                null,
+                role,
+                source,
+                destination,
+                true,
+                null,
+                null);
+    }
+
+    private static BankingEvent review(String role, UUID source) {
+        return new BankingEvent(
+                UUID.randomUUID(),
+                "TransferReviewRequested",
+                UUID.randomUUID(),
+                "6000.00",
+                "EUR",
+                null,
+                role,
+                source,
+                null,
+                false,
+                null,
+                null);
+    }
+
+    private static BankingEvent rejection(String reasonCode, String reason, UUID source) {
+        return new BankingEvent(
+                UUID.randomUUID(),
+                "TransferRejected",
+                UUID.randomUUID(),
+                "6000.00",
+                "EUR",
+                null,
+                "CLIENT",
+                source,
+                null,
+                false,
+                reasonCode,
+                reason);
     }
 }

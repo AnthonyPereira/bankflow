@@ -86,6 +86,28 @@
         </a>
         <a
           mat-list-item
+          routerLink="/beneficiaires"
+          routerLinkActive
+          #beneficiariesLink="routerLinkActive"
+          [activated]="beneficiariesLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="person" />
+          <span matListItemTitle>Bénéficiaires</span>
+        </a>
+        <a
+          mat-list-item
+          routerLink="/statistiques"
+          routerLinkActive
+          #statisticsLink="routerLinkActive"
+          [activated]="statisticsLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="dashboard" />
+          <span matListItemTitle>Statistiques</span>
+        </a>
+        <a
+          mat-list-item
           routerLink="/notifications"
           routerLinkActive
           #notificationsLink="routerLinkActive"
@@ -118,6 +140,50 @@
         >
           <mat-icon matListItemIcon aria-hidden="true" svgIcon="admin_panel_settings" />
           <span matListItemTitle>Clients</span>
+        </a>
+        <a
+          mat-list-item
+          routerLink="/administration/indicateurs"
+          routerLinkActive
+          #indicatorsLink="routerLinkActive"
+          [activated]="indicatorsLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="dashboard" />
+          <span matListItemTitle>Indicateurs</span>
+        </a>
+        <a
+          mat-list-item
+          routerLink="/administration/transactions"
+          routerLinkActive
+          #transactionsLink="routerLinkActive"
+          [activated]="transactionsLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="receipt_long" />
+          <span matListItemTitle>Transactions</span>
+        </a>
+        <a
+          mat-list-item
+          routerLink="/administration/virements-en-attente"
+          routerLinkActive
+          #pendingTransfersLink="routerLinkActive"
+          [activated]="pendingTransfersLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="admin_panel_settings" />
+          <span matListItemTitle>Virements en attente</span>
+        </a>
+        <a
+          mat-list-item
+          routerLink="/administration/alertes-de-fraude"
+          routerLinkActive
+          #fraudAlertsLink="routerLinkActive"
+          [activated]="fraudAlertsLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="admin_panel_settings" />
+          <span matListItemTitle>Alertes de fraude</span>
         </a>
       }
     </mat-nav-list>

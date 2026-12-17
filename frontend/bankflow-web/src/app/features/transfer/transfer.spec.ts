@@ -7,6 +7,7 @@ import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { AuthService } from '../../core/auth/auth.service';
 import { Account, PageResponse } from '../accounts/accounts.models';
+import { Beneficiary } from '../beneficiaries/beneficiaries.models';
 import { Transfer } from './transfer.models';
 import { CLOSED_SOURCE_MESSAGE, TransferPage } from './transfer';
 
@@ -17,6 +18,8 @@ const ACCOUNT: Account = {
   label: 'Courant',
   currency: 'EUR',
   balance: '1234.50',
+  heldAmount: '0.00',
+  availableBalance: '1234.50',
   status: 'ACTIVE',
   createdAt: '2026-11-23T10:00:00Z',
   closedAt: null,
@@ -25,6 +28,10 @@ const SECOND_ACCOUNT: Account = { ...ACCOUNT, id: 'a2', label: 'Épargne', balan
 const CLOSED_ACCOUNT: Account = { ...ACCOUNT, id: 'a3', label: 'Ancien', status: 'CLOSED' };
 
 const DESTINATION_IBAN = 'FR7699999000010999999999912';
+const BENEFICIARIES: Beneficiary[] = [
+  { id: 'b1', label: 'Loyer', iban: 'FR7630006000011234567890189' },
+  { id: 'b2', label: 'Maman', iban: 'FR1420041010050500013M02606' },
+];
 const TRANSFER: Transfer = {
   id: 'tr1',
   sourceAccountId: 'a1',
@@ -54,6 +61,8 @@ describe('TransferPage', () => {
       account?: Account;
       total?: number;
       adminStatus?: number;
+      beneficiaries?: Beneficiary[];
+      beneficiariesError?: boolean;
     } = {},
   ) {
     isAdmin.set(options.admin ?? false);
@@ -76,6 +85,7 @@ describe('TransferPage', () => {
           request.flush(options.account ?? ACCOUNT);
         }
       }
+      http.expectNone('/api/beneficiaries');
     } else {
       http
         .expectOne((r) => r.url === '/api/accounts')
@@ -83,6 +93,12 @@ describe('TransferPage', () => {
           ...page([ACCOUNT, SECOND_ACCOUNT, CLOSED_ACCOUNT]),
           totalElements: options.total ?? 3,
         });
+      const beneficiariesRequest = http.expectOne('/api/beneficiaries');
+      if (options.beneficiariesError) {
+        beneficiariesRequest.flush(null, { status: 500, statusText: 'Server Error' });
+      } else {
+        beneficiariesRequest.flush(options.beneficiaries ?? []);
+      }
     }
     await fixture.whenStable();
     return { http, user: userEvent.setup(), fixture };
@@ -211,6 +227,34 @@ describe('TransferPage', () => {
     expect(screen.getByText(/200,00\s€ vers FR76 9999 9000 0109 9999 9999 912/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Voir le compte source' }).getAttribute('href')).toBe(
       '/comptes/a1',
+    );
+    http.expectOne((r) => r.url === '/api/accounts').flush(page([ACCOUNT]));
+  });
+
+  it('affiche un virement en attente de validation et son annonce', async () => {
+    const { http, user } = await setup({ from: 'a1' });
+    await fillForm(user);
+    await goToReview(user);
+
+    await user.click(screen.getByRole('button', { name: 'Confirmer le virement' }));
+    http
+      .expectOne('/api/transfers')
+      .flush(
+        { ...TRANSFER, status: 'PENDING_REVIEW', completedAt: null },
+        { status: 202, statusText: 'Accepted' },
+      );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Virement en attente de validation' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /200,00\s€ vers FR76 9999 9000 0109 9999 9999 912 doit être validé par un conseiller/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/Le montant est retenu sur votre compte en attendant/)).toBeTruthy();
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'Virement en attente de validation.',
     );
     http.expectOne((r) => r.url === '/api/accounts').flush(page([ACCOUNT]));
   });
@@ -413,6 +457,38 @@ describe('TransferPage', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('pas pu être chargé');
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy();
+  });
+
+  it("remplit l'IBAN avec le bénéficiaire choisi et laisse la saisie libre", async () => {
+    const { user } = await setup({ from: 'a1', beneficiaries: BENEFICIARIES });
+
+    const chooser = screen.getByLabelText('Choisir un bénéficiaire') as HTMLSelectElement;
+    await user.selectOptions(chooser, 'b1');
+
+    expect((getField('destinationIban') as HTMLInputElement).value).toBe(
+      'FR7630006000011234567890189',
+    );
+    expect(chooser.value).toBe('b1');
+
+    // La saisie libre reste possible : elle désélectionne le bénéficiaire.
+    await user.clear(getField('destinationIban'));
+    await user.type(getField('destinationIban'), 'FR7699999000010999999999912');
+    expect(chooser.value).toBe('');
+  });
+
+  it('ne montre pas le choix de bénéficiaire quand la liste est vide', async () => {
+    await setup({ beneficiaries: [] });
+
+    expect(screen.queryByLabelText('Choisir un bénéficiaire')).toBeNull();
+  });
+
+  it("l'échec de chargement des bénéficiaires ne bloque pas le virement", async () => {
+    const { user } = await setup({ from: 'a1', beneficiariesError: true });
+
+    expect(screen.queryByLabelText('Choisir un bénéficiaire')).toBeNull();
+    await fillForm(user);
+    await goToReview(user);
+    expect(screen.getByRole('heading', { name: '2. Vérifier le virement' })).toBeTruthy();
   });
 
   describe('administrateur', () => {

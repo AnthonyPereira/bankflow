@@ -44,6 +44,7 @@ import {
 import { AccountsService } from '../accounts/accounts.service';
 import { MAX_DESCRIPTION_LENGTH } from '../operations/operations.models';
 import { getOperationErrorMessage } from '../operations/operations.service';
+import { BeneficiariesService } from '../beneficiaries/beneficiaries.service';
 import {
   CHOOSE_ACCOUNT_FIRST_MESSAGE,
   IBAN_PATTERN,
@@ -97,6 +98,7 @@ function validateIban(control: AbstractControl<string>): ValidationErrors | null
 export class TransferPage {
   private readonly transferService = inject(TransferService);
   private readonly accountsService = inject(AccountsService);
+  private readonly beneficiariesService = inject(BeneficiariesService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -122,6 +124,16 @@ export class TransferPage {
     this.form.controls.sourceAccountId.valueChanges.pipe(startWith('')),
     { initialValue: '' },
   );
+
+  /** Bénéficiaires enregistrés du client : l'échec de chargement n'empêche pas le virement. */
+  protected readonly beneficiaries = rxResource({
+    params: () => (this.isAdmin() ? undefined : {}),
+    stream: () => this.beneficiariesService.listBeneficiaries(),
+  });
+  protected readonly beneficiaryChoices = computed(() =>
+    this.isAdmin() || !this.beneficiaries.hasValue() ? [] : this.beneficiaries.value(),
+  );
+  protected readonly selectedBeneficiaryId = signal('');
 
   protected readonly step = signal<Step>('form');
   protected readonly summary = signal<TransferSummary | null>(null);
@@ -164,7 +176,12 @@ export class TransferPage {
   protected readonly announcement = computed(() => {
     const result = this.outcome();
     // Un échec est annoncé par son propre `role="alert"` : l'annoncer ici le doublerait.
-    return result?.kind === 'success' && this.step() === 'result' ? 'Virement effectué.' : '';
+    if (result?.kind !== 'success' || this.step() !== 'result') {
+      return '';
+    }
+    return result.transfer.status === 'PENDING_REVIEW'
+      ? 'Virement en attente de validation.'
+      : 'Virement effectué.';
   });
   protected readonly source = computed<Account | null>(() => {
     if (this.isAdmin()) {
@@ -190,6 +207,19 @@ export class TransferPage {
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.idempotencyKey = null;
     });
+    // Une saisie libre qui ne correspond plus au bénéficiaire choisi désélectionne ce dernier.
+    this.form.controls.destinationIban.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((iban) => {
+        const id = this.selectedBeneficiaryId();
+        if (!id) {
+          return;
+        }
+        const choice = this.beneficiaryChoices().find((beneficiary) => beneficiary.id === id);
+        if (!choice || choice.iban !== normalizeIban(iban)) {
+          this.selectedBeneficiaryId.set('');
+        }
+      });
     // Le compte source arrive par `from` : on le présélectionne dès qu'il est connu.
     effect(() => {
       const id = this.preselectedId();
@@ -209,6 +239,16 @@ export class TransferPage {
 
   protected getAccountLabel(account: Account): string {
     return account.label || this.defaultLabel;
+  }
+
+  /** Un bénéficiaire choisi préremplit l'IBAN ; la saisie libre reste possible. */
+  protected chooseBeneficiary(id: string): void {
+    this.selectedBeneficiaryId.set(id);
+    const choice = this.beneficiaryChoices().find((beneficiary) => beneficiary.id === id);
+    if (choice) {
+      this.form.controls.destinationIban.setValue(normalizeIban(choice.iban));
+      this.form.controls.destinationIban.markAsTouched();
+    }
   }
 
   protected goToReview(): void {
@@ -244,6 +284,7 @@ export class TransferPage {
   protected startNewTransfer(): void {
     this.idempotencyKey = null;
     this.form.reset({ sourceAccountId: this.form.controls.sourceAccountId.value });
+    this.selectedBeneficiaryId.set('');
     this.outcome.set(null);
     this.summary.set(null);
     this.step.set('form');

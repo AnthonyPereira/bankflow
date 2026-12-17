@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/WelcomeCancelled.v1.json",
+  "title": "WelcomeCancelled v1",
+  "description": "Réponse de la saga de bienvenue (ADR-008, section 2.6) : la saga est annulée. Le bonus, s'il avait été versé, a été repris par une écriture inverse, et le compte, s'il est resté à zéro, a été clôturé (AccountClosed publié sur bank.accounts). Publiée par banking-service sur bank.onboarding-replies (clé customerId), consommée par customer-service.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sagaId",
+    "customerId"
+  ],
+  "properties": {
+    "sagaId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de la saga de bienvenue, repris de la commande."
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client concerné."
+    },
+    "accountId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Compte concerné, ou nul si aucun compte n'avait été ouvert."
+    }
+  }
+}

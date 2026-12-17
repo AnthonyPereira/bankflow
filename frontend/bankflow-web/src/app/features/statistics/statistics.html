@@ -1,0 +1,118 @@
+<h1>Statistiques</h1>
+<p class="intro">Consultez vos revenus, vos dépenses et la répartition de vos opérations.</p>
+
+<section class="panel filters" aria-label="Filtres des statistiques">
+  <mat-form-field appearance="outline">
+    <mat-label>Période</mat-label>
+    <select
+      matNativeControl
+      [value]="periodDays()"
+      (change)="changePeriod($event)"
+      aria-label="Période"
+    >
+      @for (option of periodOptions; track option.days) {
+        <option [value]="option.days">{{ option.label }}</option>
+      }
+    </select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Compte</mat-label>
+    <select
+      matNativeControl
+      [value]="accountId()"
+      (change)="changeAccount($event)"
+      aria-label="Compte"
+    >
+      <option value="">{{ emptyAccountChoice }}</option>
+      @for (account of accountsList(); track account.id) {
+        <option [value]="account.id">{{ account.label || 'Compte sans libellé' }}</option>
+      }
+    </select>
+  </mat-form-field>
+</section>
+
+@if (hasError()) {
+  <section class="panel" aria-label="Erreur">
+    <p role="alert">Les statistiques n'ont pas pu être chargées.</p>
+    <button matButton="outlined" type="button" (click)="retry()">Réessayer</button>
+  </section>
+} @else if (currencies(); as byCurrency) {
+  @if (isEmpty()) {
+    <section class="panel" aria-label="Aucune donnée">
+      <p>Aucune opération sur cette période.</p>
+    </section>
+  } @else {
+    @for (stats of byCurrency; track stats.currency) {
+      <section class="panel" [attr.aria-label]="'Statistiques en ' + stats.currency">
+        <h2>En {{ stats.currency }}</h2>
+        <div class="cards">
+          <div class="card">
+            <span>Revenus</span>
+            <strong>{{ stats.income | amount: stats.currency }}</strong>
+          </div>
+          <div class="card">
+            <span>Dépenses</span>
+            <strong>{{ stats.expenses | amount: stats.currency }}</strong>
+          </div>
+          <div class="card">
+            <span>Opérations</span>
+            <strong>{{ stats.operationCount }}</strong>
+          </div>
+        </div>
+
+        <h3>Revenus et dépenses par jour</h3>
+        <app-statistic-chart
+          [config]="buildBarConfig(stats)"
+          ariaLabel="Revenus et dépenses par jour, en {{ stats.currency }}"
+        />
+        <details>
+          <summary>Voir les données en tableau</summary>
+          <table>
+            <caption>
+              Revenus et dépenses par jour, en
+              {{
+                stats.currency
+              }}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Revenus</th>
+                <th scope="col">Dépenses</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (day of stats.days; track day.date) {
+                <tr>
+                  <th scope="row">{{ getDayLabel(day) }}</th>
+                  <td>{{ day.income | amount: stats.currency }}</td>
+                  <td>{{ day.expenses | amount: stats.currency }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </details>
+
+        <h3>Répartition par type d'opération</h3>
+        <div class="donut-row">
+          <app-statistic-chart
+            [config]="buildDonutConfig(stats)"
+            ariaLabel="Répartition par type d'opération, en {{ stats.currency }}"
+          />
+          <ul class="types" aria-label="Totaux par type d'opération">
+            @for (type of getDonutTypes(stats); track type) {
+              <li>
+                {{ getTypeLabel(type) }} : {{ getTotal(stats, type) | amount: stats.currency }}
+              </li>
+            }
+          </ul>
+        </div>
+      </section>
+    }
+  }
+} @else {
+  <section class="panel" aria-label="Chargement">
+    <mat-spinner diameter="32" aria-label="Chargement des statistiques" />
+  </section>
+}

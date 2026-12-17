@@ -1,0 +1,70 @@
+<h1>{{ title }}</h1>
+<p class="intro">Opérations de tous les clients, de la plus récente à la plus ancienne.</p>
+
+<section class="panel" aria-labelledby="list-title">
+  <h2 id="list-title">Liste des transactions</h2>
+
+  <form class="filters" novalidate>
+    <mat-form-field appearance="outline" class="type">
+      <mat-label>Type</mat-label>
+      <select matNativeControl [value]="type()" (change)="changeType($event)">
+        @for (filter of typeFilters; track filter.value) {
+          <option [value]="filter.value" [selected]="filter.value === type()">
+            {{ filter.label }}
+          </option>
+        }
+      </select>
+    </mat-form-field>
+  </form>
+
+  @if (transactions.error()) {
+    <p role="alert">Les transactions n'ont pas pu être chargées.</p>
+    <button matButton="outlined" type="button" (click)="transactions.reload()">Réessayer</button>
+  } @else if (page(); as current) {
+    <p class="result-count" aria-live="polite">
+      {{
+        current.totalElements === 0
+          ? 'Aucune transaction.'
+          : current.totalElements === 1
+            ? '1 transaction trouvée.'
+            : current.totalElements + ' transactions trouvées.'
+      }}
+    </p>
+    @if (current.content.length > 0) {
+      <div class="table-wrapper">
+        <table [attr.aria-busy]="transactions.isLoading()">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Type</th>
+              <th scope="col">Montant</th>
+              <th scope="col">Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (transaction of current.content; track transaction.id) {
+              <tr>
+                <td>{{ transaction.createdAt | dateFr }}</td>
+                <td>{{ typeLabels[transaction.type] }}</td>
+                <td class="numeric">
+                  {{ transaction.amount | amount: transaction.currency }}
+                </td>
+                <td>{{ transaction.description }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize"
+        [totalElements]="current.totalElements"
+        [totalPages]="current.totalPages"
+        label="Pagination des transactions"
+        (pageChange)="changePage($event)"
+      />
+    }
+  } @else {
+    <mat-spinner diameter="32" aria-label="Chargement des transactions" />
+  }
+</section>

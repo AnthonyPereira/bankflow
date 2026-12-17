@@ -3,6 +3,7 @@ package com.bankflow.banking.application.transaction;
 import com.bankflow.banking.application.account.AccountAccess;
 import com.bankflow.banking.application.operation.LedgerWriter;
 import com.bankflow.banking.application.operation.OperationGuard;
+import com.bankflow.banking.application.outbox.BankingEvents;
 import com.bankflow.banking.application.transaction.exception.TransactionNotFoundException;
 import com.bankflow.banking.application.transaction.model.TransactionView;
 import com.bankflow.banking.domain.account.AccountRepository;
@@ -29,6 +30,7 @@ public class CompensationService {
     private final OperationGuard guard;
     private final AccountAccess access;
     private final LedgerWriter ledgerWriter;
+    private final BankingEvents events;
     private final Clock clock;
 
     CompensationService(
@@ -37,12 +39,14 @@ public class CompensationService {
             OperationGuard guard,
             AccountAccess access,
             LedgerWriter ledgerWriter,
+            BankingEvents events,
             Clock clock) {
         this.transactions = transactions;
         this.accounts = accounts;
         this.guard = guard;
         this.access = access;
         this.ledgerWriter = ledgerWriter;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -86,6 +90,8 @@ public class CompensationService {
                         actor,
                         clock.instant().truncatedTo(ChronoUnit.MICROS));
         var saved = ledgerWriter.saveWithEntries(compensation, direction);
+        // Même transaction que l'écriture : si elle est annulée, l'événement l'est aussi
+        events.operationCompensated(saved, original, originalAccount.getCustomerId());
         return new TransactionView(saved, null, direction);
     }
 }
