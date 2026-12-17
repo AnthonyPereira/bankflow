@@ -1,0 +1,78 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "title": "Disponibilité des services",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 5, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "up{job=~\"api-gateway|auth-service|customer-service|banking-service|notification-service|analytics-fraud-service\"}",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "title": "Mémoire JVM utilisée (octets)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 5 },
+      "targets": [
+        {
+          "expr": "sum by (job) (jvm_memory_used_bytes{area=\"heap\"})",
+          "legendFormat": "{{job}} heap"
+        },
+        {
+          "expr": "sum by (job) (jvm_memory_used_bytes{area=\"nonheap\"})",
+          "legendFormat": "{{job}} non-heap"
+        }
+      ]
+    },
+    {
+      "title": "Latence HTTP (p50 / p95 / p99)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 14 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (job, le) (rate(http_server_requests_seconds_bucket[5m])))",
+          "legendFormat": "p50 {{job}}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_server_requests_seconds_bucket[5m])))",
+          "legendFormat": "p95 {{job}}"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (job, le) (rate(http_server_requests_seconds_bucket[5m])))",
+          "legendFormat": "p99 {{job}}"
+        }
+      ]
+    },
+    {
+      "title": "Erreurs HTTP 4xx/5xx par seconde",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 14 },
+      "targets": [
+        {
+          "expr": "sum by (job, status) (rate(http_server_requests_seconds_count{status=~\"4..|5..\"}[5m]))",
+          "legendFormat": "{{job}} {{status}}"
+        }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": ["bankflow"],
+  "templating": { "list": [] },
+  "time": { "from": "now-3h", "to": "now" },
+  "timezone": "browser",
+  "title": "Santé des services",
+  "uid": "bankflow-sante-services",
+  "version": 1
+}

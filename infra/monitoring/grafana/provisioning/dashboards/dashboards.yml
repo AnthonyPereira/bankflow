@@ -1,0 +1,12 @@
+# Provisioning des dashboards Grafana depuis le dossier dashboards/.
+apiVersion: 1
+
+providers:
+  - name: bankflow
+    folder: BankFlow
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 60
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

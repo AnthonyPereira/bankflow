@@ -1,0 +1,33 @@
+# Configuration Prometheus pour l'environnement local BankFlow.
+# Scrape des services Spring Boot sur le réseau Docker interne (actuator/prometheus).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Rétention courte : donnée de monitoring locale, rien à conserver
+# (définie en ligne de commande dans docker-compose.yml).
+
+scrape_configs:
+  - job_name: api-gateway
+    static_configs:
+      - targets: ["api-gateway:8080"]
+
+  - job_name: auth-service
+    static_configs:
+      - targets: ["auth-service:8081"]
+
+  - job_name: customer-service
+    static_configs:
+      - targets: ["customer-service:8082"]
+
+  - job_name: banking-service
+    static_configs:
+      - targets: ["banking-service:8083"]
+
+  - job_name: notification-service
+    static_configs:
+      - targets: ["notification-service:8084"]
+
+  - job_name: analytics-fraud-service
+    static_configs:
+      - targets: ["analytics-fraud-service:8085"]
