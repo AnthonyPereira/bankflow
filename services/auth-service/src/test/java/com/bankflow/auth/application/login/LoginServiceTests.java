@@ -103,13 +103,14 @@ class LoginServiceTests {
         var user = User.register(EMAIL, USER_HASH, Role.ROLE_CLIENT, NOW);
         user.disableForOnboardingFailure(NOW);
         when(users.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(users.reserveLoginAttempt(any(UUID.class), any(), anyInt(), any())).thenReturn(1);
         when(passwordEncoder.matches(PASSWORD, USER_HASH)).thenReturn(true);
 
         assertThatThrownBy(() -> service.authenticate(EMAIL, PASSWORD))
                 .isInstanceOf(OnboardingFailedException.class)
                 .hasMessage("L'ouverture de votre compte n'a pas abouti. Contactez un conseiller.");
         verify(passwordEncoder).matches(PASSWORD, USER_HASH);
-        verify(users, never()).reserveLoginAttempt(any(), any(), anyInt(), any());
+        verify(users).reserveLoginAttempt(user.getId(), NOW, 5, NOW.plus(Duration.ofMinutes(15)));
         verify(users, never()).resetFailedLogins(any(), any());
     }
 
@@ -118,13 +119,38 @@ class LoginServiceTests {
         var user = User.register(EMAIL, USER_HASH, Role.ROLE_CLIENT, NOW);
         user.disableForOnboardingFailure(NOW);
         when(users.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(users.reserveLoginAttempt(any(UUID.class), any(), anyInt(), any())).thenReturn(1);
         when(passwordEncoder.matches(PASSWORD, USER_HASH)).thenReturn(false);
 
         assertThatThrownBy(() -> service.authenticate(EMAIL, PASSWORD))
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage("Email ou mot de passe incorrect.");
-        verify(users, never()).reserveLoginAttempt(any(), any(), anyInt(), any());
+        verify(users).reserveLoginAttempt(user.getId(), NOW, 5, NOW.plus(Duration.ofMinutes(15)));
         verify(users, never()).resetFailedLogins(any(), any());
+    }
+
+    @Test
+    void unCompteDesactivePourEchecDOnboardingEtVerrouilleNeDonneAucunMessageDedicace() {
+        var user = User.register(EMAIL, USER_HASH, Role.ROLE_CLIENT, NOW);
+        user.disableForOnboardingFailure(NOW);
+        ReflectionTestUtils.setField(user, "lockedUntil", NOW.plus(Duration.ofMinutes(10)));
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, USER_HASH)).thenReturn(true);
+
+        assertRejectedAfterDecoyHash();
+        verify(users, never()).reserveLoginAttempt(any(), any(), anyInt(), any());
+    }
+
+    @Test
+    void apresLeNombreMaximumDEchecsMemeLeBonMotDePasseRecoitLaReponseGenerique() {
+        var user = User.register(EMAIL, USER_HASH, Role.ROLE_CLIENT, NOW);
+        user.disableForOnboardingFailure(NOW);
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(users.reserveLoginAttempt(any(UUID.class), any(), anyInt(), any())).thenReturn(0);
+        when(passwordEncoder.matches(PASSWORD, USER_HASH)).thenReturn(true);
+
+        assertRejectedAfterDecoyHash();
+        verify(users).reserveLoginAttempt(user.getId(), NOW, 5, NOW.plus(Duration.ofMinutes(15)));
     }
 
     private static PasswordEncoder createPasswordEncoder() {

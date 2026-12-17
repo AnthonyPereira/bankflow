@@ -21,6 +21,7 @@ import com.bankflow.banking.domain.transaction.TransactionRepository;
 import com.bankflow.banking.domain.transaction.TransactionType;
 import com.bankflow.banking.domain.welcome.WelcomeAccount;
 import com.bankflow.banking.domain.welcome.WelcomeAccountRepository;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -200,7 +201,11 @@ public class WelcomeSagaService {
         events.welcomeBonusGranted(sagaId, customerId, account.getId());
     }
 
-    /** Annule le bonus par une écriture inverse, clôture le compte à zéro et répond. */
+    /**
+     * Annule le bonus par une écriture inverse, clôture le compte à zéro et répond. Si le compte a
+     * une activité postérieure au bonus (fonds retenus, dépôt ou dépense), rien n'est touché : la
+     * réponse {@code WelcomeCancellationRefused} demande une revue manuelle au Customer Service.
+     */
     @Transactional
     public void cancelWelcome(UUID eventId, UUID sagaId, UUID customerId) {
         if (!processedEvents.markProcessed(eventId, CONSUMER_NAME)) {
@@ -224,22 +229,32 @@ public class WelcomeSagaService {
                         .orElseThrow(() ->
                                 new InvalidWelcomeEventException(
                                         "Compte de la saga inconnu : " + state.getAccountId()));
+        Money bonus = null;
         if (state.getBonusTransactionId() != null) {
-            var bonusTransaction =
+            bonus =
                     transactions
                             .findById(state.getBonusTransactionId())
                             .orElseThrow(() ->
                                     new InvalidWelcomeEventException(
                                             "Transaction du bonus inconnue : "
-                                                    + state.getBonusTransactionId()));
-            var bonus = bonusTransaction.getAmount();
-            // Le disponible doit couvrir le bonus : sinon le client a déjà dépensé, la saga
-            // échoue et le compte reste ouvert.
-            if (account.getAvailableBalance().amount().compareTo(bonus.amount()) < 0) {
-                events.welcomeStepFailed(
-                        sagaId, customerId, "Solde insuffisant pour annuler le bonus");
-                return;
-            }
+                                                    + state.getBonusTransactionId()))
+                            .getAmount();
+        }
+        var expectedBalance = bonus == null ? BigDecimal.ZERO : bonus.amount();
+        String refusal;
+        if (account.getHeldAmount().amount().signum() != 0) {
+            refusal = "Des fonds sont retenus sur le compte";
+        } else if (account.getBalance().amount().compareTo(expectedBalance) != 0) {
+            refusal = "Le solde du compte a changé depuis le bonus de bienvenue";
+        } else {
+            refusal = null;
+        }
+        if (refusal != null) {
+            log.warn("Annulation refusée pour la saga {} : {}", sagaId, refusal);
+            events.welcomeCancellationRefused(sagaId, customerId, refusal);
+            return;
+        }
+        if (bonus != null) {
             var customer = customerRefs.findById(state.getCustomerId()).orElseThrow();
             account.debit(bonus);
             accounts.saveAndFlush(account);

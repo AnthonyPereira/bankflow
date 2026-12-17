@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -31,6 +32,11 @@ public class OnboardingSaga {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /** Verrou optimiste : le planificateur n'écrase pas une saga avancée entre-temps. */
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     protected OnboardingSaga() {}
 
@@ -77,12 +83,6 @@ public class OnboardingSaga {
     /** Note une republication sans progrès : une tentative de plus, horodatée maintenant. */
     public void markRetried(Instant now) {
         this.attempts++;
-        this.updatedAt = now;
-    }
-
-    public void markRetried(OnboardingSagaState newState, Instant now) {
-        this.state = newState;
-        this.attempts = 1;
         this.updatedAt = now;
     }
 }

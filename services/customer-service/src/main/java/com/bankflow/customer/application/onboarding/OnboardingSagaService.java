@@ -126,6 +126,17 @@ public class OnboardingSagaService {
                 customerAdmin.changeStatus(customerId, CustomerStatus.SUSPENDED, false);
                 commands.onboardingFailed(saga, now);
             }
+            case "WelcomeCancellationRefused" -> {
+                if (saga.getState() != OnboardingSagaState.COMPENSATING) {
+                    return;
+                }
+                // La banque refuse d'annuler (fonds retenus ou dépensés) : décision humaine
+                // nécessaire. On ne suspend pas le client et on ne notifie pas d'échec.
+                log.error(
+                        "Annulation du bonus refusée pour le client {} : saga en revue manuelle",
+                        customerId);
+                saga.transitionTo(OnboardingSagaState.MANUAL_REVIEW, now);
+            }
             default -> throw new IllegalArgumentException("type de réponse inconnu : " + eventType);
         }
         log.info("Saga {} (client {}) passe en {}", sagaId, customerId, saga.getState());
@@ -133,9 +144,9 @@ public class OnboardingSagaService {
 
     /**
      * Republie la commande de l'état courant pour toute saga non terminale sans progrès depuis
-     * {@code bankflow.onboarding.stale-after}. Après le nombre maximum de tentatives hors
-     * compensation, la saga passe en compensation ; en compensation, on continue de republier
-     * {@code CancelWelcome} jusqu'à la réponse.
+     * {@code bankflow.onboarding.stale-after}, indéfiniment : un délai dépassé traduit une panne,
+     * jamais un refus, et ne déclenche donc jamais de compensation. Au-delà de {@code
+     * bankflow.onboarding.max-attempts} tentatives, une alerte ERROR complète la republication.
      */
     @Scheduled(fixedDelayString = "${bankflow.onboarding.poll-delay}")
     @Transactional
@@ -143,18 +154,16 @@ public class OnboardingSagaService {
         var now = clock.instant();
         List<OnboardingSaga> stalled = sagas.findStalled(now.minus(staleAfter));
         for (var saga : stalled) {
+            saga.markRetried(now);
             if (saga.getState() != OnboardingSagaState.COMPENSATING
-                    && saga.getAttempts() + 1 > maxAttempts) {
-                log.warn(
-                        "Saga du client {} en compensation après {} tentatives",
+                    && saga.getAttempts() > maxAttempts) {
+                log.error(
+                        "Saga du client {} sans progrès après {} tentatives en {}",
                         saga.getCustomerId(),
-                        saga.getAttempts());
-                saga.markRetried(OnboardingSagaState.COMPENSATING, now);
-                commands.cancelWelcome(saga, now);
-            } else {
-                saga.markRetried(now);
-                commands.sendCommandFor(saga, now);
+                        saga.getAttempts(),
+                        saga.getState());
             }
+            commands.sendCommandFor(saga, now);
             log.info(
                     "Saga du client {} republiée en {} (tentative {})",
                     saga.getCustomerId(),

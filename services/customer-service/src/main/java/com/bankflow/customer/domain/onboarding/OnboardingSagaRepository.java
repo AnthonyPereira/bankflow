@@ -17,7 +17,8 @@ public interface OnboardingSagaRepository extends JpaRepository<OnboardingSaga, 
     @Query(
             "select s from OnboardingSaga s where s.state not in"
                 + " (com.bankflow.customer.domain.onboarding.OnboardingSagaState.COMPLETED,"
-                + " com.bankflow.customer.domain.onboarding.OnboardingSagaState.COMPENSATED) and"
+                + " com.bankflow.customer.domain.onboarding.OnboardingSagaState.COMPENSATED,"
+                + " com.bankflow.customer.domain.onboarding.OnboardingSagaState.MANUAL_REVIEW) and"
                 + " s.updatedAt < :deadline")
     List<OnboardingSaga> findStalled(@Param("deadline") Instant deadline);
 }

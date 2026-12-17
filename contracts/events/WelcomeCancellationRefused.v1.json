@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/WelcomeCancellationRefused.v1.json",
+  "title": "WelcomeCancellationRefused v1",
+  "description": "Réponse de la saga de bienvenue (ADR-008, section 2.6) : l'annulation demandée est refusée car le compte a une activité postérieure au bonus (fonds retenus, dépôt ou dépense). Rien n'a été débité ni clôturé. Publiée par banking-service sur bank.onboarding-replies (clé customerId), consommée par customer-service, qui passe la saga en revue manuelle (MANUAL_REVIEW) sans suspendre le client.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sagaId",
+    "customerId",
+    "reason"
+  ],
+  "properties": {
+    "sagaId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de la saga de bienvenue, repris de la commande."
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client concerné."
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 280,
+      "description": "Motif du refus, en français."
+    }
+  }
+}

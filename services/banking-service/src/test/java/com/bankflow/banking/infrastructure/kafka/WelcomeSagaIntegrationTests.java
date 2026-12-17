@@ -279,7 +279,7 @@ class WelcomeSagaIntegrationTests extends BankingApiTestSupport {
     }
 
     @Test
-    void unBonusDejaDepenseNEstPasRepris() throws Exception {
+    void unBonusDejaDepenseRefuseLAnnulation() throws Exception {
         var saga = newSaga(false);
         send("OpenWelcomeAccount", saga);
         var accountId = awaitOpenedAccount(saga);
@@ -289,10 +289,68 @@ class WelcomeSagaIntegrationTests extends BankingApiTestSupport {
 
         send("CancelWelcome", saga);
 
-        awaitReply(saga, "WelcomeStepFailed", 1);
+        awaitReply(saga, "WelcomeCancellationRefused", 1);
         assertThat(balanceOf(accountId)).isEqualByComparingTo("10");
         assertThat(accountStatus(accountId)).isEqualTo("ACTIVE");
         assertThat(isCancelled(saga)).isFalse();
+        assertThat(replies(saga).stream().map(row -> row.get("payload")).toList().getLast())
+                .asString()
+                .contains("Le solde du compte a changé");
+    }
+
+    @Test
+    void unDepotApresLeBonusRefuseLAnnulation() throws Exception {
+        var saga = newSaga(false);
+        send("OpenWelcomeAccount", saga);
+        var accountId = awaitOpenedAccount(saga);
+        send("GrantWelcomeBonus", saga);
+        awaitReply(saga, "WelcomeBonusGranted", 1);
+        // Le client a déposé 1 000 € en plus du bonus
+        jdbc.update(
+                "UPDATE accounts SET balance = balance + 1000 WHERE id = ?::uuid",
+                accountId.toString());
+
+        send("CancelWelcome", saga);
+
+        awaitReply(saga, "WelcomeCancellationRefused", 1);
+        assertThat(balanceOf(accountId)).isEqualByComparingTo("1050.00");
+        assertThat(accountStatus(accountId)).isEqualTo("ACTIVE");
+        assertThat(isCancelled(saga)).isFalse();
+        // Aucun compte n'est clôturé, aucune écriture inverse n'est passée
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM outbox_events WHERE event_type ="
+                                        + " 'AccountClosed' AND aggregate_id = ?::uuid",
+                                Integer.class,
+                                accountId.toString()))
+                .isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM outbox_events WHERE event_type ="
+                                        + " 'WithdrawalCompleted' AND payload::text LIKE ?",
+                                Integer.class,
+                                "%" + accountId + "%"))
+                .isZero();
+    }
+
+    @Test
+    void desFondsRetenusRefusentLAnnulation() throws Exception {
+        var saga = newSaga(false);
+        send("OpenWelcomeAccount", saga);
+        var accountId = awaitOpenedAccount(saga);
+        jdbc.update(
+                "UPDATE accounts SET held_amount = 30, balance = 30 WHERE id = ?::uuid",
+                accountId.toString());
+
+        send("CancelWelcome", saga);
+
+        awaitReply(saga, "WelcomeCancellationRefused", 1);
+        assertThat(balanceOf(accountId)).isEqualByComparingTo("30");
+        assertThat(accountStatus(accountId)).isEqualTo("ACTIVE");
+        assertThat(isCancelled(saga)).isFalse();
+        assertThat(replies(saga).stream().map(row -> row.get("payload")).toList().getLast())
+                .asString()
+                .contains("Des fonds sont retenus sur le compte");
     }
 
     @Test

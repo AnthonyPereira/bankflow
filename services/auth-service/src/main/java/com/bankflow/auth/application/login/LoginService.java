@@ -56,12 +56,24 @@ public class LoginService {
             throw createRejectionAfterDecoyHash(password);
         }
         // Un compte dont l'ouverture n'a pas abouti mérite un message explicite, mais seulement
-        // avec le bon mot de passe : un mauvais mot de passe garde la réponse habituelle.
+        // avec le bon mot de passe et si le compte n'est pas verrouillé : la tentative passe par
+        // la même réservation que la connexion normale, pour qu'on ne puisse pas tester des mots
+        // de passe sans verrouillage.
         if (!user.isEnabled() && user.isDisabledForOnboardingFailure()) {
-            if (passwordEncoder.matches(password, user.getPasswordHash())) {
-                throw new OnboardingFailedException();
+            if (user.isLockedAt(now)) {
+                throw createRejectionAfterDecoyHash(password);
             }
-            throw new InvalidCredentialsException();
+            var onboardingReserved =
+                    users.reserveLoginAttempt(
+                            user.getId(), now, maxAttempts, now.plus(lockDuration));
+            if (onboardingReserved == 0) {
+                // Une requête concurrente vient de verrouiller le compte
+                throw createRejectionAfterDecoyHash(password);
+            }
+            if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+                throw new InvalidCredentialsException();
+            }
+            throw new OnboardingFailedException();
         }
         if (!user.isEnabled() || user.isLockedAt(now)) {
             throw createRejectionAfterDecoyHash(password);

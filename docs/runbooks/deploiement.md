@@ -123,6 +123,10 @@ L'ordre à respecter est le même que pour la MVP 2 : fusionner la release `0.3.
 | `docker compose -p bankflow logs notification-service \| grep DLT` | Aucune ligne |
 | `docker stats --no-stream` | Kafka sous 768 Mo, aucun conteneur près de sa limite |
 
+## Mise en ligne de la 0.4.0 (analytics-fraud-service)
+
+La matrice de `deploy.yml` publie aussi l'image `analytics-fraud-service` : l'image existe dès que la release `0.4.0` est fusionnée dans `main`. À la mise en ligne (BF-023-20, accord explicite requis), la PR de `deploy-platform` doit ajouter `analytics-fraud-service` au compose, sinon le service reste absent du serveur alors que son image est publiée.
+
 ## Au quotidien
 
 | Besoin | Commande |

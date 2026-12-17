@@ -35,11 +35,16 @@ public class CustomerOperationHistory {
                 Timestamp.from(operation.occurredAt()));
     }
 
-    /** Opérations du client depuis la date donnée, de la plus ancienne à la plus récente. */
-    public List<CustomerOperation> since(UUID customerId, Instant from) {
+    /**
+     * Opérations du client dans la fenêtre {@code [from, until]}, de la plus ancienne à la plus
+     * récente. La borne haute exclut les opérations postérieures à celle évaluée : une opération
+     * rejouée ou ancienne ne voit jamais l'avenir.
+     */
+    public List<CustomerOperation> since(UUID customerId, Instant from, Instant until) {
         return jdbc.query(
                 "SELECT operation_id, customer_id, kind, amount, currency, occurred_at"
                         + " FROM customer_operations WHERE customer_id = ? AND occurred_at >= ?"
+                        + " AND occurred_at <= ?"
                         + " ORDER BY occurred_at",
                 (rs, row) ->
                         new CustomerOperation(
@@ -50,6 +55,7 @@ public class CustomerOperationHistory {
                                 rs.getString("currency"),
                                 rs.getTimestamp("occurred_at").toInstant()),
                 customerId,
-                Timestamp.from(from));
+                Timestamp.from(from),
+                Timestamp.from(until));
     }
 }
