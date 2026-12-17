@@ -191,6 +191,42 @@ public class TransferReviewService {
     }
 
     /**
+     * Refus notifié par le Banking Service sur {@code bank.transfer-outcomes} (contrat
+     * TransferRejected v1) : un virement validé par le conseiller peut ensuite être refusé au
+     * moment de l'exécution (compte destination clôturé, client suspendu). La revue encore APPROVED
+     * ou OPEN passe REJECTED avec le motif de l'événement, et l'alerte {@code HIGH_AMOUNT} de ce
+     * virement passe de OPEN à REVIEWED. Un événement déjà vu est ignoré (republication de
+     * l'outbox) ; revue inconnue ou déjà REJECTED : rien ne change.
+     */
+    @Transactional
+    public void recordRejected(TransferRejected rejected) {
+        if (!processedEvents.markProcessed(rejected.eventId(), CONSUMER_NAME)) {
+            return;
+        }
+        var reason = rejected.reason();
+        if (reason == null || reason.isBlank()) {
+            reason =
+                    switch (rejected.reasonCode()) {
+                        case "DESTINATION_ACCOUNT_CLOSED" -> "Compte de destination clôturé";
+                        case "CUSTOMER_SUSPENDED" -> "Client suspendu";
+                        default -> "Virement refusé par le conseiller";
+                    };
+        }
+        var decidedAt = Timestamp.from(rejected.occurredAt());
+        jdbc.update(
+                "UPDATE transfer_reviews SET status = 'REJECTED', reason = ?, decided_at = ?"
+                        + " WHERE transfer_id = ? AND status IN ('APPROVED', 'OPEN')",
+                reason,
+                decidedAt,
+                rejected.transferId());
+        jdbc.update(
+                "UPDATE fraud_alerts SET status = 'REVIEWED'"
+                        + " WHERE transfer_id = ? AND rule_code = ? AND status = 'OPEN'",
+                rejected.transferId(),
+                RULE_HIGH_AMOUNT);
+    }
+
+    /**
      * Demande de revue reçue sur {@code bank.transfer-reviews} (contrat TransferReviewRequested v1,
      * complété du booléen {@code demo} absent des premiers messages).
      */
@@ -205,4 +241,11 @@ public class TransferReviewService {
             String currency,
             boolean demo,
             Instant requestedAt) {}
+
+    /**
+     * Refus reçu sur {@code bank.transfer-outcomes} (contrat TransferRejected v1) : le motif saisi
+     * par le conseiller est facultatif, le code de refus est obligatoire.
+     */
+    public record TransferRejected(
+            UUID eventId, UUID transferId, String reasonCode, String reason, Instant occurredAt) {}
 }

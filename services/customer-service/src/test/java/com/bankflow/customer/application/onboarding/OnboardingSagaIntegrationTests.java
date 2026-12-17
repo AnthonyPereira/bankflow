@@ -126,6 +126,49 @@ class OnboardingSagaIntegrationTests extends CustomerApiTestSupport {
     }
 
     @Test
+    void uneReponseWelcomeSkippedAchèveLaSagaSansCompensationNiSuspension() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+
+        sendReply("WelcomeSkipped", saga, null, "Client suspendu");
+
+        awaitSaga(customer.getId(), OnboardingSagaState.COMPLETED);
+        // Le client reste actif, aucune compensation ni notification d'échec
+        assertThat(customerRepository.findById(customer.getId()).orElseThrow().getStatus())
+                .isEqualTo(CustomerStatus.ACTIVE);
+        Thread.sleep(2000);
+        assertThat(countOutbox("CancelWelcome", customer.getId().toString())).isZero();
+        assertThat(countOutbox("OnboardingFailed", customer.getId().toString())).isZero();
+    }
+
+    @Test
+    void uneReponseWelcomeSkippedAussiDepuisBonusRequested() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+        sendReply("WelcomeAccountOpened", saga, "compte-1", null);
+        awaitSaga(customer.getId(), OnboardingSagaState.BONUS_REQUESTED);
+
+        sendReply("WelcomeSkipped", saga, null, "Compte clôturé");
+
+        awaitSaga(customer.getId(), OnboardingSagaState.COMPLETED);
+        assertThat(countOutbox("CancelWelcome", customer.getId().toString())).isZero();
+    }
+
+    @Test
+    void uneReponseWelcomeSkippedEstIgnoreeHorsDesEtatsEligibles() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+        sendReply("WelcomeStepFailed", saga, null, "compte refusé");
+        awaitSaga(customer.getId(), OnboardingSagaState.COMPENSATING);
+
+        sendReply("WelcomeSkipped", saga, null, "Client suspendu");
+
+        Thread.sleep(2000);
+        assertThat(sagaRepository.findById(saga.getId()).orElseThrow().getState())
+                .isEqualTo(OnboardingSagaState.COMPENSATING);
+    }
+
+    @Test
     void lesReponsesDupliqueesNeFontProgresserLaSagaQuUneFois() throws Exception {
         var customer = createCustomer(generateUniqueEmail(), false);
         var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);

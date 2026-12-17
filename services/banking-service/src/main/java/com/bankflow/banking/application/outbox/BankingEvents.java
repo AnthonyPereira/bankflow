@@ -230,6 +230,15 @@ public class BankingEvents {
         reply("WelcomeStepFailed", sagaId, customerId, null, reason);
     }
 
+    /**
+     * Étape sautée sans faute du service : le client n'est plus éligible (compte clôturé ou client
+     * suspendu) et rien n'a été crédité ni ouvert. Le Customer Service achève la saga sans
+     * compensation ni suspension.
+     */
+    public void welcomeSkipped(UUID sagaId, UUID customerId, String reason) {
+        reply("WelcomeSkipped", sagaId, customerId, null, reason);
+    }
+
     public void welcomeCancelled(UUID sagaId, UUID customerId, UUID accountId) {
         reply("WelcomeCancelled", sagaId, customerId, accountId, null);
     }

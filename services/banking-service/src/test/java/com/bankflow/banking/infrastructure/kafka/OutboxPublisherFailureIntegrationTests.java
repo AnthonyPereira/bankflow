@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.apache.kafka.common.KafkaException;
+import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,7 +77,7 @@ class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
     }
 
     @Test
-    void laDixiemeTentativeEnEchecPasseLEvenementEnFailed() throws Exception {
+    void laDixiemeTentativeEnEchecTransitoireResteEnPending() throws Exception {
         var accountId = createAccount();
         publisher.publishBatch();
         jdbc.update(
@@ -87,13 +88,34 @@ class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
 
         publisher.publishBatch();
 
-        var status =
-                jdbc.queryForObject(
-                        "SELECT status FROM outbox_events"
+        var row =
+                jdbc.queryForMap(
+                        "SELECT status, attempts, next_attempt_at FROM outbox_events"
                                 + " WHERE event_type = 'DepositCompleted' AND message_key = ?",
-                        String.class,
                         accountId);
-        assertThat(status).isEqualTo("FAILED");
+        assertThat(row.get("status")).isEqualTo("PENDING");
+        assertThat(row.get("attempts")).isEqualTo(10);
+        assertThat(((Timestamp) row.get("next_attempt_at")).toInstant()).isAfter(Instant.now());
+    }
+
+    @Test
+    void uneRecordTooLargeExceptionPasseLEvenementEnFailed() throws Exception {
+        var accountId = createAccount();
+        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+                .thenReturn(
+                        CompletableFuture.failedFuture(
+                                new RecordTooLargeException("message trop volumineux")));
+
+        publisher.publishBatch();
+
+        var row =
+                jdbc.queryForMap(
+                        "SELECT status, attempts, last_error FROM outbox_events"
+                                + " WHERE event_type = 'DepositCompleted' AND message_key = ?",
+                        accountId);
+        assertThat(row.get("status")).isEqualTo("FAILED");
+        assertThat(row.get("attempts")).isEqualTo(1);
+        assertThat((String) row.get("last_error")).contains("RecordTooLarge");
     }
 
     @Test

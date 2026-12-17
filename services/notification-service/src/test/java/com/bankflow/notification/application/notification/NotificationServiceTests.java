@@ -146,7 +146,7 @@ class NotificationServiceTests {
     }
 
     @Test
-    void unRefusDuConseillerCiteLeMotif() {
+    void unRefusDuConseillerMetLeMotifDansLeContenuEtPasDansLeSujet() {
         var source = UUID.randomUUID();
 
         service.recordBankingEvent(
@@ -154,12 +154,24 @@ class NotificationServiceTests {
 
         var notification = savedNotifications().getFirst();
         assertThat(notification.getType()).isEqualTo(NotificationType.TRANSFER_REJECTED);
-        assertThat(notification.getSubject())
-                .isEqualTo("Virement de 6000,00 EUR refusé : Origine des fonds inconnue");
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
         assertThat(notification.getContent())
                 .isEqualTo(
                         "Votre virement de 6000,00 EUR a été refusé par votre conseiller : Origine"
                                 + " des fonds inconnue. Les fonds retenus vous ont été rendus.");
+    }
+
+    @Test
+    void unSujetDeRefusResteCourtMemeAvecUnMotifDe280Caracteres() {
+        var motif = "M".repeat(280);
+
+        service.recordBankingEvent(rejection("REVIEW_REJECTED", motif, UUID.randomUUID()));
+
+        var notification = savedNotifications().getFirst();
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
+        assertThat(notification.getContent())
+                .startsWith("Votre virement de 6000,00 EUR a été refusé par votre conseiller : ")
+                .contains(motif);
     }
 
     @Test
@@ -182,8 +194,7 @@ class NotificationServiceTests {
                 rejection("DESTINATION_ACCOUNT_CLOSED", null, UUID.randomUUID()));
 
         var notification = savedNotifications().getFirst();
-        assertThat(notification.getSubject())
-                .isEqualTo("Virement de 6000,00 EUR refusé : compte du bénéficiaire clôturé");
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
         assertThat(notification.getContent())
                 .isEqualTo(
                         "Votre virement de 6000,00 EUR a été refusé car le compte du bénéficiaire"
@@ -195,8 +206,7 @@ class NotificationServiceTests {
         service.recordBankingEvent(rejection("CUSTOMER_SUSPENDED", null, UUID.randomUUID()));
 
         var notification = savedNotifications().getFirst();
-        assertThat(notification.getSubject())
-                .isEqualTo("Virement de 6000,00 EUR refusé : compte suspendu");
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
         assertThat(notification.getContent())
                 .isEqualTo(
                         "Votre virement de 6000,00 EUR a été refusé car votre compte est suspendu."

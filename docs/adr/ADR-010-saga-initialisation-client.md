@@ -27,14 +27,14 @@ Les commandes et réponses circulent par Kafka, avec l'enveloppe habituelle (ADR
 | Type | Topic | Sens |
 |---|---|---|
 | `OpenWelcomeAccount`, `GrantWelcomeBonus`, `CancelWelcome` | `bank.onboarding-commands` | customer → banking |
-| `WelcomeAccountOpened`, `WelcomeBonusGranted`, `WelcomeStepFailed`, `WelcomeCancelled`, `WelcomeCancellationRefused` | `bank.onboarding-replies` | banking → customer |
+| `WelcomeAccountOpened`, `WelcomeBonusGranted`, `WelcomeStepFailed`, `WelcomeSkipped`, `WelcomeCancelled`, `WelcomeCancellationRefused` | `bank.onboarding-replies` | banking → customer |
 | `OnboardingFailed` | `bank.onboarding-failures` | customer → auth |
 
 Chaque topic a 6 partitions, une rétention de 30 jours et son `.DLT`.
 
 ### 2.3 États de la saga
 
-`ACCOUNT_REQUESTED` → `BONUS_REQUESTED` → `COMPLETED`, et en cas d'échec `ACCOUNT_REQUESTED` ou `BONUS_REQUESTED` → `COMPENSATING` → `COMPENSATED`. Si le Banking Service refuse l'annulation (`WelcomeCancellationRefused`, compte avec fonds retenus ou solde modifié depuis le bonus), la saga passe de `COMPENSATING` à `MANUAL_REVIEW` : état terminal sans suspension du client ni notification d'échec, qui exige une décision humaine.
+`ACCOUNT_REQUESTED` → `BONUS_REQUESTED` → `COMPLETED`, et en cas d'échec `ACCOUNT_REQUESTED` ou `BONUS_REQUESTED` → `COMPENSATING` → `COMPENSATED`. Si le Banking Service refuse l'annulation (`WelcomeCancellationRefused`, compte avec fonds retenus ou solde modifié depuis le bonus), la saga passe de `COMPENSATING` à `MANUAL_REVIEW` : état terminal sans suspension du client ni notification d'échec, qui exige une décision humaine. Un client devenu inéligible en cours de parcours (compte clôturé avant le bonus, client suspendu par un admin pendant la saga) n'est pas une faute du service : le Banking Service répond `WelcomeSkipped` sans rien créditer, et la saga passe directement en `COMPLETED`, sans compensation, sans suspension ni notification d'échec.
 
 - La saga démarre **dans la même transaction que la création de la fiche client**, à partir de `UserRegistered`, seulement quand la fiche est réellement créée (jamais sur un rejeu ou une fiche existante) et jamais pour un utilisateur de démonstration (ADR-008 : les comptes de démonstration n'en bénéficient pas). L'état initial est `ACCOUNT_REQUESTED`, avec `OpenWelcomeAccount` dans l'outbox.
 - `WelcomeAccountOpened` fait passer en `BONUS_REQUESTED` et publie `GrantWelcomeBonus` ; `WelcomeBonusGranted` achève la saga (`COMPLETED`).

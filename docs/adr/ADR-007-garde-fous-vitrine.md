@@ -16,6 +16,7 @@ BankFlow est en ligne sur `https://bankflow.anthonypereira.dpdns.org`, et les id
 - **Plafond de 10 000,00 par opération** (dépôt, retrait, virement), avec au plus 2 décimales.
 - **Au plus 5 comptes actifs par client** (409 `ACCOUNT_LIMIT_REACHED`). La limite s'applique aussi à l'ouverture par un administrateur.
 - **Les comptes de démo ne sont jamais suspendus ni désactivés** : un visiteur ne peut pas bloquer la vitrine pour les suivants.
+- **Les comptes de démo ne sont jamais verrouillés par des échecs de connexion** (mise à jour du 2026-12-17, section 6) : un mauvais mot de passe y reste refusé, mais ne compte aucun échec.
 - **Données de `demo.client` recréées** au démarrage du Banking Service si `demo.client` n'a plus aucun compte actif : un « Compte courant » avec un historique (dépôts, retraits, virement) et un « Livret épargne ». Elles passent par les mêmes règles métier que les autres opérations.
 - Si `DEMO_ACCOUNTS_ENABLED=false`, **rien n'est créé**.
 
@@ -48,3 +49,9 @@ Le mot de passe de `demo.admin` est public : n'importe quel visiteur peut s'y co
 **Limites** : `demo.admin` voit les clients de démonstration en entier, ce qui est voulu. Le résumé global de la banque ne contient que des totaux. La limitation de débit de la Gateway s'applique aussi aux opérations (dépôt, retrait, ouverture, clôture, compensation) : 60 par minute et par IP.
 
 **Virements de `demo.client`** (BF-009-10) : les virements sont limités à 10 par minute et par utilisateur. Tous les visiteurs connectés en `demo.client` partagent donc ce quota, et un seul visiteur peut le consommer pour les autres pendant une minute. Ce compromis est assumé : exempter les comptes de démonstration, dont le mot de passe est public, rouvrirait le sondage d'IBAN que cette limite doit empêcher.
+
+## 6. Mise à jour du 2026-12-17 : comptes de démo jamais verrouillés
+
+Comme les identifiants de démonstration sont publics, cinq mauvais mots de passe saisis par n'importe quel visiteur verrouillaient `demo.client` ou `demo.admin` pendant 15 minutes et bloquaient la vitrine pour tous les suivants.
+
+**Garde-fou** : les comptes de démonstration ne comptent plus aucun échec de connexion et ne sont jamais verrouillés par le mécanisme de l'Auth Service. Un mauvais mot de passe y reste refusé normalement ; la limitation de débit par IP de la Gateway reste la protection contre le forçage massif. Les comptes non démo ne changent pas.

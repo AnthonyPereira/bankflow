@@ -34,7 +34,7 @@ La `0.3.0` fait publier au Banking Service ses faits métier (comptes, dépôts,
 
 - Le service métier écrit l'événement dans la table `outbox_events` **dans la même transaction** que l'opération. Si la transaction est annulée, l'événement l'est aussi.
 - Un publisher planifié (toutes les secondes) lit un lot de 100 événements `PENDING` dont l'heure de tentative est passée, avec `SELECT … FOR UPDATE SKIP LOCKED`. Il les envoie à Kafka en attendant l'accusé de réception, puis les marque `PUBLISHED`.
-- En cas d'échec, `attempts` augmente et la tentative suivante est repoussée de `min(2^attempts, 300)` secondes. Après 10 tentatives, l'événement passe en `FAILED` et une erreur est journalisée. Le rejeu manuel est décrit dans un runbook.
+- En cas d'échec, `attempts` augmente et la tentative suivante est repoussée de `min(2^attempts, 300)` secondes. Un échec transitoire est retenté sans fin : l'événement reste `PENDING`, et à partir de 10 tentatives chaque nouvelle tentative est journalisée en erreur. Le statut `FAILED` est réservé aux erreurs permanentes : payload illisible, `RecordTooLargeException` ou `SerializationException` au moment de l'envoi. Le rejeu manuel est décrit dans un runbook.
 - Les événements `PUBLISHED` de plus de 7 jours sont purgés chaque nuit.
 - La publication directe (BF-010-05) n'est pas réalisée dans le Banking Service : le problème qu'elle illustre se voit déjà dans les publishers directs des deux autres services. Ceux-ci passent à l'outbox en fin de `0.3.0` (BF-011-07).
 
