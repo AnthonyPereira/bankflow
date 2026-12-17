@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/OperationCompensated.v1.json",
+  "title": "OperationCompensated v1",
+  "description": "Payload publié sur bank.transactions après l'annulation d'un dépôt ou d'un retrait par une écriture inverse, avec accountId comme clé de message (la même que DepositCompleted ou WithdrawalCompleted). Publié par banking-service via l'outbox (ADR-009) : l'`eventId` de l'enveloppe est stable, une republication garde le même. Les consommateurs dédupliquent sur `eventId`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "transactionId",
+    "compensatedTransactionId",
+    "compensatedType",
+    "originalOccurredAt",
+    "accountId",
+    "customerId",
+    "amount",
+    "currency",
+    "performedByRole"
+  ],
+  "properties": {
+    "transactionId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de la transaction de compensation (l'écriture inverse)."
+    },
+    "compensatedTransactionId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de l'opération annulée (dépôt ou retrait d'origine)."
+    },
+    "compensatedType": {
+      "type": "string",
+      "enum": [
+        "DEPOSIT",
+        "WITHDRAWAL"
+      ],
+      "description": "Type de l'opération annulée."
+    },
+    "originalOccurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment où l'opération annulée s'est produite (createdAt d'origine, ISO 8601 UTC) : les statistiques se déduisent sur son jour, pas celui de la compensation."
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^\\d{1,15}\\.\\d{2}$",
+      "description": "Montant décimal exact en texte, toujours deux décimales (ex. \"150.00\"), jamais un nombre JSON. Même montant que l'opération annulée."
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "EUR",
+        "USD"
+      ]
+    },
+    "performedByRole": {
+      "type": "string",
+      "enum": [
+        "CLIENT",
+        "ADMIN"
+      ],
+      "description": "Rôle de l'auteur de la compensation : ADMIN (l'annulation est réservée aux conseillers)."
+    }
+  }
+}

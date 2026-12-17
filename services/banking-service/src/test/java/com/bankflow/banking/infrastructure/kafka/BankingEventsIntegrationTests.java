@@ -157,6 +157,43 @@ class BankingEventsIntegrationTests extends BankingApiTestSupport {
     }
 
     @Test
+    void uneCompensationPublieOperationCompensatedSurBankTransactions() throws Exception {
+        var holder = createHolder();
+        deposit(holder, "150.00");
+        var message = readMessages("bank.transactions", holder.accountId(), 1).getFirst();
+        var depositTransactionId = message.get("payload").get("transactionId").asString();
+
+        var adminToken = createToken(UUID.randomUUID(), ADMIN);
+        var response =
+                send(
+                        "POST",
+                        "/transactions/" + depositTransactionId + "/compensations",
+                        adminToken,
+                        "{\"reason\":\"Erreur de saisie\"}");
+        assertThat(response.statusCode()).isEqualTo(201);
+
+        var events =
+                readMessages("bank.transactions", holder.accountId(), 2).stream()
+                        .filter(m -> "OperationCompensated".equals(m.get("eventType").asString()))
+                        .toList();
+        assertThat(events).hasSize(1);
+        var event = events.getFirst();
+        assertThat(event.get("eventVersion").asInt()).isEqualTo(1);
+        assertThat(event.get("producer").asString()).isEqualTo("banking-service");
+        var payload = event.get("payload");
+        assertThat(payload.get("transactionId").asString()).isNotEqualTo(depositTransactionId);
+        assertThat(payload.get("compensatedTransactionId").asString())
+                .isEqualTo(depositTransactionId);
+        assertThat(payload.get("compensatedType").asString()).isEqualTo("DEPOSIT");
+        assertThat(payload.get("originalOccurredAt").asString()).isNotBlank();
+        assertThat(payload.get("accountId").asString()).isEqualTo(holder.accountId());
+        assertThat(payload.get("customerId").asString()).isNotBlank();
+        assertThat(payload.get("amount").asString()).isEqualTo("150.00");
+        assertThat(payload.get("currency").asString()).isEqualTo("EUR");
+        assertThat(payload.get("performedByRole").asString()).isEqualTo("ADMIN");
+    }
+
+    @Test
     void unRetraitRefuseParSoldeInsuffisantNEcritAucunEvenement() throws Exception {
         var holder = createHolder();
 

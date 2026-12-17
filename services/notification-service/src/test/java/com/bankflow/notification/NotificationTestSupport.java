@@ -94,6 +94,30 @@ public abstract class NotificationTestSupport {
                 .formatted(eventId, T1, UUID.randomUUID(), accountId, customerId);
     }
 
+    protected String compensationMessage(
+            UUID eventId,
+            UUID accountId,
+            UUID customerId,
+            String compensatedType,
+            Instant originalOccurredAt) {
+        return """
+        {"eventId":"%s","eventType":"OperationCompensated","eventVersion":1,\
+        "occurredAt":"%s","producer":"banking-service","payload":{\
+        "transactionId":"%s","compensatedTransactionId":"%s","compensatedType":"%s",\
+        "originalOccurredAt":"%s","accountId":"%s","customerId":"%s","amount":"150.00",\
+        "currency":"EUR","performedByRole":"ADMIN"}}\
+        """
+                .formatted(
+                        eventId,
+                        T1,
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        compensatedType,
+                        originalOccurredAt,
+                        accountId,
+                        customerId);
+    }
+
     protected String transferMessage(UUID eventId, UUID sourceCustomerId, UUID destinationId) {
         return """
         {"eventId":"%s","eventType":"TransferCompleted","eventVersion":1,\

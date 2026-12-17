@@ -3,6 +3,7 @@ package com.bankflow.analytics.infrastructure.kafka;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.analytics.AnalyticsTestSupport;
+import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -89,6 +90,74 @@ class StatisticsEventsIntegrationTests extends AnalyticsTestSupport {
 
         awaitTrue(() -> countStatisticsRows(customerId) == 1);
         awaitTrue(() -> readDlt("bank.transactions.DLT").contains(garbage));
+    }
+
+    @Test
+    void uneCompensationDeduitLeMontantEtUneOperationDuJourDOrigine() throws Exception {
+        var customerId = UUID.randomUUID();
+        var accountId = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                depositMessage(UUID.randomUUID(), accountId, customerId, "150.00"));
+        awaitTrue(() -> countStatisticsRows(customerId) == 1);
+
+        var message =
+                compensationMessage(
+                        UUID.randomUUID(), accountId, customerId, "DEPOSIT", T1, "150.00");
+        send("bank.transactions", accountId.toString(), message);
+        // Rejeu du même eventId : la déduction reste idempotente
+        send("bank.transactions", accountId.toString(), message);
+
+        awaitTrue(() -> statisticTotal(customerId, "DEPOSIT", false) == 0L);
+        var operations =
+                jdbc.queryForObject(
+                        "SELECT operation_count FROM daily_statistics WHERE customer_id = ?"
+                                + " AND type = 'DEPOSIT'",
+                        Long.class,
+                        customerId);
+        assertThat(operations).isZero();
+        assertThat(statisticTotal(customerId, "WITHDRAWAL", false)).isZero();
+    }
+
+    @Test
+    void uneCompensationSurUnAutreJourNeCreeRienEtNePassePasSousZero() throws Exception {
+        var customerId = UUID.randomUUID();
+        var accountId = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                depositMessage(UUID.randomUUID(), accountId, customerId, "40.00"));
+        awaitTrue(() -> countStatisticsRows(customerId) == 1);
+
+        // Le jour d'origine est différent du jour du dépôt : rien n'est créé pour ce jour-là
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                compensationMessage(
+                        UUID.randomUUID(),
+                        accountId,
+                        customerId,
+                        "DEPOSIT",
+                        T1.minus(Duration.ofDays(1)),
+                        "40.00"));
+        // Une déduction plus grande que le total du jour reste à zéro
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                compensationMessage(
+                        UUID.randomUUID(), accountId, customerId, "DEPOSIT", T1, "90.00"));
+
+        // Marqueur : traité après les compensations (même partition, même clé)
+        var markerCustomer = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                depositMessage(UUID.randomUUID(), accountId, markerCustomer, "10.00"));
+        awaitTrue(() -> countStatisticsRows(markerCustomer) == 1);
+
+        assertThat(countStatisticsRows(customerId)).isEqualTo(1);
+        assertThat(statisticTotal(customerId, "DEPOSIT", false)).isZero();
     }
 
     @Test

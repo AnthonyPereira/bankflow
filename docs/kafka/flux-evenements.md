@@ -82,6 +82,13 @@ flowchart LR
 - Chaque alerte publie `FraudAlertDetected` v1 sur `bank.fraud-alerts` par l'outbox, avec `customerId` comme clé de message (contrat [FraudAlertDetected.v1.json](../../contracts/events/FraudAlertDetected.v1.json)).
 ```
 
+## Annulation d'une opération (0.4.0)
+
+Quand un conseiller annule un dépôt ou un retrait (écriture inverse), le Banking Service publie `OperationCompensated` v1 sur `bank.transactions` par l'outbox, dans la même transaction que l'écriture de compensation (contrat [OperationCompensated.v1.json](../../contracts/events/OperationCompensated.v1.json)). La clé de message est l'`accountId`, la même que `DepositCompleted` ou `WithdrawalCompleted` : l'ordre par compte est conservé. Le payload porte `originalOccurredAt`, le moment de l'opération annulée, car la déduction porte sur son jour et non sur celui de la compensation.
+
+- **Analytics & Fraud Service** : déduit le montant et une opération de `daily_statistics`, sur le jour de `originalOccurredAt` (même conversion Europe/Paris que l'existant), idempotent sur `eventId`, sans jamais passer sous zéro. La déduction n'écrit rien dans `customer_operations` : elle n'alimente pas l'historique des règles de fraude.
+- **Notification Service** : ignore le type sans créer de notification et sans le renvoyer en DLT.
+
 ## Saga de virement contrôlé (ADR-008)
 
 Un virement au-dessus du seuil de revue traverse un aller-retour entre le Banking Service et l'Analytics & Fraud Service :

@@ -42,9 +42,13 @@ class BankingEventsConsumer {
             },
             groupId = "notification-service")
     void consumeBankingEvent(String message) {
-        notificationService.recordBankingEvent(parse(message));
+        var event = parse(message);
+        if (event != null) {
+            notificationService.recordBankingEvent(event);
+        }
     }
 
+    /** Renvoie null pour un événement connu qui ne donne pas lieu à une notification. */
     private BankingEvent parse(String message) {
         if (message == null) {
             throw new InvalidEventException("Message illisible");
@@ -57,6 +61,10 @@ class BankingEventsConsumer {
         }
         var eventId = EventEnvelopes.requireUuid(envelope, "eventId");
         var type = EventEnvelopes.requireText(envelope, "eventType");
+        if ("OperationCompensated".equals(type)) {
+            // Annulation d'un dépôt ou d'un retrait : aucune notification
+            return null;
+        }
         if (!HANDLED_TYPES.contains(type)) {
             throw new InvalidEventException("Type d'événement inconnu");
         }
