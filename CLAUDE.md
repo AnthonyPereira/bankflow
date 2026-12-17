@@ -67,11 +67,11 @@ Profils Spring : `dev` (défaut), `prod-sim` (serveur maison) et `test` (tests a
 
 **`0.3.0` en ligne** sur `https://bankflow.anthonypereira.dpdns.org` (tag `v0.3.0`, #142) : événements, outbox et notifications. Le Notification Service et un Mailpit interne ont été ajoutés au compose de `deploy-platform` le 2026-12-17, avec Kafka à 768 Mo. Déploiement réussi ; la cloche n'a pas été testée en ligne par Claude.
 
-**`0.4.0` en cours sur `develop`** (rien en ligne) :
-- Fait : virement de plus de 5 000 mis en attente avec fonds retenus (#160, `PENDING_REVIEW`, topic `bank.transfer-reviews`) et page « Statistiques » du client (#161, analytics-fraud-service).
-- Restent, dans l'ordre : écran admin de validation ou refus, bonus de bienvenue et bénéficiaires ; notification de la décision, alertes de fraude et relevés CSV/PDF ; nettoyage nocturne de la démo et tableau de bord admin ; puis la release.
-- Tant que l'écran de validation n'existe pas, un virement en attente garde ses fonds retenus : ne pas publier de release avant.
-- À la release : ajouter `analytics-fraud-service` au compose de `deploy-platform` (BF-023-20, accord explicite requis).
+**`0.4.0` prête sur `release/0.4.0`, pas en ligne** (#160 à #172) : virements suspects avec validation admin, alertes de fraude, bonus de bienvenue, statistiques, tableau de bord admin, bénéficiaires, relevés CSV/PDF. Revue de code faite, corrections dans #171.
+- Fusion dans `main` et modification de `deploy-platform` : **accord explicite de l'utilisateur requis**.
+- Compose de production à adapter (BF-023-20) : service `analytics-fraud-service` (port 8085, 512 Mo, base `analytics_db` à vérifier sur le serveur), `ANALYTICS_SERVICE_URL` sur la Gateway, Kafka pour l'Auth Service, `kafka-init` rejoué avant les services.
+- Les statistiques antérieures à la rétention Kafka (30 jours) ne seront pas reconstituées.
+- Poste local : lancer les agents un par un et laisser les tests Java à la CI quand la mémoire est basse.
 
 ### Prochaines étapes
 
