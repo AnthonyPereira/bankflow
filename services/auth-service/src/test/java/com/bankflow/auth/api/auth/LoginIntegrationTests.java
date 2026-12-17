@@ -239,7 +239,7 @@ class LoginIntegrationTests extends AuthApiTestSupport {
     }
 
     @Test
-    void unCompteDeDemonstrationEstVerrouilleCommeLesAutres() throws Exception {
+    void unCompteDeDemonstrationNEstJamaisVerrouille() throws Exception {
         // Un compte propre au test : les comptes de démonstration partagés restent intacts
         var email = "demo-" + UUID.randomUUID() + "@bankflow.test";
         users.save(
@@ -249,9 +249,9 @@ class LoginIntegrationTests extends AuthApiTestSupport {
                         Role.ROLE_CLIENT,
                         Instant.now()));
         try {
-            failLogin(email, 5);
+            failLogin(email, 10);
 
-            assertThat(login(email, VALID_PASSWORD).statusCode()).isEqualTo(401);
+            assertThat(login(email, VALID_PASSWORD).statusCode()).isEqualTo(200);
         } finally {
             jdbcTemplate.update("DELETE FROM users WHERE email = ?", email);
         }

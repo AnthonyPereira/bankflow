@@ -58,6 +58,7 @@ class TransferOutcomesIntegrationTests extends AnalyticsTestSupport {
     void leRejeuDuMemeEventIdNechangePasLeMotif() throws Exception {
         var transferId = UUID.randomUUID();
         insertReview(transferId, "OPEN");
+        insertAlert(transferId);
 
         var message = rejectedMessage(UUID.randomUUID(), transferId, "REVIEW_REJECTED", null);
         send("bank.transfer-outcomes", UUID.randomUUID().toString(), message);
@@ -73,11 +74,12 @@ class TransferOutcomesIntegrationTests extends AnalyticsTestSupport {
         assertThat(alertStatus(transferId)).isEqualTo("REVIEWED");
 
         // Revue inconnue : le refus est acquitté sans effet ni erreur
+        var unknownEventId = UUID.randomUUID();
         send(
                 "bank.transfer-outcomes",
                 UUID.randomUUID().toString(),
-                rejectedMessage(UUID.randomUUID(), UUID.randomUUID(), "REVIEW_REJECTED", null));
-        awaitTrue(() -> countProcessed() == 3);
+                rejectedMessage(unknownEventId, UUID.randomUUID(), "REVIEW_REJECTED", null));
+        awaitTrue(() -> isProcessed(unknownEventId));
     }
 
     @Test
@@ -142,14 +144,12 @@ class TransferOutcomesIntegrationTests extends AnalyticsTestSupport {
                 transferId);
     }
 
-    private long countProcessed() {
-        var count =
+    private boolean isProcessed(UUID eventId) {
+        return Boolean.TRUE.equals(
                 jdbc.queryForObject(
-                        "SELECT count(*) FROM processed_events WHERE consumer_name = ?",
-                        Long.class,
-                        com.bankflow.analytics.application.fraud.TransferReviewService
-                                .CONSUMER_NAME);
-        return count != null ? count : 0;
+                        "SELECT EXISTS (SELECT 1 FROM processed_events WHERE event_id = ?)",
+                        Boolean.class,
+                        eventId));
     }
 
     private UUID insertReview(UUID transferId, String status) {

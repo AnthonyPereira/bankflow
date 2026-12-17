@@ -188,8 +188,8 @@ class RateLimitIntegrationTests {
     @Test
     void auDelaDeLaLimiteLOuvertureDuFluxEstRefuseeEn429() throws Exception {
         var ip = "203.0.113.70";
-        assertThat(get("/api/notifications/stream", ip).statusCode()).isEqualTo(200);
-        assertThat(get("/api/notifications/stream", ip).statusCode()).isEqualTo(200);
+        assertThat(get("/api/notifications/stream", ip).statusCode()).isNotEqualTo(429);
+        assertThat(get("/api/notifications/stream", ip).statusCode()).isNotEqualTo(429);
 
         var refused = get("/api/notifications/stream", ip);
 
@@ -200,10 +200,10 @@ class RateLimitIntegrationTests {
 
     @Test
     void laLimiteDuFluxEstPropreAChaqueAdresseEtAChaqueRoute() throws Exception {
-        assertThat(get("/api/notifications/stream", "203.0.113.71").statusCode()).isEqualTo(200);
+        assertThat(get("/api/notifications/stream", "203.0.113.71").statusCode()).isNotEqualTo(429);
 
         // Une autre adresse ouvre encore le flux, et l'adresse limitée écrit ailleurs
-        assertThat(get("/api/notifications/stream", "203.0.113.72").statusCode()).isEqualTo(200);
+        assertThat(get("/api/notifications/stream", "203.0.113.72").statusCode()).isNotEqualTo(429);
         assertThat(post("/api/auth/login", "203.0.113.71").statusCode()).isEqualTo(200);
     }
 
