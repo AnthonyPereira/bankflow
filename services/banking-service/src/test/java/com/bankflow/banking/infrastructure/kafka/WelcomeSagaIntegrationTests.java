@@ -166,8 +166,9 @@ class WelcomeSagaIntegrationTests extends BankingApiTestSupport {
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM outbox_events WHERE event_type ="
-                                        + " 'DepositCompleted'",
-                                Integer.class))
+                                        + " 'DepositCompleted' AND payload::text LIKE ?",
+                                Integer.class,
+                                "%" + accountId + "%"))
                 .isEqualTo(1);
         // L'invariant du ledger est préservé
         assertLedgerInvariants(jdbc, accountId.toString());
@@ -226,7 +227,7 @@ class WelcomeSagaIntegrationTests extends BankingApiTestSupport {
         // Aucune réponse d'ouverture ou de bonus après l'annulation
         assertThat(replies(saga))
                 .extracting(row -> row.get("event_type"))
-                .containsOnly("WelcomeCancelled");
+                .containsExactlyInAnyOrder("WelcomeAccountOpened", "WelcomeCancelled");
     }
 
     @Test

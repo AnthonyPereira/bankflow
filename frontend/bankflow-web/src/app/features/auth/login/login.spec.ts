@@ -108,7 +108,9 @@ describe('Login', () => {
   it('annonce un compte en échec de souscription', async () => {
     const { navigate, user } = await setup();
     auth.login.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 403, error: { code: 'ONBOARDING_FAILED' } })),
+      throwError(
+        () => new HttpErrorResponse({ status: 403, error: { code: 'ONBOARDING_FAILED' } }),
+      ),
     );
 
     await fillAndSubmit(user);
