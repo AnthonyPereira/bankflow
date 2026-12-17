@@ -1,0 +1,56 @@
+<section class="panel statement" aria-labelledby="statement-title">
+  <h2 id="statement-title">Relevé de compte</h2>
+
+  <div aria-live="polite">
+    @if (isExporting(); as format) {
+      <p class="form-info">Préparation du relevé {{ format === 'csv' ? 'CSV' : 'PDF' }}…</p>
+    }
+  </div>
+  @if (errorMessage(); as message) {
+    <p class="form-error" role="alert">{{ message }}</p>
+  }
+
+  <form [formGroup]="range" (ngSubmit)="export('csv')" novalidate>
+    <mat-form-field appearance="outline">
+      <mat-label>Du</mat-label>
+      <input matInput class="from-input" type="date" formControlName="from" />
+      @if (range.controls.from.touched && range.controls.from.invalid) {
+        <mat-error>La date de début est obligatoire.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Au</mat-label>
+      <input matInput class="to-input" type="date" formControlName="to" />
+      @if (range.controls.to.touched && range.controls.to.invalid) {
+        <mat-error>La date de fin est obligatoire.</mat-error>
+      }
+    </mat-form-field>
+
+    @if (range.hasError('range') && (range.touched || range.dirty)) {
+      <p class="form-error" role="alert">La date de début doit précéder la date de fin.</p>
+    } @else if (range.hasError('tooLong') && (range.touched || range.dirty)) {
+      <p class="form-error" role="alert">{{ statementTooLargeMessage }}</p>
+    }
+
+    <div class="actions">
+      <button
+        matButton="outlined"
+        type="submit"
+        class="export-csv"
+        [disabled]="isExporting() !== null"
+      >
+        {{ isExporting() === 'csv' ? 'Export en cours…' : 'Exporter en CSV' }}
+      </button>
+      <button
+        matButton="outlined"
+        type="button"
+        class="export-pdf"
+        [disabled]="isExporting() !== null"
+        (click)="export('pdf')"
+      >
+        {{ isExporting() === 'pdf' ? 'Export en cours…' : 'Exporter en PDF' }}
+      </button>
+    </div>
+  </form>
+</section>

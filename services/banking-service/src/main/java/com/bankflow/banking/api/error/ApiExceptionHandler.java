@@ -12,6 +12,7 @@ import com.bankflow.banking.application.beneficiary.exception.BeneficiaryLimitRe
 import com.bankflow.banking.application.idempotency.IdempotencyKeys;
 import com.bankflow.banking.application.idempotency.exception.IdempotencyKeyReusedException;
 import com.bankflow.banking.application.idempotency.exception.InvalidIdempotencyKeyException;
+import com.bankflow.banking.application.statement.exception.StatementTooLargeException;
 import com.bankflow.banking.application.transaction.exception.InvalidPeriodException;
 import com.bankflow.banking.application.transaction.exception.TransactionNotFoundException;
 import com.bankflow.banking.application.transfer.exception.DestinationAccountNotFoundException;
@@ -182,6 +183,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> handleInvalidPeriod(
             InvalidPeriodException exception, WebRequest request) {
         return buildFieldErrorResponse(exception, "from", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(StatementTooLargeException.class)
+    ProblemDetail handleStatementTooLarge(StatementTooLargeException exception) {
+        return buildProblem(HttpStatus.UNPROCESSABLE_CONTENT, "STATEMENT_TOO_LARGE", exception);
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
