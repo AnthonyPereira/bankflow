@@ -1,6 +1,7 @@
 package com.bankflow.auth.application.login;
 
 import com.bankflow.auth.application.login.exception.InvalidCredentialsException;
+import com.bankflow.auth.application.login.exception.OnboardingFailedException;
 import com.bankflow.auth.domain.user.User;
 import com.bankflow.auth.domain.user.UserRepository;
 import java.time.Clock;
@@ -51,7 +52,18 @@ public class LoginService {
         // Une seule lecture de l'horloge : le verrou est jugé à l'instant où il est posé
         var now = clock.instant();
         var user = users.findByEmail(User.normalizeEmail(email)).orElse(null);
-        if (user == null || !user.isEnabled() || user.isLockedAt(now)) {
+        if (user == null) {
+            throw createRejectionAfterDecoyHash(password);
+        }
+        // Un compte dont l'ouverture n'a pas abouti mérite un message explicite, mais seulement
+        // avec le bon mot de passe : un mauvais mot de passe garde la réponse habituelle.
+        if (!user.isEnabled() && user.isDisabledForOnboardingFailure()) {
+            if (passwordEncoder.matches(password, user.getPasswordHash())) {
+                throw new OnboardingFailedException();
+            }
+            throw new InvalidCredentialsException();
+        }
+        if (!user.isEnabled() || user.isLockedAt(now)) {
             throw createRejectionAfterDecoyHash(password);
         }
 

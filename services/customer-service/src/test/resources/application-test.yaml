@@ -9,6 +9,11 @@ bankflow:
   outbox:
     purge-cron: "-"
     poll-delay: 200ms
+  onboarding:
+    # La reprise des sagas bloquées est appelée directement dans les tests
+    poll-delay: 1h
+    stale-after: 5m
+    max-attempts: 5
   kafka:
     retry:
       initial-interval-ms: 20

@@ -13,6 +13,7 @@ import {
   INVALID_CREDENTIALS_MESSAGE,
   Login,
   LoginNavigationState,
+  ONBOARDING_FAILED_MESSAGE,
   UNEXPECTED_ERROR_MESSAGE,
 } from './login';
 
@@ -100,6 +101,23 @@ describe('Login', () => {
     );
     expect(INVALID_CREDENTIALS_MESSAGE).toBe(
       'Adresse email ou mot de passe incorrect. Après plusieurs échecs, le compte est bloqué quelques minutes.',
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('annonce un compte en échec de souscription', async () => {
+    const { navigate, user } = await setup();
+    auth.login.mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 403, error: { code: 'ONBOARDING_FAILED' } }),
+      ),
+    );
+
+    await fillAndSubmit(user);
+
+    expect((await screen.findByRole('alert')).textContent?.trim()).toBe(ONBOARDING_FAILED_MESSAGE);
+    expect(ONBOARDING_FAILED_MESSAGE).toBe(
+      "L'ouverture de votre compte n'a pas abouti. Contactez un conseiller.",
     );
     expect(navigate).not.toHaveBeenCalled();
   });

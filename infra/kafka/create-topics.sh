@@ -28,6 +28,9 @@ create_topic bank.transfer-decisions 6 30
 create_topic bank.transfer-outcomes 6 30
 create_topic bank.transactions 6 30
 create_topic bank.fraud-alerts 3 90
+create_topic bank.onboarding-commands 6 30
+create_topic bank.onboarding-replies 6 30
+create_topic bank.onboarding-failures 6 30
 
 # Dead Letter Topics (BF-013) : même nombre de partitions que le topic d'origine, car le message
 # en échec est republié dans la partition de même numéro
@@ -40,5 +43,8 @@ create_topic bank.transfer-decisions.DLT 6 30
 create_topic bank.transfer-outcomes.DLT 6 30
 create_topic bank.transactions.DLT 6 30
 create_topic bank.fraud-alerts.DLT 3 90
+create_topic bank.onboarding-commands.DLT 6 30
+create_topic bank.onboarding-replies.DLT 6 30
+create_topic bank.onboarding-failures.DLT 6 30
 
 "$KAFKA_BIN/kafka-topics.sh" --bootstrap-server "$BOOTSTRAP_SERVER" --list

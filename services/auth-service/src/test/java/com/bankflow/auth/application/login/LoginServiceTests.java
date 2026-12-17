@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.bankflow.auth.application.login.exception.InvalidCredentialsException;
+import com.bankflow.auth.application.login.exception.OnboardingFailedException;
 import com.bankflow.auth.domain.user.Role;
 import com.bankflow.auth.domain.user.User;
 import com.bankflow.auth.domain.user.UserRepository;
@@ -95,6 +96,35 @@ class LoginServiceTests {
         verify(clock, times(1)).instant();
         verify(users).reserveLoginAttempt(user.getId(), NOW, 5, NOW.plus(Duration.ofMinutes(15)));
         verify(users).resetFailedLogins(user.getId(), NOW);
+    }
+
+    @Test
+    void unCompteDesactivePourEchecDOnboardingRepondAvecLeMessageDedicace() {
+        var user = User.register(EMAIL, USER_HASH, Role.ROLE_CLIENT, NOW);
+        user.disableForOnboardingFailure(NOW);
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, USER_HASH)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.authenticate(EMAIL, PASSWORD))
+                .isInstanceOf(OnboardingFailedException.class)
+                .hasMessage("L'ouverture de votre compte n'a pas abouti. Contactez un conseiller.");
+        verify(passwordEncoder).matches(PASSWORD, USER_HASH);
+        verify(users, never()).reserveLoginAttempt(any(), any(), anyInt(), any());
+        verify(users, never()).resetFailedLogins(any(), any());
+    }
+
+    @Test
+    void unCompteDesactivePourEchecDOnboardingRefuseUnMauvaisMotDePasseCommeDHabitude() {
+        var user = User.register(EMAIL, USER_HASH, Role.ROLE_CLIENT, NOW);
+        user.disableForOnboardingFailure(NOW);
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, USER_HASH)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.authenticate(EMAIL, PASSWORD))
+                .isInstanceOf(InvalidCredentialsException.class)
+                .hasMessage("Email ou mot de passe incorrect.");
+        verify(users, never()).reserveLoginAttempt(any(), any(), anyInt(), any());
+        verify(users, never()).resetFailedLogins(any(), any());
     }
 
     private static PasswordEncoder createPasswordEncoder() {

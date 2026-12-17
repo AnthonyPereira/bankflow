@@ -42,4 +42,24 @@ class TestcontainersConfiguration {
     NewTopic createCustomersTopic() {
         return TopicBuilder.name("bank.customers").partitions(1).replicas(1).build();
     }
+
+    @Bean("onboardingCommandsTopic")
+    NewTopic createOnboardingCommandsTopic() {
+        return TopicBuilder.name("bank.onboarding-commands").partitions(1).replicas(1).build();
+    }
+
+    @Bean("onboardingRepliesTopic")
+    NewTopic createOnboardingRepliesTopic() {
+        return TopicBuilder.name("bank.onboarding-replies").partitions(1).replicas(1).build();
+    }
+
+    @Bean("onboardingRepliesDeadLetterTopic")
+    NewTopic createOnboardingRepliesDeadLetterTopic() {
+        return TopicBuilder.name("bank.onboarding-replies.DLT").partitions(1).replicas(1).build();
+    }
+
+    @Bean("onboardingFailuresTopic")
+    NewTopic createOnboardingFailuresTopic() {
+        return TopicBuilder.name("bank.onboarding-failures").partitions(1).replicas(1).build();
+    }
 }

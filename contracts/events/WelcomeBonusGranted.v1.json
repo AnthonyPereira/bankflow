@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/WelcomeBonusGranted.v1.json",
+  "title": "WelcomeBonusGranted v1",
+  "description": "Réponse de la saga de bienvenue (ADR-008, section 2.6) : le bonus de bienvenue est versé. Publiée par banking-service sur bank.onboarding-replies (clé customerId), consommée par customer-service. Le dépôt correspondant est publié sur bank.transactions sous le type DepositCompleted. Déduplication sur l'`eventId` de l'enveloppe.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sagaId",
+    "customerId",
+    "accountId"
+  ],
+  "properties": {
+    "sagaId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de la saga de bienvenue, repris de la commande."
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client concerné."
+    },
+    "accountId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Compte sur lequel le bonus a été versé."
+    }
+  }
+}

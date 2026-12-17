@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/GrantWelcomeBonus.v1.json",
+  "title": "GrantWelcomeBonus v1",
+  "description": "Commande de la saga de bienvenue (ADR-008, section 2.6) : verser le bonus de bienvenue sur le compte ouvert par OpenWelcomeAccount. Publiée par customer-service sur bank.onboarding-commands, consommée par banking-service, qui répond WelcomeBonusGranted ou WelcomeStepFailed sur bank.onboarding-replies. Le bonus n'est versé qu'une seule fois par saga.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sagaId",
+    "customerId"
+  ],
+  "properties": {
+    "sagaId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de la saga de bienvenue, repris des commandes précédentes."
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client concerné. Sert aussi de clé Kafka du message."
+    }
+  }
+}

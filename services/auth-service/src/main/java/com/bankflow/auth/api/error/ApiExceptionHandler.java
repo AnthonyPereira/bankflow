@@ -2,6 +2,7 @@ package com.bankflow.auth.api.error;
 
 import com.bankflow.auth.api.auth.RefreshCookies;
 import com.bankflow.auth.application.login.exception.InvalidCredentialsException;
+import com.bankflow.auth.application.login.exception.OnboardingFailedException;
 import com.bankflow.auth.application.registration.exception.EmailAlreadyUsedException;
 import com.bankflow.auth.application.token.exception.InvalidRefreshTokenException;
 import com.bankflow.auth.application.user.exception.InvalidSessionException;
@@ -54,6 +55,15 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     ProblemDetail handleInvalidCredentials(InvalidCredentialsException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
+    }
+
+    /** L'ouverture du compte n'a pas abouti : le visiteur est orienté vers un conseiller. */
+    @ExceptionHandler(OnboardingFailedException.class)
+    ProblemDetail handleOnboardingFailed(OnboardingFailedException exception) {
+        var problem =
+                ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
+        problem.setProperty("code", OnboardingFailedException.CODE);
+        return problem;
     }
 
     @ExceptionHandler(InvalidSessionException.class)

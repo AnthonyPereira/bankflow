@@ -61,11 +61,34 @@ class UserTests {
         var ordinary = User.register("admin@bankflow.test", "{bcrypt}x", Role.ROLE_ADMIN, CREATED);
         for (var user : List.of(demo, ordinary)) {
             ReflectionTestUtils.setField(user, "lockedUntil", LATER);
-        }
-
-        for (var user : List.of(demo, ordinary)) {
             assertThat(user.isLockedAt(CREATED)).isTrue();
             assertThat(user.isLockedAt(LATER)).isFalse();
         }
+    }
+
+    @Test
+    void unCompteDesactivePourEchecDOnboardingEstReconnu() {
+        var user = User.register("Client@BankFlow.test", "{bcrypt}x", Role.ROLE_CLIENT, CREATED);
+
+        assertThat(user.isDisabledForOnboardingFailure()).isFalse();
+        user.disableForOnboardingFailure(LATER);
+        assertThat(user.isDisabledForOnboardingFailure()).isTrue();
+        assertThat(user.getUpdatedAt()).isEqualTo(LATER);
+
+        var other = User.register("Autre@BankFlow.test", "{bcrypt}x", Role.ROLE_CLIENT, CREATED);
+        other.disable(LATER);
+        assertThat(other.isDisabledForOnboardingFailure()).isFalse();
+    }
+
+    @Test
+    void unCompteDeDemonstrationNePeutPasEtreDesactivePourEchecDOnboarding() {
+        var user =
+                User.registerDemo(
+                        "demo.admin@bankflow.local", "{bcrypt}x", Role.ROLE_ADMIN, CREATED);
+
+        assertThatThrownBy(() -> user.disableForOnboardingFailure(LATER))
+                .isInstanceOf(DemoAccountCannotBeDisabledException.class);
+        assertThat(user.isDisabledForOnboardingFailure()).isFalse();
+        assertThat(user.isEnabled()).isTrue();
     }
 }

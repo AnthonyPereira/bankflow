@@ -607,13 +607,13 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** coordonner un processus traversant plusieurs services.
 
 ### Tâches
-- [ ] BF-021-01 — Étudier chorégraphie et orchestration, puis rédiger un ADR
-- [ ] BF-021-02 — Cas d'usage : initialisation client (`UserRegistered` → `CustomerCreated` → ouverture automatique d'un compte courant → `AccountCreated` → dépôt d'un bonus de bienvenue → `WelcomeBonusGranted`), le bonus étant une étape compensable de plus
-- [ ] BF-021-03 — Définir les états de la saga et sa persistance
-- [ ] BF-021-04 — Implémenter les actions de compensation (par exemple désactiver le profil ou l'utilisateur si l'ouverture de compte échoue)
-- [ ] BF-021-05 — Gérer les timeouts et les sagas bloquées
-- [ ] BF-021-06 — Ajouter les événements supplémentaires et documenter leurs contrats
-- [ ] BF-021-07 — Tests : chemin nominal, échec avec compensation, événements dupliqués
+- [x] BF-021-01 — Étudier chorégraphie et orchestration, puis rédiger un ADR
+- [x] BF-021-02 — Cas d'usage : initialisation client (`UserRegistered` → `CustomerCreated` → ouverture automatique d'un compte courant → `AccountCreated` → dépôt d'un bonus de bienvenue → `WelcomeBonusGranted`), le bonus étant une étape compensable de plus
+- [x] BF-021-03 — Définir les états de la saga et sa persistance
+- [x] BF-021-04 — Implémenter les actions de compensation (par exemple désactiver le profil ou l'utilisateur si l'ouverture de compte échoue)
+- [x] BF-021-05 — Gérer les timeouts et les sagas bloquées
+- [x] BF-021-06 — Ajouter les événements supplémentaires et documenter leurs contrats
+- [x] BF-021-07 — Tests : chemin nominal, échec avec compensation, événements dupliqués
 - [x] BF-021-08 — Cas d'usage : **virement contrôlé**. Un virement signalé par `HIGH_AMOUNT` passe en `PENDING_REVIEW` et son montant est retenu sur le compte source. La décision de l'administrateur l'exécute (`COMPLETED`) ou libère les fonds (`REJECTED`). L'attente n'a pas de délai limite → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
 - [ ] BF-021-09 — Vitrine : les virements de démonstration encore en `PENDING_REVIEW` sont refusés automatiquement chaque nuit, avec une notification au client
 
