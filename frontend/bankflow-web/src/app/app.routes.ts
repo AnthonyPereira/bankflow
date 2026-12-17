@@ -99,6 +99,20 @@ export const routes: Routes = [
               import('./features/fraud-reviews/fraud-reviews').then((m) => m.FraudReviews),
           },
           {
+            path: 'indicateurs',
+            title: 'Indicateurs · BankFlow',
+            loadComponent: () =>
+              import('./features/admin-indicators/admin-indicators').then((m) => m.AdminIndicators),
+          },
+          {
+            path: 'transactions',
+            title: 'Transactions · BankFlow',
+            loadComponent: () =>
+              import('./features/admin-transactions/admin-transactions').then(
+                (m) => m.AdminTransactions,
+              ),
+          },
+          {
             path: 'alertes-de-fraude',
             title: 'Alertes de fraude · BankFlow',
             loadComponent: () =>

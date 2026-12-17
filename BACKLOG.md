@@ -444,7 +444,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-014-05 — API `/analytics/me/summary` : total des dépenses et revenus, nombre de transactions
 - [x] BF-014-06 — API `/analytics/me/expenses?period=&accountId=` : dépenses par période et par compte
 - [x] BF-014-07 — API `/analytics/me/trends` : évolution et répartition des opérations
-- [ ] BF-014-08 — API admin `/analytics/global` : indicateurs globaux
+- [x] BF-014-08 — API admin `/analytics/global` : indicateurs globaux
 - [x] BF-014-09 — Ajouter Swagger et l'ajout au Docker Compose
 
 ### Tests
@@ -546,8 +546,8 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-018-02 — Écran « Statistiques » : graphiques des dépenses et revenus par période et par compte, et répartition (Chart.js / ng2-charts)
 - [ ] BF-018-03 — Écran admin « Clients » : liste paginée et filtrable, détail d'un client et de ses comptes → avancé en MVP 2, voir BF-017-08 (le reste, par exemple le filtre sur les alertes de fraude, reste ici)
 - [x] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
-- [ ] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
-- [ ] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
+- [x] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
+- [x] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
 - [x] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
 - [x] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE). La cloche est livrée en 0.3.0 ; le reste vient avec la fraude bloquante (0.4.0)
 

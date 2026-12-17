@@ -1,0 +1,104 @@
+<h1>Indicateurs</h1>
+<p class="intro">Vue d'ensemble de la banque sur la période choisie.</p>
+
+@if (stats.error()) {
+  <p role="alert">Les indicateurs n'ont pas pu être chargés.</p>
+  <button matButton="outlined" type="button" (click)="stats.reload()">Réessayer</button>
+} @else {
+  <form class="filters" novalidate>
+    <mat-form-field appearance="outline" class="period">
+      <mat-label>Période</mat-label>
+      <select matNativeControl [value]="periodDays()" (change)="changePeriod($event)">
+        @for (option of periodOptions; track option.days) {
+          <option [value]="option.days" [selected]="option.days === periodDays()">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </mat-form-field>
+  </form>
+
+  @if (data(); as current) {
+    <section class="cards" aria-label="Chiffres clés">
+      <div class="card">
+        <span class="value">{{ current.customers }}</span>
+        <span class="label">Clients</span>
+      </div>
+      <a class="card" routerLink="/administration/alertes-de-fraude">
+        <span class="value">{{ current.openAlerts }}</span>
+        <span class="label">Alertes à traiter</span>
+      </a>
+      <a class="card" routerLink="/administration/virements-en-attente">
+        <span class="value">{{ current.pendingReviews }}</span>
+        <span class="label">Virements en attente</span>
+      </a>
+    </section>
+
+    <section class="panel" aria-labelledby="volumes-title">
+      <h2 id="volumes-title">Volumes par devise</h2>
+      @if (current.volumes.length > 0) {
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Devise</th>
+                <th scope="col">Dépôts</th>
+                <th scope="col">Retraits</th>
+                <th scope="col">Virements</th>
+                <th scope="col">Opérations</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (volume of current.volumes; track volume.currency) {
+                <tr>
+                  <td>{{ volume.currency }}</td>
+                  <td class="numeric">{{ volume.deposits | amount: volume.currency }}</td>
+                  <td class="numeric">{{ volume.withdrawals | amount: volume.currency }}</td>
+                  <td class="numeric">{{ volume.transfers | amount: volume.currency }}</td>
+                  <td class="numeric">{{ volume.operations }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p>Aucune opération sur la période.</p>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="daily-title">
+      <h2 id="daily-title">Opérations par jour</h2>
+      @if (isEmpty()) {
+        <p>Aucune opération sur la période.</p>
+      } @else {
+        <app-statistic-chart
+          [config]="buildChartConfig()"
+          ariaLabel="Nombre d'opérations par jour"
+        />
+        <div class="table-wrapper">
+          <table>
+            <caption class="visually-hidden">
+              Nombre d'opérations par jour, alternative accessible au graphique
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Jour</th>
+                <th scope="col">Opérations</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (point of daily(); track point.day) {
+                <tr>
+                  <td>{{ getDayLabel(point.day) }}</td>
+                  <td class="numeric">{{ point.operations }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  } @else {
+    <mat-spinner diameter="32" aria-label="Chargement des indicateurs" />
+  }
+}
