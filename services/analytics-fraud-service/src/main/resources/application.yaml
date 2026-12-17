@@ -49,6 +49,12 @@ spring:
 server:
   port: 8085
 
+bankflow:
+  processed-events:
+    # Événements traités gardés 30 jours, comme la rétention des topics
+    retention: 30d
+    purge-cron: "0 35 3 * * *"
+
 management:
   endpoints:
     web:

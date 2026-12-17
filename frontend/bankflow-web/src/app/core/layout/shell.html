@@ -86,6 +86,17 @@
         </a>
         <a
           mat-list-item
+          routerLink="/statistiques"
+          routerLinkActive
+          #statisticsLink="routerLinkActive"
+          [activated]="statisticsLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="dashboard" />
+          <span matListItemTitle>Statistiques</span>
+        </a>
+        <a
+          mat-list-item
           routerLink="/notifications"
           routerLinkActive
           #notificationsLink="routerLinkActive"

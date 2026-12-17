@@ -93,6 +93,18 @@ describe('Shell', () => {
     expect(screen.queryByRole('link', { name: 'Faire un virement' })).toBeNull();
   });
 
+  it('propose « Statistiques » à un client, vers /statistiques', async () => {
+    await setup();
+    expect(screen.getByRole('link', { name: 'Statistiques' }).getAttribute('href')).toBe(
+      '/statistiques',
+    );
+  });
+
+  it("ne propose pas « Statistiques » à l'administrateur", async () => {
+    await setup({ isAdmin: true });
+    expect(screen.queryByRole('link', { name: 'Statistiques' })).toBeNull();
+  });
+
   it('nomme le menu « Toutes les opérations » pour un administrateur', async () => {
     await setup({ isAdmin: true });
     expect(screen.getByRole('link', { name: 'Toutes les opérations' })).toBeTruthy();
