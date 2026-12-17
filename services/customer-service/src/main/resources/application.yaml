@@ -79,11 +79,14 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        include: health,prometheus
   endpoint:
     health:
+      show-details: never
       probes:
         enabled: true
       group:
         readiness:
           include: readinessState,db
+        # Kafka est suivi par son indicateur seul (/actuator/health/kafka) : une panne ne rend jamais
+        # le service DOWN, l'indicateur renvoie UNKNOWN (BF-019-01)

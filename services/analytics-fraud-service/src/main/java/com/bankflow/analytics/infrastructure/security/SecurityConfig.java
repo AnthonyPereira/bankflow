@@ -51,7 +51,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(requests ->
                         requests.dispatcherTypeMatchers(DispatcherType.ERROR)
                                 .permitAll()
-                                .requestMatchers("/actuator/health/**", "/actuator/info")
+                                .requestMatchers("/actuator/health/**", "/actuator/prometheus")
                                 .permitAll()
                                 .anyRequest()
                                 .authenticated())

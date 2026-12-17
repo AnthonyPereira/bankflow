@@ -2,6 +2,7 @@ package com.bankflow.analytics.application.fraud;
 
 import com.bankflow.analytics.application.fraud.model.FraudDetection;
 import com.bankflow.analytics.application.outbox.FraudEvents;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -17,10 +18,12 @@ public class FraudDetectionRecorder {
 
     private final JdbcTemplate jdbc;
     private final FraudEvents events;
+    private final MeterRegistry meters;
 
-    FraudDetectionRecorder(JdbcTemplate jdbc, FraudEvents events) {
+    FraudDetectionRecorder(JdbcTemplate jdbc, FraudEvents events, MeterRegistry meters) {
         this.jdbc = jdbc;
         this.events = events;
+        this.meters = meters;
     }
 
     /**
@@ -47,6 +50,7 @@ public class FraudDetectionRecorder {
         if (inserted == 0) {
             return;
         }
+        meters.counter("bankflow.fraud.alerts", "rule", detection.ruleCode()).increment();
         events.fraudAlertDetected(
                 alertId,
                 detection.customerId(),

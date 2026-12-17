@@ -6,17 +6,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.endpoint.EndpointId;
 import org.springframework.boot.actuate.endpoint.web.PathMappedEndpoints;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 
-/** Seuls health et info sont exposés en HTTP : prometheus, protégé par JWT, est retiré en 0.1.0. */
+/** Seuls health et prometheus sont exposés en HTTP, sans jeton : l'info a été retirée. */
+@AutoConfigureMetrics
 class ActuatorExposureIntegrationTests extends AuthApiTestSupport {
 
     @Autowired private PathMappedEndpoints endpoints;
 
     @Test
-    void seulsHealthEtInfoSontExposes() throws Exception {
+    void seulsHealthEtPrometheusSontExposes() throws Exception {
         assertThat(endpoints.getPath(EndpointId.of("health"))).isNotNull();
-        assertThat(endpoints.getPath(EndpointId.of("info"))).isNotNull();
-        assertThat(endpoints.getPath(EndpointId.of("prometheus"))).isNull();
+        assertThat(endpoints.getPath(EndpointId.of("prometheus"))).isNotNull();
+        assertThat(endpoints.getPath(EndpointId.of("info"))).isNull();
         assertThat(send(buildRequest("/actuator/health")).statusCode()).isEqualTo(200);
     }
 }

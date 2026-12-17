@@ -29,6 +29,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -36,6 +37,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@AutoConfigureMetrics
 class GatewayIntegrationTests {
 
     private static final String ISSUER = "https://bankflow.local/auth";
@@ -371,6 +373,30 @@ class GatewayIntegrationTests {
     @Test
     void laSondeDeSanteResteAccessibleSansJwt() throws Exception {
         assertThat(send(get("/actuator/health/readiness")).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void prometheusDeLaGatewayEstPublicSansJwt() throws Exception {
+        var response = send(get("/actuator/prometheus"));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("jvm_");
+    }
+
+    @Test
+    void actuatorDesServicesNAucuneRouteViaLaGateway() throws Exception {
+        // Sans jeton : refusé par la sécurité, jamais routé
+        assertThat(send(get("/api/actuator/prometheus")).statusCode()).isEqualTo(401);
+
+        // Avec un jeton valide : aucune route ne correspond, la requête n'est pas relayée
+        LAST_REQUEST.set(null);
+        var response =
+                send(
+                        get("/api/actuator/prometheus")
+                                .header("Authorization", formatBearer(createValidToken())));
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(LAST_REQUEST.get()).isNull();
     }
 
     private HttpRequest.Builder get(String path) {

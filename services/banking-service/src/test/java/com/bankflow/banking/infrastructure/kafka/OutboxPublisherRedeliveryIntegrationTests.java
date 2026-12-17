@@ -1,8 +1,7 @@
 package com.bankflow.banking.infrastructure.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,6 +10,7 @@ import com.bankflow.banking.BankingApiTestSupport;
 import com.bankflow.banking.domain.customer.CustomerStatus;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -39,7 +39,7 @@ class OutboxPublisherRedeliveryIntegrationTests extends BankingApiTestSupport {
 
     @BeforeEach
     void setUp() {
-        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));
         jdbc.update("DELETE FROM outbox_events");
     }
@@ -78,15 +78,17 @@ class OutboxPublisherRedeliveryIntegrationTests extends BankingApiTestSupport {
                         accountId);
         assertThat(statusFinal).isEqualTo("PUBLISHED");
 
-        var captor = ArgumentCaptor.forClass(String.class);
-        verify(kafkaTemplate, times(2)).send(eq("bank.accounts"), eq(accountId), captor.capture());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<ProducerRecord<String, String>> captor =
+                ArgumentCaptor.forClass(ProducerRecord.class);
+        verify(kafkaTemplate, times(2)).send(captor.capture());
         var eventIdLigne =
                 jdbc.queryForObject(
                         "SELECT id::text FROM outbox_events"
                                 + " WHERE event_type = 'AccountCreated' AND message_key = ?",
                         String.class,
                         accountId);
-        var valeurs = captor.getAllValues();
+        var valeurs = captor.getAllValues().stream().map(ProducerRecord::value).toList();
         assertThat(valeurs).hasSize(2);
         var premierEventId = objectMapper.readTree(valeurs.get(0)).get("eventId").asString();
         var secondEventId = objectMapper.readTree(valeurs.get(1)).get("eventId").asString();

@@ -585,16 +585,16 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 ## BF-020 — Monitoring : Prometheus et Grafana
 
 ### Tâches
-- [ ] BF-020-01 — Actuator et Micrometer : exposer `/actuator/prometheus` (accès restreint)
-- [ ] BF-020-02 — Ajouter les health indicators PostgreSQL et Kafka
-- [ ] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
-- [ ] BF-020-04 — Exposer le lag des consumer groups (kafka-exporter ou métriques client)
+- [x] BF-020-01 — Actuator et Micrometer : exposer `/actuator/prometheus` (accès restreint)
+- [x] BF-020-02 — Ajouter les health indicators PostgreSQL et Kafka
+- [x] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
+- [x] BF-020-04 — Exposer le lag des consumer groups (kafka-exporter ou métriques client)
 - [x] BF-020-05 — Ajouter Prometheus au Docker Compose (scrape config)
 - [x] BF-020-06 — Ajouter Grafana avec provisioning : dashboards « Santé des services », « Activité Kafka », « Transactions », « Erreurs et DLQ »
 - [x] BF-020-11 — Publier Grafana en lecture seule anonyme (rôle `Viewer`, sans édition ni exploration), avec uniquement des métriques techniques et agrégées, aucune donnée client. Prometheus reste interne
-- [ ] BF-020-07 — Mettre en place des logs structurés JSON (date, niveau, service, `correlationId`, `transactionId`)
-- [ ] BF-020-08 — Propager le `correlationId` en HTTP et dans les en-têtes Kafka (MDC)
-- [ ] BF-020-09 — Masquer les données sensibles dans les logs (tokens, mots de passe, données bancaires)
+- [x] BF-020-07 — Mettre en place des logs structurés JSON (date, niveau, service, `correlationId`, `transactionId`)
+- [x] BF-020-08 — Propager le `correlationId` en HTTP et dans les en-têtes Kafka (MDC)
+- [x] BF-020-09 — Masquer les données sensibles dans les logs (tokens, mots de passe, données bancaires)
 - [ ] BF-020-10 — (Optionnel) Ajouter des règles d'alerte Prometheus (lag élevé, DLQ non vide, outbox bloquée)
 
 ### Critères de validation

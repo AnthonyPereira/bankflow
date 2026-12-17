@@ -92,7 +92,7 @@ class SecurityConfig {
         var paths = PathPatternRequestMatcher.withDefaults();
         return new OrRequestMatcher(
                 paths.matcher("/actuator/health/**"),
-                paths.matcher("/actuator/info"),
+                paths.matcher("/actuator/prometheus"),
                 paths.matcher("/v3/api-docs/**"),
                 paths.matcher("/swagger-ui/**"),
                 paths.matcher("/swagger-ui.html"),
