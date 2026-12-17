@@ -1,6 +1,7 @@
 # Environnement local BankFlow.
 #   docker compose up -d                  démarre l'infrastructure
 #   docker compose --profile apps up -d   démarre aussi les services applicatifs
+#   docker compose --profile monitoring up -d   démarre aussi Prometheus et Grafana
 # Les ports ne sont publiés que sur 127.0.0.1 : rien n'est exposé au réseau local.
 name: bankflow
 
@@ -264,12 +265,68 @@ services:
       DB_USERNAME: analytics_user
       DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?à définir dans .env}
 
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: bankflow-prometheus
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    mem_limit: 256m
+    # Rétention courte : donnée de monitoring locale, rien à conserver
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - bankflow
+    # Interne au réseau Docker : les services sont interrogés directement ;
+    # seul 127.0.0.1:9090 est publié pour consulter l'interface depuis le poste.
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: bankflow-grafana
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    mem_limit: 256m
+    environment:
+      # Lecture seule publique : uniquement des métriques techniques agrégées
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_USERS_VIEWERS_CAN_EDIT: "false"
+      GF_EXPLORE_ENABLED: "false"
+      GF_ALERTING_ENABLED: "false"
+      GF_UNIFIED_ALERTING_ENABLED: "false"
+      # Servi sous /grafana/ derrière Traefik en production
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-adminbankflow}
+      GF_USERS_DEFAULT_THEME: light
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks:
+      - bankflow
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
 networks:
   bankflow:
     name: bankflow
     driver: bridge
 
 volumes:
+  prometheus-data:
+    name: bankflow-prometheus-data
+  grafana-data:
+    name: bankflow-grafana-data
   postgres-data:
     name: bankflow-postgres-data
   mailpit-data:
