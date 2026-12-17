@@ -31,6 +31,18 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
             @Param("now") Instant now,
             @Param("reason") RevocationReason reason);
 
+    /** Révoque toutes les familles d'un utilisateur, par exemple quand son compte est désactivé. */
+    @Modifying
+    @Query(
+            """
+            UPDATE RefreshToken t SET t.revokedAt = :now, t.revokedReason = :reason
+            WHERE t.userId = :userId AND t.revokedAt IS NULL
+            """)
+    void revokeAllByUserId(
+            @Param("userId") UUID userId,
+            @Param("now") Instant now,
+            @Param("reason") RevocationReason reason);
+
     /**
      * Supprime les jetons qui ne servent plus. Un jeton révoqué reste en base tant que sa famille
      * peut être active, même après son expiration : sa réutilisation doit encore révoquer la

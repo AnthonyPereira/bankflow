@@ -24,6 +24,7 @@ public class BankingEvents {
     public static final String TOPIC_TRANSFERS = "bank.transfers";
     public static final String TOPIC_TRANSFER_REVIEWS = "bank.transfer-reviews";
     public static final String TOPIC_TRANSFER_OUTCOMES = "bank.transfer-outcomes";
+    public static final String TOPIC_ONBOARDING_REPLIES = "bank.onboarding-replies";
 
     private final OutboxWriter outbox;
     private final Clock clock;
@@ -171,6 +172,48 @@ public class BankingEvents {
                 "TransferRejected",
                 TOPIC_TRANSFER_OUTCOMES,
                 transfer.getSourceAccountId().toString(),
+                payload,
+                clock.instant().truncatedTo(ChronoUnit.MICROS));
+    }
+
+    /**
+     * Réponses de la saga de bienvenue au Customer Service (ADR-008, section 2.6), sur son propre
+     * topic. La clé est le {@code customerId} : les réponses d'une saga restent ordonnées.
+     */
+    public void welcomeAccountOpened(UUID sagaId, UUID customerId, UUID accountId) {
+        reply("WelcomeAccountOpened", sagaId, customerId, accountId, null);
+    }
+
+    public void welcomeBonusGranted(UUID sagaId, UUID customerId, UUID accountId) {
+        reply("WelcomeBonusGranted", sagaId, customerId, accountId, null);
+    }
+
+    /** Échec d'une étape : la saga est rejetée au Customer Service avec un motif en français. */
+    public void welcomeStepFailed(UUID sagaId, UUID customerId, String reason) {
+        reply("WelcomeStepFailed", sagaId, customerId, null, reason);
+    }
+
+    public void welcomeCancelled(UUID sagaId, UUID customerId, UUID accountId) {
+        reply("WelcomeCancelled", sagaId, customerId, accountId, null);
+    }
+
+    private void reply(
+            String eventType, UUID sagaId, UUID customerId, UUID accountId, String reason) {
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("sagaId", sagaId.toString());
+        payload.put("customerId", customerId.toString());
+        if (accountId != null) {
+            payload.put("accountId", accountId.toString());
+        }
+        if (reason != null) {
+            payload.put("reason", reason);
+        }
+        outbox.append(
+                "ONBOARDING",
+                sagaId,
+                eventType,
+                TOPIC_ONBOARDING_REPLIES,
+                customerId.toString(),
                 payload,
                 clock.instant().truncatedTo(ChronoUnit.MICROS));
     }

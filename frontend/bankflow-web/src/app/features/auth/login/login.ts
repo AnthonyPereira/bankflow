@@ -16,6 +16,8 @@ import { AuthCard } from '../auth-card/auth-card';
 export const INVALID_CREDENTIALS_MESSAGE =
   'Adresse email ou mot de passe incorrect. Après plusieurs échecs, le compte est bloqué quelques minutes.';
 export const UNEXPECTED_ERROR_MESSAGE = 'Une erreur inattendue est survenue. Réessayez.';
+export const ONBOARDING_FAILED_MESSAGE =
+  "L'ouverture de votre compte n'a pas abouti. Contactez un conseiller.";
 
 /** État de navigation transmis par l'inscription quand la connexion automatique a échoué. */
 export interface LoginNavigationState {
@@ -89,6 +91,11 @@ export class Login {
           // Le message reste le même pour un compte verrouillé : le backend ne distingue pas les cas.
           if (!(error instanceof HttpErrorResponse)) {
             this.errorMessage.set(UNEXPECTED_ERROR_MESSAGE);
+          } else if (
+            error.status === 403 &&
+            (error.error as { code?: string } | null)?.code === 'ONBOARDING_FAILED'
+          ) {
+            this.errorMessage.set(ONBOARDING_FAILED_MESSAGE);
           } else if (error.status === 401) {
             this.errorMessage.set(INVALID_CREDENTIALS_MESSAGE);
           }

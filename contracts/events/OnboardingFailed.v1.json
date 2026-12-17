@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/OnboardingFailed.v1.json",
+  "title": "OnboardingFailed v1",
+  "description": "Échec définitif de la saga de bienvenue (ADR-008, section 2.6), publié par customer-service sur bank.onboarding-failures après une réponse WelcomeStepFailed ou l'abandon de la saga. Consommé par auth-service, qui marque l'inscription en échec et informe l'utilisateur. Déduplication sur l'`eventId` de l'enveloppe.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sagaId",
+    "userId"
+  ],
+  "properties": {
+    "sagaId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de la saga de bienvenue en échec."
+    },
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Utilisateur dont l'inscription est en échec, tel que publié dans UserRegistered. Sert aussi de clé Kafka du message."
+    }
+  }
+}

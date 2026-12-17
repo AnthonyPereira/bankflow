@@ -1,6 +1,7 @@
 package com.bankflow.customer.application.customer;
 
 import com.bankflow.customer.application.event.ProcessedEventRecorder;
+import com.bankflow.customer.application.onboarding.OnboardingSagaService;
 import com.bankflow.customer.domain.customer.Customer;
 import com.bankflow.customer.domain.customer.CustomerRepository;
 import com.bankflow.customer.domain.customer.event.CustomerCreated;
@@ -29,16 +30,19 @@ public class CustomerRegistrationService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final ProcessedEventRecorder processedEvents;
+    private final OnboardingSagaService onboardingSagas;
 
     CustomerRegistrationService(
             CustomerRepository customers,
             ApplicationEventPublisher events,
             Clock clock,
-            ProcessedEventRecorder processedEvents) {
+            ProcessedEventRecorder processedEvents,
+            OnboardingSagaService onboardingSagas) {
         this.customers = customers;
         this.events = events;
         this.clock = clock;
         this.processedEvents = processedEvents;
+        this.onboardingSagas = onboardingSagas;
     }
 
     /**
@@ -61,12 +65,11 @@ public class CustomerRegistrationService {
             return;
         }
         var now = clock.instant();
+        var existing = customers.findByUserId(userId);
         var customer =
-                customers
-                        .findByUserId(userId)
-                        .orElseGet(() ->
-                                customers.saveAndFlush(
-                                        Customer.createFromUser(userId, email, demo, now)));
+                existing.orElseGet(() ->
+                        customers.saveAndFlush(Customer.createFromUser(userId, email, demo, now)));
+        var newlyCreated = existing.isEmpty();
         var previousStatus = customer.getStatus();
         if (demo) {
             customer.markAsDemo(now);
@@ -77,6 +80,10 @@ public class CustomerRegistrationService {
         events.publishEvent(CustomerCreated.createFrom(customer));
         if (customer.getStatus() != previousStatus) {
             events.publishEvent(CustomerUpdated.createFrom(customer));
+        }
+        if (newlyCreated && !customer.isDemo()) {
+            // Saga d'initialisation, dans la même transaction que la création de la fiche
+            onboardingSagas.start(customer.getId(), userId);
         }
     }
 

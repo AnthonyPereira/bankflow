@@ -1,0 +1,258 @@
+package com.bankflow.customer.application.onboarding;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.bankflow.customer.CustomerApiTestSupport;
+import com.bankflow.customer.domain.customer.CustomerStatus;
+import com.bankflow.customer.domain.onboarding.OnboardingSaga;
+import com.bankflow.customer.domain.onboarding.OnboardingSagaRepository;
+import com.bankflow.customer.domain.onboarding.OnboardingSagaState;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Saga d'initialisation client de bout en bout (ADR-010) : commande publiée dans l'outbox, réponses
+ * du Banking Service consommées, compensation et reprise des sagas sans progrès.
+ */
+class OnboardingSagaIntegrationTests extends CustomerApiTestSupport {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired private OnboardingSagaRepository sagaRepository;
+    @Autowired private OnboardingSagaService sagaService;
+    @Autowired private KafkaTemplate<String, String> kafkaTemplate;
+    @Autowired private JdbcTemplate jdbcTemplate;
+
+    /** Le contexte (et la base) sont partagés entre les classes : on repart d'un état connu. */
+    @BeforeEach
+    void clearSagas() {
+        jdbcTemplate.update("DELETE FROM onboarding_sagas");
+    }
+
+    @Test
+    void laCreationDuneFicheClientDemarreLaSagaEtPublieOpenWelcomeAccount() throws Exception {
+        var userId = UUID.randomUUID();
+        registrationService.registerUser(UUID.randomUUID(), userId, generateUniqueEmail(), false);
+        var customer = customerRepository.findByUserId(userId).orElseThrow();
+
+        awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+        var commands =
+                awaitEvents(
+                        OnboardingCommands.COMMANDS_TOPIC,
+                        customer.getId().toString(),
+                        "OpenWelcomeAccount",
+                        1);
+        var payload = commands.get(0).get("payload");
+        assertThat(payload.get("sagaId").asString()).isNotBlank();
+        assertThat(payload.get("customerId").asString()).isEqualTo(customer.getId().toString());
+    }
+
+    @Test
+    void unClientDeDemonstrationOuUneFicheExistanteNeDemarrePasDeSaga() {
+        registrationService.registerUser(
+                UUID.randomUUID(), UUID.randomUUID(), generateUniqueEmail(), true);
+        assertThat(sagaRepository.findAll()).isEmpty();
+
+        var userId = UUID.randomUUID();
+        registrationService.registerUser(UUID.randomUUID(), userId, generateUniqueEmail(), false);
+        var customer = customerRepository.findByUserId(userId).orElseThrow();
+        registrationService.registerUser(
+                UUID.randomUUID(), userId, "autre@" + UUID.randomUUID() + ".test", false);
+        assertThat(sagaRepository.findAll()).hasSize(1);
+        assertThat(customerRepository.findByUserId(userId).orElseThrow().getId())
+                .isEqualTo(customer.getId());
+    }
+
+    @Test
+    void leParcoursNominalPasseParBonusRequestedPuisCompleted() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+
+        sendReply("WelcomeAccountOpened", saga, null, null);
+        awaitSaga(customer.getId(), OnboardingSagaState.BONUS_REQUESTED);
+        awaitEvents(
+                OnboardingCommands.COMMANDS_TOPIC,
+                customer.getId().toString(),
+                "GrantWelcomeBonus",
+                1);
+
+        sendReply("WelcomeBonusGranted", saga, null, null);
+        awaitSaga(customer.getId(), OnboardingSagaState.COMPLETED);
+        collectEventsDuring(
+                OnboardingCommands.FAILURES_TOPIC,
+                customer.getId().toString(),
+                "OnboardingFailed",
+                Duration.ofSeconds(3));
+    }
+
+    @Test
+    void unEchecCompensePuisSuspendLaFicheEtNotifieAuth() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+
+        sendReply("WelcomeStepFailed", saga, null, "compte refusé");
+        awaitSaga(customer.getId(), OnboardingSagaState.COMPENSATING);
+        awaitEvents(
+                OnboardingCommands.COMMANDS_TOPIC, customer.getId().toString(), "CancelWelcome", 1);
+
+        sendReply("WelcomeCancelled", saga, null, null);
+        awaitSaga(customer.getId(), OnboardingSagaState.COMPENSATED);
+        var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (System.nanoTime() < deadline
+                && customerRepository.findById(customer.getId()).orElseThrow().getStatus()
+                        != CustomerStatus.SUSPENDED) {
+            Thread.sleep(100);
+        }
+        assertThat(customerRepository.findById(customer.getId()).orElseThrow().getStatus())
+                .isEqualTo(CustomerStatus.SUSPENDED);
+        awaitEvents(
+                OnboardingCommands.FAILURES_TOPIC,
+                customer.getId().toString(),
+                "OnboardingFailed",
+                1);
+        awaitEvents("bank.customers", customer.getId().toString(), "CustomerUpdated", 1);
+    }
+
+    @Test
+    void lesReponsesDupliqueesNeFontProgresserLaSagaQuUneFois() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+
+        sendReply("WelcomeAccountOpened", saga, "compte-1", null);
+        sendReply("WelcomeAccountOpened", saga, "compte-1", null);
+        awaitSaga(customer.getId(), OnboardingSagaState.BONUS_REQUESTED);
+        assertThat(countOutbox("GrantWelcomeBonus", customer.getId().toString())).isEqualTo(1);
+
+        sendReply("WelcomeBonusGranted", saga, "compte-1", null);
+        sendReply("WelcomeBonusGranted", saga, "compte-1", null);
+        awaitSaga(customer.getId(), OnboardingSagaState.COMPLETED);
+        assertThat(countOutbox("GrantWelcomeBonus", customer.getId().toString())).isEqualTo(1);
+    }
+
+    @Test
+    void lesReponsesDuneAutreSagaSontIgnorees() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+
+        var envelope = new LinkedHashMap<String, Object>();
+        envelope.put("eventId", UUID.randomUUID());
+        envelope.put("eventType", "WelcomeAccountOpened");
+        envelope.put("eventVersion", 1);
+        envelope.put("occurredAt", Instant.now());
+        envelope.put("producer", "banking-service");
+        envelope.put(
+                "payload",
+                Map.of(
+                        "sagaId", UUID.randomUUID(),
+                        "customerId", customer.getId()));
+        kafkaTemplate
+                .send(
+                        "bank.onboarding-replies",
+                        customer.getId().toString(),
+                        JSON.writeValueAsString(envelope))
+                .get();
+
+        Thread.sleep(2000);
+        assertThat(sagaRepository.findById(saga.getId()).orElseThrow().getState())
+                .isEqualTo(OnboardingSagaState.ACCOUNT_REQUESTED);
+        assertThat(countOutbox("GrantWelcomeBonus", customer.getId().toString())).isZero();
+    }
+
+    @Test
+    void uneSagaSansProgresRepubliePuisPasseEnCompensation() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+        ageSaga(saga, Duration.ofMinutes(10));
+
+        for (var attempt = 1; attempt <= 5; attempt++) {
+            sagaService.recoverStalledSagas();
+            var current = sagaRepository.findById(saga.getId()).orElseThrow();
+            assertThat(current.getState()).isEqualTo(OnboardingSagaState.ACCOUNT_REQUESTED);
+            assertThat(current.getAttempts()).isEqualTo(attempt);
+        }
+        awaitEvents(
+                OnboardingCommands.COMMANDS_TOPIC,
+                customer.getId().toString(),
+                "OpenWelcomeAccount",
+                6);
+
+        sagaService.recoverStalledSagas();
+        var compensating = sagaRepository.findById(saga.getId()).orElseThrow();
+        assertThat(compensating.getState()).isEqualTo(OnboardingSagaState.COMPENSATING);
+        assertThat(compensating.getAttempts()).isEqualTo(1);
+        awaitEvents(
+                OnboardingCommands.COMMANDS_TOPIC, customer.getId().toString(), "CancelWelcome", 1);
+
+        sagaService.recoverStalledSagas();
+        var stillCompensating = sagaRepository.findById(saga.getId()).orElseThrow();
+        assertThat(stillCompensating.getState()).isEqualTo(OnboardingSagaState.COMPENSATING);
+        awaitEvents(
+                OnboardingCommands.COMMANDS_TOPIC, customer.getId().toString(), "CancelWelcome", 2);
+
+        sendReply("WelcomeCancelled", compensating, null, null);
+        awaitSaga(customer.getId(), OnboardingSagaState.COMPENSATED);
+        assertThat(customerRepository.findById(customer.getId()).orElseThrow().getStatus())
+                .isEqualTo(CustomerStatus.SUSPENDED);
+    }
+
+    private OnboardingSaga awaitSaga(UUID customerId, OnboardingSagaState expected)
+            throws InterruptedException {
+        var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (System.nanoTime() < deadline) {
+            var saga = sagaRepository.findByCustomerId(customerId);
+            if (saga.isPresent() && saga.get().getState() == expected) {
+                return saga.get();
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Saga du client " + customerId + " jamais en état " + expected);
+    }
+
+    private void sendReply(String eventType, OnboardingSaga saga, String accountId, String reason)
+            throws Exception {
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("sagaId", saga.getId().toString());
+        payload.put("customerId", saga.getCustomerId().toString());
+        payload.put("accountId", accountId);
+        payload.put("reason", reason);
+        var envelope = new LinkedHashMap<String, Object>();
+        envelope.put("eventId", UUID.randomUUID());
+        envelope.put("eventType", eventType);
+        envelope.put("eventVersion", 1);
+        envelope.put("occurredAt", Instant.now());
+        envelope.put("producer", "banking-service");
+        envelope.put("payload", payload);
+        kafkaTemplate
+                .send(
+                        "bank.onboarding-replies",
+                        saga.getCustomerId().toString(),
+                        JSON.writeValueAsString(envelope))
+                .get();
+    }
+
+    /** Vieillit la saga pour qu'elle soit reprise par la tâche planifiée. */
+    private void ageSaga(OnboardingSaga saga, Duration age) {
+        jdbcTemplate.update(
+                "UPDATE onboarding_sagas SET updated_at = ? WHERE id = ?",
+                Timestamp.from(Instant.now().minus(age)),
+                saga.getId());
+    }
+
+    private int countOutbox(String eventType, String messageKey) {
+        return jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM outbox_events WHERE event_type = ? AND message_key = ?",
+                Integer.class,
+                eventType,
+                messageKey);
+    }
+}

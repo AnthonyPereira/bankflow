@@ -79,6 +79,38 @@ sequenceDiagram
 - La première décision traitée pour un virement gagne : une décision contradictoire suivante est acquittée sans effet.
 - Le refus est décidé avant toute modification de solde ; un virement inconnu part en `bank.transfer-decisions.DLT`.
 
+## Saga de bienvenue (ADR-008, section 2.6)
+
+L'ouverture d'un compte pour un nouveau client est orchestrée par le Customer Service :
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Customer Service
+    participant K1 as bank.onboarding-commands
+    participant B as Banking Service
+    participant K2 as bank.onboarding-replies
+
+    C->>K1: OpenWelcomeAccount (sagaId, customerId)
+    K1->>B: OnboardingCommandsConsumer (idempotent sur eventId)
+    B->>B: ouvre le compte courant EUR (AccountCreated publié)
+    B->>K2: WelcomeAccountOpened (outbox, même transaction)
+    C->>K1: GrantWelcomeBonus
+    B->>B: dépôt du bonus (DepositCompleted publié)
+    B->>K2: WelcomeBonusGranted (outbox)
+    opt échec ou annulation
+        B->>K2: WelcomeStepFailed ou WelcomeCancelled (outbox)
+        C->>K1: CancelWelcome
+        B->>B: écriture inverse du bonus, clôture du compte à zéro
+        B->>K2: WelcomeCancelled (outbox)
+    end
+```
+
+- Les commandes et les réponses d'une même saga partagent la clé `customerId` : elles restent ordonnées.
+- Si la référence du client n'est pas encore arrivée sur `bank.customers`, l'ouverture est rejetée comme erreur passagère (10 tentatives, puis DLT) : la commande est rejouée sans réponse d'échec.
+- Un client de démonstration, un client suspendu ou un client ayant atteint sa limite de comptes reçoit `WelcomeStepFailed` : le Customer Service arrête alors la saga et notifie l'échec à l'Auth Service sur `bank.onboarding-failures`.
+- Une commande reçue après l'annulation de la saga est acquittée sans effet.
+
 ## Banking Service : outbox
 
 Le Banking Service publie ses faits métier (comptes, dépôts, retraits, virements) par une Transactional Outbox ([ADR-009](../adr/ADR-009-evenements-outbox-consommation.md)). Le service métier écrit l'événement dans `outbox_events` dans la même transaction que l'opération : si elle est annulée, l'événement l'est aussi. `OutboxPublisher` lit chaque seconde un lot d'événements `PENDING` (`FOR UPDATE SKIP LOCKED`), les envoie en attendant l'accusé de Kafka, puis les marque `PUBLISHED`. En cas d'échec, la tentative suivante est repoussée de `min(2^n, 300)` secondes, et l'événement passe en `FAILED` après 10 tentatives. Le lot s'arrête au premier échec, car Kafka est alors probablement indisponible. Tant qu'un événement attend sa reprise ou reste `FAILED`, les suivants de la même clé ne partent pas, même d'un lot à l'autre : l'ordre par compte est garanti, avec une seule instance du service. Un événement `FAILED` se reprend à la main ([runbook](../runbooks/rejeu-dlq.md#événement-doutbox-en-échec-définitif)). `eventId` est l'identifiant de la ligne d'outbox, stable en cas de republication. Les événements publiés depuis plus de 7 jours sont purgés chaque nuit.
