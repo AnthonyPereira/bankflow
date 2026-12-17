@@ -23,8 +23,9 @@ class AdminTransactionApiIntegrationTests extends BankingApiTestSupport {
     private record Holder(String accountId, List<String> transactionIds) {}
 
     private Holder createHolder(boolean demo, String... deposits) throws Exception {
-        var token = createToken(UUID.randomUUID(), CLIENT);
-        var customer = createCustomerRef(UUID.randomUUID(), CustomerStatus.ACTIVE, demo);
+        var userId = UUID.randomUUID();
+        var token = createToken(userId, CLIENT);
+        var customer = createCustomerRef(userId, CustomerStatus.ACTIVE, demo);
         var account = parseJson(send("POST", "/accounts", token, "{\"currency\":\"EUR\"}"));
         var accountId = account.get("id").asString();
         jdbc.update(

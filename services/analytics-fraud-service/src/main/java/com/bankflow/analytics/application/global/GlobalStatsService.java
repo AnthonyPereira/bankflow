@@ -83,7 +83,10 @@ public class GlobalStatsService {
                         (result, row) ->
                                 new long[] {
                                     result.getLong(1), result.getLong(2), result.getLong(3)
-                                });
+                                },
+                        demoOnly,
+                        demoOnly,
+                        demoOnly);
         var volumes = new ArrayList<Volume>();
         jdbc.query(
                 VOLUMES,
