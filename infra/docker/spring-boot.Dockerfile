@@ -10,8 +10,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends unzip \
     && rm -rf /var/lib/apt/lists/*
 COPY . .
-# Le cache évite de retélécharger les dépendances Maven à chaque build
-RUN --mount=type=cache,target=/root/.m2 sh ./mvnw -B -ntp package -Dmaven.test.skip=true \
+# Le cache évite de retélécharger les dépendances Maven à chaque build. Il est verrouillé : avec des
+# images construites en parallèle, les wrappers installent sinon Maven au même endroit en même temps
+RUN --mount=type=cache,target=/root/.m2,sharing=locked sh ./mvnw -B -ntp package -Dmaven.test.skip=true \
     && cp target/*.jar app.jar \
     && java -Djarmode=tools -jar app.jar extract --layers --destination /extracted
 
