@@ -94,3 +94,6 @@ management:
       group:
         readiness:
           include: readinessState,db
+        # Suivi de Kafka à part : une panne ne rend jamais le service DOWN (BF-019-01)
+        kafka:
+          include: kafka

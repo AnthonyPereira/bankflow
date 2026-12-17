@@ -47,7 +47,7 @@ class MetricsIntegrationTests extends BankingApiTestSupport {
         var source = createHolder("EUR", "100.00");
         var destination = createHolder("EUR", "0.00");
 
-        var response = transfer(source, destination.accountId(), destination.iban(), "10.00");
+        var response = transfer(source, source.accountId(), destination.iban(), "10.00");
 
         assertThat(response.statusCode()).isEqualTo(201);
         assertThat(prometheus()).contains("bankflow_transfers_total{outcome=\"completed\"}");
@@ -58,7 +58,7 @@ class MetricsIntegrationTests extends BankingApiTestSupport {
         var source = createHolder("EUR", "6000.00");
         var destination = createHolder("EUR", "0.00");
 
-        var response = transfer(source, destination.accountId(), destination.iban(), "5000.01");
+        var response = transfer(source, source.accountId(), destination.iban(), "5000.01");
 
         // Un virement en revue est accepté (202), pas créé (201)
         assertThat(response.statusCode()).isEqualTo(202);
@@ -70,7 +70,7 @@ class MetricsIntegrationTests extends BankingApiTestSupport {
         var source = createHolder("EUR", "6000.00");
         var destination = createHolder("EUR", "0.00");
         var created =
-                parseJson(transfer(source, destination.accountId(), destination.iban(), "5000.02"));
+                parseJson(transfer(source, source.accountId(), destination.iban(), "5000.02"));
         var transferId = UUID.fromString(created.get("id").asString());
 
         transferDecisions.decide(UUID.randomUUID(), transferId, TransferDecision.REJECTED, null);

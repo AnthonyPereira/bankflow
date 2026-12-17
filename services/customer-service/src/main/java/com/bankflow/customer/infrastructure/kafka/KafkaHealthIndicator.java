@@ -15,7 +15,8 @@ import org.springframework.stereotype.Component;
  * Sonde Kafka légère : un appel {@code describeCluster} plafonné à deux secondes, sans accès aux
  * topics ni aux groupes de consommateurs. Un seul client est créé pour la vie du service : la sonde
  * est interrogée à chaque health, souvent par les probes. La Gateway, qui n'utilise pas Kafka, n'a
- * pas de sonde.
+ * pas de sonde. Une panne Kafka renvoie UNKNOWN (HTTP 200), jamais DOWN : le service reste
+ * utilisable sans Kafka, et Docker ne doit pas le redémarrer pour cela (BF-019-01).
  */
 @Component
 class KafkaHealthIndicator implements HealthIndicator {
@@ -43,9 +44,9 @@ class KafkaHealthIndicator implements HealthIndicator {
             return Health.up().withDetail("nodes", nodes.size()).build();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            return Health.down().withDetail("erreur", "appel interrompu").build();
+            return Health.unknown().withDetail("erreur", "appel interrompu").build();
         } catch (Exception exception) {
-            return Health.down(exception).build();
+            return Health.unknown().withException(exception).build();
         }
     }
 
