@@ -205,6 +205,14 @@ public class BankingEvents {
         reply("WelcomeCancelled", sagaId, customerId, accountId, null);
     }
 
+    /**
+     * Annulation refusée : le compte a une activité postérieure au bonus (fonds retenus, dépôt ou
+     * dépense). Rien n'est débité ni clôturé ; le Customer Service passe la saga en revue manuelle.
+     */
+    public void welcomeCancellationRefused(UUID sagaId, UUID customerId, String reason) {
+        reply("WelcomeCancellationRefused", sagaId, customerId, null, reason);
+    }
+
     private void reply(
             String eventType, UUID sagaId, UUID customerId, UUID accountId, String reason) {
         var payload = new LinkedHashMap<String, Object>();

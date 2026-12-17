@@ -40,7 +40,10 @@ public class FraudRuleEngine {
             history.record(operation);
             for (var rule : rules) {
                 var since = operation.occurredAt().minus(rule.window());
-                rule.description(history.since(operation.customerId(), since), operation)
+                rule.description(
+                                history.since(
+                                        operation.customerId(), since, operation.occurredAt()),
+                                operation)
                         .ifPresent(description -> createAlert(rule, operation, description));
             }
         }
@@ -53,14 +56,17 @@ public class FraudRuleEngine {
      */
     private void createAlert(FraudRule rule, CustomerOperation operation, String description) {
         var windowStart = Timestamp.from(operation.occurredAt().minus(rule.window()));
+        // La déduplication est bornée par occurredAt : une alerte créée après l'opération
+        // évaluée (rejeu, ordre d'arrivée différent) ne masque pas celle-ci.
         var existing =
                 jdbc.queryForObject(
                         "SELECT count(*) FROM fraud_alerts WHERE customer_id = ?"
-                                + " AND rule_code = ? AND created_at >= ?",
+                                + " AND rule_code = ? AND created_at >= ? AND created_at <= ?",
                         Long.class,
                         operation.customerId(),
                         rule.code(),
-                        windowStart);
+                        windowStart,
+                        Timestamp.from(operation.occurredAt()));
         if (existing != null && existing > 0) {
             return;
         }

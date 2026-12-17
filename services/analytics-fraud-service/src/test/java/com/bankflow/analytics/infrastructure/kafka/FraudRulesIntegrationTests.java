@@ -113,6 +113,26 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
         assertThat(countAlerts(customerId, "CUMULATIVE_AMOUNT")).isZero();
     }
 
+    @Test
+    void desOperationsPosterieuresEnregistreesNeDeclenchentAucuneAlertePourUneOperationAncienne()
+            throws Exception {
+        var customerId = UUID.randomUUID();
+        var accountId = UUID.randomUUID();
+        // Cinq retraits espacés d'une heure : aucune alerte entre eux
+        for (var i = 0; i < 5; i++) {
+            sendWithdrawal(
+                    UUID.randomUUID(), accountId, customerId, "10.00", T1.plusSeconds(3600L * i));
+        }
+        awaitTrue(() -> countOperations(customerId) == 5);
+
+        // Une opération ancienne arrive après coup : son historique s'arrête à occurredAt
+        sendWithdrawal(UUID.randomUUID(), accountId, customerId, "10.00", T1);
+        awaitTrue(() -> countOperations(customerId) == 6);
+
+        assertThat(countAlerts(customerId, "RAPID_SUCCESSION")).isZero();
+        assertThat(countAlerts(customerId, "CUMULATIVE_AMOUNT")).isZero();
+    }
+
     private int countOperations(UUID customerId) {
         var count =
                 jdbc.queryForObject(

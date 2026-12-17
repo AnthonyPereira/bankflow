@@ -18,7 +18,7 @@ Le choix entre chorégraphie et orchestration pour cette saga de quatre étapes 
 ### 2.1 Orchestration plutôt que chorégraphie
 
 - L'orchestration est retenue, **depuis le Customer Service** : c'est lui qui détient la fiche client et qui démarre le parcours à la création de celle-ci. Un seul service connaît l'état d'avancement, ce qui rend le parcours lisible, reprenable et testable ; une chorégraphie aurait réparti la logique de rattrapage dans les trois services, chacun devant deviner l'état des autres.
-- L'état de la saga est persisté dans la table `onboarding_sagas` du Customer Service (`id`, `customer_id` unique, `user_id`, `state`, `attempts`, `updated_at`), dans la même transaction que la création de la fiche.
+- L'état de la saga est persisté dans la table `onboarding_sagas` du Customer Service (`id`, `customer_id` unique, `user_id`, `state`, `attempts`, `updated_at`, `version`), dans la même transaction que la création de la fiche.
 
 ### 2.2 Contrat
 
@@ -27,24 +27,24 @@ Les commandes et réponses circulent par Kafka, avec l'enveloppe habituelle (ADR
 | Type | Topic | Sens |
 |---|---|---|
 | `OpenWelcomeAccount`, `GrantWelcomeBonus`, `CancelWelcome` | `bank.onboarding-commands` | customer → banking |
-| `WelcomeAccountOpened`, `WelcomeBonusGranted`, `WelcomeStepFailed`, `WelcomeCancelled` | `bank.onboarding-replies` | banking → customer |
+| `WelcomeAccountOpened`, `WelcomeBonusGranted`, `WelcomeStepFailed`, `WelcomeCancelled`, `WelcomeCancellationRefused` | `bank.onboarding-replies` | banking → customer |
 | `OnboardingFailed` | `bank.onboarding-failures` | customer → auth |
 
 Chaque topic a 6 partitions, une rétention de 30 jours et son `.DLT`.
 
 ### 2.3 États de la saga
 
-`ACCOUNT_REQUESTED` → `BONUS_REQUESTED` → `COMPLETED`, et en cas d'échec `ACCOUNT_REQUESTED` ou `BONUS_REQUESTED` → `COMPENSATING` → `COMPENSATED`.
+`ACCOUNT_REQUESTED` → `BONUS_REQUESTED` → `COMPLETED`, et en cas d'échec `ACCOUNT_REQUESTED` ou `BONUS_REQUESTED` → `COMPENSATING` → `COMPENSATED`. Si le Banking Service refuse l'annulation (`WelcomeCancellationRefused`, compte avec fonds retenus ou solde modifié depuis le bonus), la saga passe de `COMPENSATING` à `MANUAL_REVIEW` : état terminal sans suspension du client ni notification d'échec, qui exige une décision humaine.
 
 - La saga démarre **dans la même transaction que la création de la fiche client**, à partir de `UserRegistered`, seulement quand la fiche est réellement créée (jamais sur un rejeu ou une fiche existante) et jamais pour un utilisateur de démonstration (ADR-008 : les comptes de démonstration n'en bénéficient pas). L'état initial est `ACCOUNT_REQUESTED`, avec `OpenWelcomeAccount` dans l'outbox.
 - `WelcomeAccountOpened` fait passer en `BONUS_REQUESTED` et publie `GrantWelcomeBonus` ; `WelcomeBonusGranted` achève la saga (`COMPLETED`).
 - `WelcomeStepFailed` fait passer en `COMPENSATING` et publie `CancelWelcome` ; le Banking Service annule ce qui a été fait dans l'ordre inverse. `WelcomeCancelled` achève la compensation : la fiche client passe en `SUSPENDED` par le service existant (`CustomerUpdated` publié) et `OnboardingFailed` est notifié à l'Auth Service, qui affichera un message explicite à la connexion.
-- Toutes les transitions sont idempotentes : une réponse dupliquée est acquittée sans effet (`processed_events`), une réponse d'une autre saga ou incohérente avec l'état courant est ignorée.
+- Toutes les transitions sont idempotentes : une réponse dupliquée est acquittée sans effet (`processed_events`), une réponse d'une autre saga ou incohérente avec l'état courant est ignorée. Un verrou optimiste (`@Version`) garantit que le planificateur n'écrase pas une saga passée `COMPLETED` entre-temps.
 
 ### 2.4 Reprise des sagas sans progrès
 
 - Une tâche planifiée du Customer Service repère les sagas non terminales sans progrès depuis `bankflow.onboarding.stale-after` (5 minutes) et **republie la commande de l'état courant** : le Banking Service répond de façon idempotente, une republication ne crée ni compte ni bonus en double.
-- Après `bankflow.onboarding.max-attempts` tentatives (5) hors compensation, la saga passe en compensation (`CancelWelcome`). En compensation, la republication de `CancelWelcome` continue jusqu'à la réponse : une compensation ne renonce jamais en silence.
+- Un délai dépassé ne déclenche **jamais** de compensation : une panne n'est pas un refus. Seule une réponse `WelcomeStepFailed` reçue compense. La republication continue indéfiniment ; au-delà de `bankflow.onboarding.max-attempts` tentatives (5), une alerte ERROR complète la republication.
 
 ## 3. Alternatives écartées
 

@@ -1,6 +1,7 @@
 package com.bankflow.customer.application.onboarding;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.bankflow.customer.CustomerApiTestSupport;
 import com.bankflow.customer.domain.customer.CustomerStatus;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -169,43 +171,57 @@ class OnboardingSagaIntegrationTests extends CustomerApiTestSupport {
     }
 
     @Test
-    void uneSagaSansProgresRepubliePuisPasseEnCompensation() throws Exception {
+    void uneSagaSansProgresEstRepublieeIndefinimentSansCompensation() throws Exception {
         var customer = createCustomer(generateUniqueEmail(), false);
         var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
-        ageSaga(saga, Duration.ofMinutes(10));
 
-        for (var attempt = 1; attempt <= 5; attempt++) {
+        for (var attempt = 1; attempt <= 7; attempt++) {
             ageSaga(saga, Duration.ofMinutes(10));
             sagaService.recoverStalledSagas();
             var current = sagaRepository.findById(saga.getId()).orElseThrow();
             assertThat(current.getState()).isEqualTo(OnboardingSagaState.ACCOUNT_REQUESTED);
             assertThat(current.getAttempts()).isEqualTo(attempt);
+            awaitEvents(
+                    OnboardingCommands.COMMANDS_TOPIC,
+                    customer.getId().toString(),
+                    "OpenWelcomeAccount",
+                    attempt + 1);
         }
-        awaitEvents(
-                OnboardingCommands.COMMANDS_TOPIC,
-                customer.getId().toString(),
-                "OpenWelcomeAccount",
-                6);
+        // Aucune compensation : un délai dépassé n'est pas un refus
+        assertThat(countOutbox("CancelWelcome", customer.getId().toString())).isZero();
+    }
 
-        ageSaga(saga, Duration.ofMinutes(10));
-        sagaService.recoverStalledSagas();
-        var compensating = sagaRepository.findById(saga.getId()).orElseThrow();
-        assertThat(compensating.getState()).isEqualTo(OnboardingSagaState.COMPENSATING);
-        assertThat(compensating.getAttempts()).isEqualTo(1);
-        awaitEvents(
-                OnboardingCommands.COMMANDS_TOPIC, customer.getId().toString(), "CancelWelcome", 1);
+    @Test
+    void uneInstancePerimeeEstRefuseeParLeVerrouOptimiste() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+        var stale = sagaRepository.findById(saga.getId()).orElseThrow();
 
-        ageSaga(saga, Duration.ofMinutes(10));
-        sagaService.recoverStalledSagas();
-        var stillCompensating = sagaRepository.findById(saga.getId()).orElseThrow();
-        assertThat(stillCompensating.getState()).isEqualTo(OnboardingSagaState.COMPENSATING);
-        awaitEvents(
-                OnboardingCommands.COMMANDS_TOPIC, customer.getId().toString(), "CancelWelcome", 2);
+        // Une autre exécution fait progresser la saga pendant ce temps
+        var fresh = sagaRepository.findById(saga.getId()).orElseThrow();
+        fresh.transitionTo(OnboardingSagaState.BONUS_REQUESTED, Instant.now());
+        sagaRepository.saveAndFlush(fresh);
 
-        sendReply("WelcomeCancelled", compensating, null, null);
-        awaitSaga(customer.getId(), OnboardingSagaState.COMPENSATED);
+        stale.transitionTo(OnboardingSagaState.COMPLETED, Instant.now());
+        assertThatThrownBy(() -> sagaRepository.saveAndFlush(stale))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+    }
+
+    @Test
+    void unRefusDAnnulationPasseLaSagaEnRevueManuelleSansSuspendreLeClient() throws Exception {
+        var customer = createCustomer(generateUniqueEmail(), false);
+        var saga = awaitSaga(customer.getId(), OnboardingSagaState.ACCOUNT_REQUESTED);
+
+        sendReply("WelcomeStepFailed", saga, null, "compte refusé");
+        awaitSaga(customer.getId(), OnboardingSagaState.COMPENSATING);
+
+        sendReply("WelcomeCancellationRefused", saga, null, "Le solde du compte a changé");
+        awaitSaga(customer.getId(), OnboardingSagaState.MANUAL_REVIEW);
+        // Le client n'est pas suspendu et aucun échec n'est notifié à l'Auth Service
         assertThat(customerRepository.findById(customer.getId()).orElseThrow().getStatus())
-                .isEqualTo(CustomerStatus.SUSPENDED);
+                .isEqualTo(CustomerStatus.ACTIVE);
+        Thread.sleep(2000);
+        assertThat(countOutbox("OnboardingFailed", customer.getId().toString())).isZero();
     }
 
     private OnboardingSaga awaitSaga(UUID customerId, OnboardingSagaState expected)

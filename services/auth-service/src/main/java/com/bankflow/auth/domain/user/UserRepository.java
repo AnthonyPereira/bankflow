@@ -25,13 +25,15 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * transaction courte : le verrou de ligne n'est tenu que le temps de l'{@code UPDATE}, jamais
      * pendant le hachage du mot de passe. La tentative qui atteint {@code maxAttempts} verrouille
      * le compte, et les suivantes ne sont plus réservées tant que le verrou court. Un verrou expiré
-     * repart d'un compteur à 1.
+     * repart d'un compteur à 1. Les comptes désactivés pour échec d'onboarding restent réservables
+     * (le message dédié n'est donné qu'avec le bon mot de passe, jamais sans verrouillage).
      *
      * <p>Des {@code UPDATE} simultanés sur une même ligne s'exécutent l'un après l'autre, et
      * PostgreSQL réévalue la clause {@code WHERE} après l'attente : une réservation ne peut pas
      * passer sur un compte que la précédente vient de verrouiller.
      *
-     * @return 1 si la tentative est réservée, 0 si le compte est verrouillé ou désactivé
+     * @return 1 si la tentative est réservée, 0 si le compte est verrouillé ou désactivé pour un
+     *     autre motif que l'échec d'onboarding
      */
     @Transactional
     @Modifying(clearAutomatically = true)
@@ -53,7 +55,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
                         END,
                         updated_at = :now
                     WHERE id = :id
-                        AND enabled
+                        AND (enabled OR disabled_reason = 'ONBOARDING_FAILED')
                         AND (locked_until IS NULL OR locked_until <= :now)
                     """,
             nativeQuery = true)

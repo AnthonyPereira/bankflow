@@ -148,6 +148,7 @@ sequenceDiagram
 - Les commandes et les réponses d'une même saga partagent la clé `customerId` : elles restent ordonnées.
 - Si la référence du client n'est pas encore arrivée sur `bank.customers`, l'ouverture est rejetée comme erreur passagère (10 tentatives, puis DLT) : la commande est rejouée sans réponse d'échec.
 - Un client de démonstration, un client suspendu ou un client ayant atteint sa limite de comptes reçoit `WelcomeStepFailed` : le Customer Service arrête alors la saga et notifie l'échec à l'Auth Service sur `bank.onboarding-failures`.
+- Si le compte a une activité postérieure au bonus (fonds retenus, dépôt ou dépense), le Banking Service répond `WelcomeCancellationRefused` sans rien débiter ni clôturer : le Customer Service passe la saga en `MANUAL_REVIEW` (revue manuelle), sans suspendre le client ni notifier d'échec.
 - Une commande reçue après l'annulation de la saga est acquittée sans effet.
 
 ## Banking Service : outbox

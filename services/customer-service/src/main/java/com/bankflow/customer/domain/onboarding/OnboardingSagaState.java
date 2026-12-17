@@ -11,9 +11,11 @@ public enum OnboardingSagaState {
     /** Une étape a échoué, {@code CancelWelcome} envoyé pour tout annuler. */
     COMPENSATING,
     /** Compensation effectuée, fiche client suspendue : état terminal. */
-    COMPENSATED;
+    COMPENSATED,
+    /** Annulation refusée par la banque (fonds mobilisés) : revue manuelle nécessaire, terminal. */
+    MANUAL_REVIEW;
 
     public boolean isTerminal() {
-        return this == COMPLETED || this == COMPENSATED;
+        return this == COMPLETED || this == COMPENSATED || this == MANUAL_REVIEW;
     }
 }
