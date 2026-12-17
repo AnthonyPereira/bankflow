@@ -1,5 +1,5 @@
 import { Route } from '@angular/router';
-import { adminGuard } from './core/auth/auth.guards';
+import { adminGuard, clientGuard } from './core/auth/auth.guards';
 import { routes } from './app.routes';
 
 function findChild(parent: Route | undefined, path: string): Route | undefined {
@@ -15,6 +15,14 @@ describe('routes', () => {
 
     expect(transfer?.title).toBe('Faire un virement · BankFlow');
     expect(transfer?.loadComponent).toBeTypeOf('function');
+  });
+
+  it('réserve les statistiques aux clients, en chargement différé', () => {
+    const statistics = findChild(shell, 'statistiques');
+
+    expect(statistics?.title).toBe('Statistiques · BankFlow');
+    expect(statistics?.canActivate).toEqual([clientGuard]);
+    expect(statistics?.loadComponent).toBeTypeOf('function');
   });
 
   it("réserve toute l'administration à l'administrateur", () => {

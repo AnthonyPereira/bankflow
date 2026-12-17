@@ -437,15 +437,15 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** projections alimentées par événements et cohérence éventuelle.
 
 ### Tâches
-- [ ] BF-014-01 — Créer le projet `analytics-fraud-service` (modules `analytics` et `fraud` séparés en packages)
-- [ ] BF-014-02 — Migration : `daily_statistics` (`customer_id`, `date`, `total_income`, `total_expenses`, `transaction_count`, unique sur `customer_id` et `date`) et projections complémentaires (par compte ou par type)
-- [ ] BF-014-03 — Consumers : `TransferCompleted`, `TransactionCompleted`, `DepositCompleted`, `WithdrawalCompleted`, et `AccountCreated` et `CustomerCreated` si nécessaire
-- [ ] BF-014-04 — Agréger de façon idempotente (`processed_events`) avec des montants en BigDecimal
-- [ ] BF-014-05 — API `/analytics/me/summary` : total des dépenses et revenus, nombre de transactions
-- [ ] BF-014-06 — API `/analytics/me/expenses?period=&accountId=` : dépenses par période et par compte
-- [ ] BF-014-07 — API `/analytics/me/trends` : évolution et répartition des opérations
+- [x] BF-014-01 — Créer le projet `analytics-fraud-service` (modules `analytics` et `fraud` séparés en packages)
+- [x] BF-014-02 — Migration : `daily_statistics` (`customer_id`, `date`, `total_income`, `total_expenses`, `transaction_count`, unique sur `customer_id` et `date`) et projections complémentaires (par compte ou par type)
+- [x] BF-014-03 — Consumers : `TransferCompleted`, `TransactionCompleted`, `DepositCompleted`, `WithdrawalCompleted`, et `AccountCreated` et `CustomerCreated` si nécessaire
+- [x] BF-014-04 — Agréger de façon idempotente (`processed_events`) avec des montants en BigDecimal
+- [x] BF-014-05 — API `/analytics/me/summary` : total des dépenses et revenus, nombre de transactions
+- [x] BF-014-06 — API `/analytics/me/expenses?period=&accountId=` : dépenses par période et par compte
+- [x] BF-014-07 — API `/analytics/me/trends` : évolution et répartition des opérations
 - [ ] BF-014-08 — API admin `/analytics/global` : indicateurs globaux
-- [ ] BF-014-09 — Ajouter Swagger et l'ajout au Docker Compose
+- [x] BF-014-09 — Ajouter Swagger et l'ajout au Docker Compose
 
 ### Tests
 - [ ] Tests unitaires des agrégations
@@ -543,7 +543,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ### Tâches
 - [x] BF-018-01 — Écran « Notifications » : historique paginé
-- [ ] BF-018-02 — Écran « Statistiques » : graphiques des dépenses et revenus par période et par compte, et répartition (Chart.js / ng2-charts)
+- [x] BF-018-02 — Écran « Statistiques » : graphiques des dépenses et revenus par période et par compte, et répartition (Chart.js / ng2-charts)
 - [ ] BF-018-03 — Écran admin « Clients » : liste paginée et filtrable, détail d'un client et de ses comptes → avancé en MVP 2, voir BF-017-08 (le reste, par exemple le filtre sur les alertes de fraude, reste ici)
 - [ ] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
 - [ ] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
