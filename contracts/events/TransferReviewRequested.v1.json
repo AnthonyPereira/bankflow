@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/TransferReviewRequested.v1.json",
+  "title": "TransferReviewRequested v1",
+  "description": "Payload publié sur bank.transfer-reviews quand un virement dépasse le seuil de revue et est mis en attente de la décision d'un conseiller (ADR-008). Aucun fonds n'a été débité : ils sont réservés sur le compte source. Publié par banking-service via l'outbox (ADR-009), avec sourceAccountId comme clé de message (ordre garanti par compte émetteur) : les consommateurs dédupliquent sur l'`eventId` de l'enveloppe. Le payload est identique à celui de TransferCompleted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "transferId",
+    "sourceAccountId",
+    "sourceCustomerId",
+    "destinationAccountId",
+    "destinationCustomerId",
+    "amount",
+    "currency",
+    "performedByRole"
+  ],
+  "properties": {
+    "transferId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sourceAccountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sourceCustomerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "destinationAccountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "destinationCustomerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^\\d{1,15}\\.\\d{2}$",
+      "description": "Montant décimal exact en texte, toujours deux décimales (ex. \"150.00\"), jamais un nombre JSON."
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "EUR",
+        "USD"
+      ]
+    },
+    "performedByRole": {
+      "type": "string",
+      "enum": [
+        "CLIENT",
+        "ADMIN"
+      ],
+      "description": "ADMIN : opération faite par un conseiller au nom du client (ADR-005)."
+    }
+  }
+}

@@ -55,6 +55,11 @@ class TransferApiIntegrationTests extends BankingApiTestSupport {
                 key == null ? Map.of() : Map.of("Idempotency-Key", key));
     }
 
+    private HttpResponse<String> transfer(Holder from, Holder to, String amount, String key)
+            throws Exception {
+        return transfer(from.token(), from.accountId(), to.iban(), amount, key);
+    }
+
     private HttpResponse<String> transfer(Holder from, Holder to, String amount) throws Exception {
         return transfer(
                 from.token(), from.accountId(), to.iban(), amount, UUID.randomUUID().toString());
@@ -480,5 +485,158 @@ class TransferApiIntegrationTests extends BankingApiTestSupport {
         assertThat(parseJson(read).get("sourceAccountId").asString()).isEqualTo(first.accountId());
         assertThat(parseJson(read).get("destinationAccountId").asString())
                 .isEqualTo(secondAccount.get("id").asString());
+    }
+
+    private BigDecimal heldAmountOf(String accountId) {
+        return jdbc.queryForObject(
+                "SELECT held_amount FROM accounts WHERE id = ?::uuid", BigDecimal.class, accountId);
+    }
+
+    private HttpResponse<String> withdraw(String token, String accountId, String amount)
+            throws Exception {
+        return send(
+                "POST",
+                "/accounts/" + accountId + "/withdrawals",
+                token,
+                "{\"amount\":\"" + amount + "\"}");
+    }
+
+    @Test
+    void unVirementDePlusDuSeuilEstMisEnAttenteAvecUneReservation() throws Exception {
+        var source = createHolder("EUR", "10000.00");
+        var destination = createHolder("EUR", null);
+
+        var response = transfer(source, destination, "6000.00", UUID.randomUUID().toString());
+
+        assertThat(response.statusCode()).isEqualTo(202);
+        var transfer = parseJson(response);
+        assertThat(response.headers().firstValue("Location").orElseThrow())
+                .endsWith("/transfers/" + transfer.get("id").asString());
+        assertThat(transfer.get("status").asString()).isEqualTo("PENDING_REVIEW");
+        assertThat(transfer.get("completedAt").isNull()).isTrue();
+        assertThat(balanceOf(source.accountId())).isEqualByComparingTo("10000.00");
+        assertThat(balanceOf(destination.accountId())).isEqualByComparingTo("0");
+        assertThat(heldAmountOf(source.accountId())).isEqualByComparingTo("6000.00");
+        var legs =
+                jdbc.queryForObject(
+                        "SELECT count(*) FROM transactions WHERE transfer_id = ?::uuid",
+                        Long.class,
+                        transfer.get("id").asString());
+        assertThat(legs).isZero();
+        var entries =
+                jdbc.queryForObject(
+                        "SELECT count(*) FROM ledger_entries e JOIN transactions t ON t.id ="
+                                + " e.transaction_id WHERE t.transfer_id = ?::uuid",
+                        Long.class,
+                        transfer.get("id").asString());
+        assertThat(entries).isZero();
+        var outbox =
+                jdbc.queryForList(
+                        "SELECT event_type, topic, message_key FROM outbox_events WHERE"
+                                + " aggregate_id = ?::uuid",
+                        transfer.get("id").asString());
+        assertThat(outbox).hasSize(1);
+        assertThat(outbox.get(0).get("event_type")).isEqualTo("TransferReviewRequested");
+        assertThat(outbox.get(0).get("topic")).isEqualTo("bank.transfer-reviews");
+        assertThat(outbox.get(0).get("message_key")).isEqualTo(source.accountId());
+    }
+
+    @Test
+    void unVirementDuSeuilExactEstExecuteNormalement() throws Exception {
+        var source = createHolder("EUR", "10000.00");
+        var destination = createHolder("EUR", null);
+
+        var response = transfer(source, destination, "5000.00", "seuil");
+
+        assertThat(response.statusCode()).isEqualTo(201);
+        assertThat(parseJson(response).get("status").asString()).isEqualTo("COMPLETED");
+        assertThat(balanceOf(source.accountId())).isEqualByComparingTo("5000.00");
+        assertThat(heldAmountOf(source.accountId())).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void laReservationReduitLeDisponiblePourLesOperationsSuivantes() throws Exception {
+        var source = createHolder("EUR", "10000.00");
+        var destination = createHolder("EUR", null);
+        transfer(source, destination, "6000.00", "reservation");
+
+        var refusalWithdrawal = withdraw(source.token(), source.accountId(), "4500.00");
+        var secondDestination = createHolder("EUR", null);
+        var refusalTransfer =
+                transfer(
+                        source.token(),
+                        source.accountId(),
+                        secondDestination.iban(),
+                        "4500.00",
+                        "second");
+
+        assertThat(refusalWithdrawal.statusCode()).isEqualTo(409);
+        assertThat(codeOf(refusalWithdrawal)).isEqualTo("INSUFFICIENT_FUNDS");
+        assertThat(refusalTransfer.statusCode()).isEqualTo(409);
+        assertThat(codeOf(refusalTransfer)).isEqualTo("INSUFFICIENT_FUNDS");
+        assertThat(balanceOf(source.accountId())).isEqualByComparingTo("10000.00");
+        assertThat(heldAmountOf(source.accountId())).isEqualByComparingTo("6000.00");
+
+        var allowed = withdraw(source.token(), source.accountId(), "4000.00");
+        assertThat(allowed.statusCode()).isEqualTo(201);
+    }
+
+    @Test
+    void rejouerLaMemeCleSurUnVirementEnAttenteRenvoie202EtUneSeuleReservation() throws Exception {
+        var source = createHolder("EUR", "10000.00");
+        var destination = createHolder("EUR", null);
+
+        var first = transfer(source, destination, "6000.00", "rejeu-attente");
+        var second = transfer(source, destination, "6000.00", "rejeu-attente");
+
+        assertThat(first.statusCode()).isEqualTo(202);
+        assertThat(second.statusCode()).isEqualTo(202);
+        assertThat(second.body()).isEqualTo(first.body());
+        assertThat(second.headers().firstValue("Idempotent-Replayed")).hasValue("true");
+        assertThat(second.headers().firstValue("Location"))
+                .hasValue(first.headers().firstValue("Location").orElse(null));
+        assertThat(countTransfersFrom(source.accountId())).isEqualTo(1);
+        assertThat(heldAmountOf(source.accountId())).isEqualByComparingTo("6000.00");
+    }
+
+    @Test
+    void laClotureDUnCompteAvecReservationEstRefusee() throws Exception {
+        var source = createHolder("EUR", "10000.00");
+        var destination = createHolder("EUR", null);
+        transfer(source, destination, "6000.00", "reservation");
+
+        var response =
+                send("POST", "/accounts/" + source.accountId() + "/close", source.token(), null);
+
+        assertThat(response.statusCode()).isEqualTo(409);
+        assertThat(codeOf(response)).isEqualTo("ACCOUNT_HELD_FUNDS");
+        assertThat(
+                        parseJson(
+                                        send(
+                                                "GET",
+                                                "/accounts/" + source.accountId(),
+                                                source.token(),
+                                                null))
+                                .get("status")
+                                .asString())
+                .isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void unVirementEnAttenteEstIntrouvablePourLeTitulaireDeLaDestination() throws Exception {
+        var source = createHolder("EUR", "10000.00");
+        var destination = createHolder("EUR", null);
+        var created = parseJson(transfer(source, destination, "6000.00", "attente"));
+        var path = "/transfers/" + created.get("id").asString();
+
+        var bySource = send("GET", path, source.token(), null);
+        var byDestination = send("GET", path, destination.token(), null);
+        var byAdmin = send("GET", path, createToken(UUID.randomUUID(), ADMIN), null);
+
+        assertThat(bySource.statusCode()).isEqualTo(200);
+        assertThat(parseJson(bySource).get("status").asString()).isEqualTo("PENDING_REVIEW");
+        assertThat(byDestination.statusCode()).isEqualTo(404);
+        assertThat(codeOf(byDestination)).isEqualTo("TRANSFER_NOT_FOUND");
+        assertThat(byAdmin.statusCode()).isEqualTo(200);
     }
 }

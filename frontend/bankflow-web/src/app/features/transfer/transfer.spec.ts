@@ -17,6 +17,8 @@ const ACCOUNT: Account = {
   label: 'Courant',
   currency: 'EUR',
   balance: '1234.50',
+  heldAmount: '0.00',
+  availableBalance: '1234.50',
   status: 'ACTIVE',
   createdAt: '2026-11-23T10:00:00Z',
   closedAt: null,
@@ -211,6 +213,34 @@ describe('TransferPage', () => {
     expect(screen.getByText(/200,00\s€ vers FR76 9999 9000 0109 9999 9999 912/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Voir le compte source' }).getAttribute('href')).toBe(
       '/comptes/a1',
+    );
+    http.expectOne((r) => r.url === '/api/accounts').flush(page([ACCOUNT]));
+  });
+
+  it('affiche un virement en attente de validation et son annonce', async () => {
+    const { http, user } = await setup({ from: 'a1' });
+    await fillForm(user);
+    await goToReview(user);
+
+    await user.click(screen.getByRole('button', { name: 'Confirmer le virement' }));
+    http
+      .expectOne('/api/transfers')
+      .flush(
+        { ...TRANSFER, status: 'PENDING_REVIEW', completedAt: null },
+        { status: 202, statusText: 'Accepted' },
+      );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Virement en attente de validation' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /200,00\s€ vers FR76 9999 9000 0109 9999 9999 912 doit être validé par un conseiller/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/Le montant est retenu sur votre compte en attendant/)).toBeTruthy();
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'Virement en attente de validation.',
     );
     http.expectOne((r) => r.url === '/api/accounts').flush(page([ACCOUNT]));
   });

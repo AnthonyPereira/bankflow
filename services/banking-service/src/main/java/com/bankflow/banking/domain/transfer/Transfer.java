@@ -75,19 +75,20 @@ public class Transfer implements Persistable<UUID> {
             String description,
             UUID createdByCustomerId,
             Actor actor,
-            Instant now) {
+            Instant now,
+            TransferStatus status) {
         this.id = UUID.randomUUID();
         this.sourceAccountId = sourceAccountId;
         this.destinationAccountId = destinationAccountId;
         this.amount = amount.amount();
         this.currency = amount.currency();
         this.description = description;
-        this.status = TransferStatus.COMPLETED;
+        this.status = status;
         this.createdByCustomerId = createdByCustomerId;
         this.performedByUserId = actor.userId();
         this.performedByRole = actor.role();
         this.createdAt = now;
-        this.completedAt = now;
+        this.completedAt = status == TransferStatus.COMPLETED ? now : null;
     }
 
     /** Virement exécuté sur-le-champ : les soldes sont modifiés dans la même transaction. */
@@ -106,7 +107,28 @@ public class Transfer implements Persistable<UUID> {
                 description,
                 sourceCustomerId,
                 actor,
-                now);
+                now,
+                TransferStatus.COMPLETED);
+    }
+
+    /** Virement en attente de revue (ADR-008) : les fonds sont réservés, rien n'est exécuté. */
+    public static Transfer createPendingReview(
+            UUID sourceAccountId,
+            UUID destinationAccountId,
+            Money amount,
+            String description,
+            UUID sourceCustomerId,
+            Actor actor,
+            Instant now) {
+        return new Transfer(
+                sourceAccountId,
+                destinationAccountId,
+                amount,
+                description,
+                sourceCustomerId,
+                actor,
+                now,
+                TransferStatus.PENDING_REVIEW);
     }
 
     @Override

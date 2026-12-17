@@ -16,15 +16,16 @@ public final class IdempotentResponses {
     private IdempotentResponses() {}
 
     /**
-     * Rend la réponse enregistrée. Un 201 porte {@code Location} : le chemin {@code resourcePath}
-     * (par exemple {@code /transfers/{id}}) rempli avec l'{@code id} du corps.
+     * Rend la réponse enregistrée. Un 201 ou un 202 porte {@code Location} : le chemin {@code
+     * resourcePath} (par exemple {@code /transfers/{id}}) rempli avec l'{@code id} du corps.
      */
     public static ResponseEntity<String> createResponse(
             IdempotencyResult result, JsonMapper json, String resourcePath) {
         var stored = result.response();
         var builder =
                 ResponseEntity.status(stored.status()).contentType(MediaType.APPLICATION_JSON);
-        if (stored.status() == HttpStatus.CREATED.value()) {
+        if (stored.status() == HttpStatus.CREATED.value()
+                || stored.status() == HttpStatus.ACCEPTED.value()) {
             var id = json.readTree(stored.body()).get("id").asString();
             builder.location(createLocation(resourcePath, id));
         }
