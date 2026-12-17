@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,7 +94,7 @@ class OutboxPublisherEdgeCasesIntegrationTests extends CustomerApiTestSupport {
 
         assertThat(status(id)).isEqualTo("FAILED");
         assertThat(attempts(id)).isEqualTo(1);
-        verify(kafkaTemplate, never()).send(anyString(), anyString(), anyString());
+        verify(kafkaTemplate, never()).send(any(ProducerRecord.class));
     }
 
     @Test
@@ -103,7 +104,7 @@ class OutboxPublisherEdgeCasesIntegrationTests extends CustomerApiTestSupport {
         CompletableFuture<SendResult<String, String>> future = mock(CompletableFuture.class);
         when(future.get(anyLong(), any(TimeUnit.class)))
                 .thenThrow(new InterruptedException("arrêt"));
-        when(kafkaTemplate.send(anyString(), anyString(), anyString())).thenReturn(future);
+        when(kafkaTemplate.send(any(ProducerRecord.class))).thenReturn(future);
 
         publisher.publishBatch();
 

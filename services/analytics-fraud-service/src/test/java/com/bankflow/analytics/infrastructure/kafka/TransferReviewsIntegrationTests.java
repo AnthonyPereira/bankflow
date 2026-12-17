@@ -10,11 +10,15 @@ import java.net.http.HttpResponse;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
+import org.springframework.boot.test.context.SpringBootTest;
 
 /**
  * Consommation de {@code bank.transfer-reviews} : la revue OPEN et l'alerte HIGH_AMOUNT
  * apparaissent, un rejeu ne duplique rien, un message invalide part en DLT.
  */
+@AutoConfigureMetrics
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class TransferReviewsIntegrationTests extends AnalyticsTestSupport {
 
     @Value("${local.server.port}")

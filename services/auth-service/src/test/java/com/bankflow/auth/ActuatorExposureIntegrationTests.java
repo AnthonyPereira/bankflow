@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.endpoint.EndpointId;
 import org.springframework.boot.actuate.endpoint.web.PathMappedEndpoints;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 
 /** Seuls health et prometheus sont exposés en HTTP, sans jeton : l'info a été retirée. */
+@AutoConfigureMetrics
 class ActuatorExposureIntegrationTests extends AuthApiTestSupport {
 
     @Autowired private PathMappedEndpoints endpoints;

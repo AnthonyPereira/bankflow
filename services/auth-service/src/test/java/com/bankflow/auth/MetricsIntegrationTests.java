@@ -3,11 +3,13 @@ package com.bankflow.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 
 /**
  * Le point Prometheus est public (scrapé par Prometheus sur le port du service) et expose les
  * jauges de l'outbox à noms figés. Les détails du health restent masqués.
  */
+@AutoConfigureMetrics
 class MetricsIntegrationTests extends AuthApiTestSupport {
 
     @Test

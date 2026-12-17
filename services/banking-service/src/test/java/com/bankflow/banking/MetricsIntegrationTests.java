@@ -10,11 +10,13 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 
 /**
  * Le point Prometheus est public et expose les métriques métier à noms figés, consommées par les
  * dashboards. Les jauges outbox sont évaluées au scrape : la base est disponible dans les tests.
  */
+@AutoConfigureMetrics
 class MetricsIntegrationTests extends BankingApiTestSupport {
 
     @Autowired private TransferDecisionService transferDecisions;

@@ -12,6 +12,7 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Consommation de {@code OnboardingFailed} de bout en bout : l'utilisateur est désactivé, ses
  * refresh tokens révoqués et sa connexion refusée avec un message explicite.
  */
+@AutoConfigureMetrics
 class OnboardingFailureConsumerIntegrationTests extends AuthApiTestSupport {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();

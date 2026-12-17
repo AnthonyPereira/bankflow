@@ -1,7 +1,7 @@
 package com.bankflow.banking.infrastructure.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.bankflow.banking.BankingApiTestSupport;
@@ -10,6 +10,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +32,7 @@ class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
 
     @BeforeEach
     void setUp() {
-        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
                 .thenReturn(CompletableFuture.failedFuture(new KafkaException("indisponible")));
         jdbc.update("DELETE FROM outbox_events");
     }
@@ -101,7 +102,7 @@ class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
     @Test
     void uneRecordTooLargeExceptionPasseLEvenementEnFailed() throws Exception {
         var accountId = createAccount();
-        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
                 .thenReturn(
                         CompletableFuture.failedFuture(
                                 new RecordTooLargeException("message trop volumineux")));
@@ -120,7 +121,7 @@ class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
 
     @Test
     void unEvenementEnAttenteEstPublieAuRetourDeKafka() throws Exception {
-        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
                 .thenReturn(
                         CompletableFuture.failedFuture(new KafkaException("indisponible")),
                         CompletableFuture.completedFuture(null));
@@ -207,7 +208,7 @@ class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
         assertThat(rows).allSatisfy(row -> assertThat(row[0]).isEqualTo("PENDING"));
         assertThat(rows).extracting(row -> Integer.parseInt(row[1])).containsExactly(1, 0);
 
-        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));
         jdbc.update(
                 "UPDATE outbox_events SET next_attempt_at = now() - interval '1 second'"
@@ -245,7 +246,7 @@ class OutboxPublisherFailureIntegrationTests extends BankingApiTestSupport {
                         + " AND attempts = 1",
                 accountId);
 
-        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));
 
         assertThat(publisher.publishBatch()).isZero();

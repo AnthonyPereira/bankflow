@@ -9,12 +9,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Le point Prometheus est public et expose le compteur d'échecs définitifs d'emails à nom figé.
  * L'échec est provoqué par une notification sans contact client, au dernier essai autorisé.
  */
+@AutoConfigureMetrics
 class MetricsIntegrationTests extends NotificationApiTestSupport {
 
     @Autowired private JdbcTemplate jdbc;
