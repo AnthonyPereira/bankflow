@@ -242,6 +242,60 @@ class WelcomeSagaIntegrationTests extends BankingApiTestSupport {
     }
 
     @Test
+    void unClientSuspenduNObtientPasDeCompte() throws Exception {
+        var userId = UUID.randomUUID();
+        var customer = createCustomerRef(userId, CustomerStatus.SUSPENDED, false);
+        var saga = new Saga(UUID.randomUUID(), customer.getCustomerId(), userId);
+
+        send("OpenWelcomeAccount", saga);
+
+        awaitReply(saga, "WelcomeStepFailed", 1);
+        assertThat(countWelcomeRows(saga)).isZero();
+    }
+
+    @Test
+    void uneAnnulationSansOuvertureEstAcquittee() throws Exception {
+        var saga = newSaga(false);
+
+        send("CancelWelcome", saga);
+
+        awaitReply(saga, "WelcomeCancelled", 1);
+        assertThat(countWelcomeRows(saga)).isZero();
+    }
+
+    @Test
+    void leBonusNEstPasVerseSurUnCompteCloture() throws Exception {
+        var saga = newSaga(false);
+        send("OpenWelcomeAccount", saga);
+        var accountId = awaitOpenedAccount(saga);
+        jdbc.update(
+                "UPDATE accounts SET status = 'CLOSED', closed_at = now() WHERE id = ?::uuid",
+                accountId.toString());
+
+        send("GrantWelcomeBonus", saga);
+
+        awaitReply(saga, "WelcomeStepFailed", 1);
+        assertThat(balanceOf(accountId)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void unBonusDejaDepenseNEstPasRepris() throws Exception {
+        var saga = newSaga(false);
+        send("OpenWelcomeAccount", saga);
+        var accountId = awaitOpenedAccount(saga);
+        send("GrantWelcomeBonus", saga);
+        awaitReply(saga, "WelcomeBonusGranted", 1);
+        jdbc.update("UPDATE accounts SET balance = 10 WHERE id = ?::uuid", accountId.toString());
+
+        send("CancelWelcome", saga);
+
+        awaitReply(saga, "WelcomeStepFailed", 1);
+        assertThat(balanceOf(accountId)).isEqualByComparingTo("10");
+        assertThat(accountStatus(accountId)).isEqualTo("ACTIVE");
+        assertThat(isCancelled(saga)).isFalse();
+    }
+
+    @Test
     void uneCommandeInconnueArriveEnDlt() throws Exception {
         var saga = newSaga(false);
         var eventId = UUID.randomUUID();
