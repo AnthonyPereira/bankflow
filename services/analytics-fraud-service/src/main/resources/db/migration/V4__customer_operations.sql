@@ -11,3 +11,6 @@ CREATE TABLE customer_operations (
     CONSTRAINT ck_customer_operations_kind CHECK (kind IN ('DEPOSIT', 'WITHDRAWAL', 'TRANSFER_OUT'))
 );
 CREATE INDEX ix_customer_operations_customer ON customer_operations (customer_id, occurred_at);
+
+-- Client de démonstration ou non, pour que demo.admin voie les alertes de ses clients
+ALTER TABLE customer_contacts ADD COLUMN demo BOOLEAN NOT NULL DEFAULT FALSE;

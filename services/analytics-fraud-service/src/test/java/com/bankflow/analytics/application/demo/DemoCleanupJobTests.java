@@ -68,7 +68,7 @@ class DemoCleanupJobTests extends AnalyticsTestSupport {
                                 + " 'TransferReviewDecided' AND aggregate_id = ?",
                         String.class,
                         demoOpen);
-        assertThat(decision).contains("\"decision\":\"REJECTED\"").contains(CLEANUP_REASON);
+        assertThat(decision).contains("\"decision\": \"REJECTED\"").contains(CLEANUP_REASON);
         var decidedCount =
                 jdbc.queryForObject(
                         "SELECT count(*) FROM outbox_events WHERE event_type ="

@@ -32,6 +32,12 @@ public class CustomerContactSynchronizer {
             WHERE customer_id = ? AND user_id IS NULL
             """;
 
+    /** Mémorise si le client est un client de démonstration. */
+    public void markDemo(UUID customerId, boolean demo) {
+        jdbc.update(
+                "UPDATE customer_contacts SET demo = ? WHERE customer_id = ?", demo, customerId);
+    }
+
     private final JdbcTemplate jdbc;
 
     CustomerContactSynchronizer(JdbcTemplate jdbc) {

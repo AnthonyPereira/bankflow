@@ -45,6 +45,10 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
     void unCumulDeRetraitsEtVirementsAuDelaDuPlafondDeclencheCumulativeAmount() throws Exception {
         var customerId = UUID.randomUUID();
         var accountId = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO customer_contacts (customer_id, updated_at, demo) VALUES (?, now(),"
+                        + " TRUE)",
+                customerId);
         sendWithdrawal(UUID.randomUUID(), accountId, customerId, "2600.00", T1);
         sendWithdrawal(UUID.randomUUID(), accountId, customerId, "2600.00", T1.plusSeconds(3600));
         sendWithdrawal(UUID.randomUUID(), accountId, customerId, "2600.00", T1.plusSeconds(7200));
@@ -55,10 +59,11 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
         assertThat(countAlerts(customerId, "RAPID_SUCCESSION")).isZero();
         var alert =
                 jdbc.queryForMap(
-                        "SELECT severity, description FROM fraud_alerts WHERE customer_id = ?"
+                        "SELECT severity, description, demo FROM fraud_alerts WHERE customer_id = ?"
                                 + " AND rule_code = 'CUMULATIVE_AMOUNT'",
                         customerId);
         assertThat(alert.get("severity")).isEqualTo("HIGH");
+        assertThat((Boolean) alert.get("demo")).isTrue();
 
         // L'événement FraudAlertDetected part dans l'outbox, clé = customerId
         awaitTrue(() -> countOutboxFraudAlerts(customerId) == 1);
@@ -69,8 +74,8 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
                         customerId.toString());
         assertThat(row.get("topic")).isEqualTo("bank.fraud-alerts");
         assertThat((String) row.get("payload"))
-                .contains("\"ruleCode\":\"CUMULATIVE_AMOUNT\"")
-                .contains("\"severity\":\"HIGH\"")
+                .contains("\"ruleCode\": \"CUMULATIVE_AMOUNT\"")
+                .contains("\"severity\": \"HIGH\"")
                 .contains(customerId.toString());
     }
 

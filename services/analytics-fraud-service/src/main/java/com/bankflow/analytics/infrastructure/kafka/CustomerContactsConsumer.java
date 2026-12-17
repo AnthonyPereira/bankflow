@@ -49,5 +49,9 @@ class CustomerContactsConsumer {
         var customerId = EventEnvelopes.requireUuid(payload, "customerId");
         var userId = EventEnvelopes.requireUuid(payload, "userId");
         synchronizer.syncContact(customerId, userId, occurredAt);
+        var demo = payload.path("demo");
+        if (demo.isBoolean()) {
+            synchronizer.markDemo(customerId, demo.asBoolean());
+        }
     }
 }

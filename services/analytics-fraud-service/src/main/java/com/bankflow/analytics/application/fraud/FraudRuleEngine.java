@@ -48,8 +48,8 @@ public class FraudRuleEngine {
 
     /**
      * Crée l'alerte OPEN et publie {@code FraudAlertDetected}, sauf si une alerte de la même règle
-     * pour ce client existe déjà dans la fenêtre. Le service ne sait pas si le client est un client
-     * de démonstration : les alertes fenêtrées sont toujours {@code demo = false}.
+     * pour ce client existe déjà dans la fenêtre. Le drapeau {@code demo} vient de la copie locale
+     * du client ; un client inconnu est traité comme réel.
      */
     private void createAlert(FraudRule rule, CustomerOperation operation, String description) {
         var windowStart = Timestamp.from(operation.occurredAt().minus(rule.window()));
@@ -68,12 +68,14 @@ public class FraudRuleEngine {
         jdbc.update(
                 "INSERT INTO fraud_alerts (id, transfer_id, customer_id, rule_code, severity,"
                         + " description, status, demo, created_at)"
-                        + " VALUES (?, NULL, ?, ?, ?, ?, 'OPEN', FALSE, ?)",
+                        + " VALUES (?, NULL, ?, ?, ?, ?, 'OPEN', COALESCE((SELECT demo FROM"
+                        + " customer_contacts WHERE customer_id = ?), FALSE), ?)",
                 alertId,
                 operation.customerId(),
                 rule.code(),
                 rule.severity(),
                 description,
+                operation.customerId(),
                 Timestamp.from(operation.occurredAt()));
         events.fraudAlertDetected(
                 alertId,
