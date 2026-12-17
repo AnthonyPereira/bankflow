@@ -16,9 +16,11 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 
+@AutoConfigureMetrics
 class CustomerEventsIntegrationTests extends BankingApiTestSupport {
 
     private static final String TOPIC = "bank.customers";
@@ -215,6 +217,9 @@ class CustomerEventsIntegrationTests extends BankingApiTestSupport {
 
         awaitTrue(() -> countRefs(customerId) == 1);
         assertThat(awaitDeadLetter(illisible)).isTrue();
+        // Chaque message envoyé en DLT incrémente le compteur avec son topic de destination
+        assertThat(prometheus())
+                .contains("bankflow_dlt_messages_total{topic=\"bank.customers.DLT\"}");
     }
 
     @Test
@@ -241,6 +246,13 @@ class CustomerEventsIntegrationTests extends BankingApiTestSupport {
                                 Integer.class,
                                 eventId))
                 .isEqualTo(1);
+    }
+
+    /** Sortie du point Prometheus du service, accessible sans jeton. */
+    private String prometheus() throws Exception {
+        var response = send("GET", "/actuator/prometheus", null, null);
+        assertThat(response.statusCode()).isEqualTo(200);
+        return response.body();
     }
 
     /** Lit le DLT jusqu'à y trouver cette valeur (attente bornée). */

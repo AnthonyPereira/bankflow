@@ -1,13 +1,14 @@
 package com.bankflow.auth.infrastructure.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.bankflow.auth.AuthApiTestSupport;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,7 +30,7 @@ class OutboxPublisherFailureIntegrationTests extends AuthApiTestSupport {
 
     @BeforeEach
     void setUp() {
-        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
                 .thenReturn(CompletableFuture.failedFuture(new KafkaException("indisponible")));
         jdbc.update("DELETE FROM outbox_events");
     }
@@ -83,7 +84,7 @@ class OutboxPublisherFailureIntegrationTests extends AuthApiTestSupport {
     @Test
     void uneRecordTooLargeExceptionPasseLEvenementEnFailed() throws Exception {
         var userId = registerUser();
-        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
                 .thenReturn(
                         CompletableFuture.failedFuture(
                                 new RecordTooLargeException("message trop volumineux")));

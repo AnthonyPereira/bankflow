@@ -3,14 +3,26 @@ package com.bankflow.analytics.infrastructure.kafka;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.analytics.AnalyticsTestSupport;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
+import org.springframework.boot.test.context.SpringBootTest;
 
 /**
  * Consommation de {@code bank.transfer-reviews} : la revue OPEN et l'alerte HIGH_AMOUNT
  * apparaissent, un rejeu ne duplique rien, un message invalide part en DLT.
  */
+@AutoConfigureMetrics
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class TransferReviewsIntegrationTests extends AnalyticsTestSupport {
+
+    @Value("${local.server.port}")
+    private int port;
 
     @Test
     void uneDemandeDeRevueCreeLaRevueEtLAlerte() throws Exception {
@@ -140,6 +152,27 @@ class TransferReviewsIntegrationTests extends AnalyticsTestSupport {
         awaitTrue(() ->
                 readDlt("bank.transfer-reviews.DLT").stream()
                         .anyMatch(value -> value.contains("TransferUnknown")));
+        // Chaque message envoyé en DLT incrémente le compteur avec son topic de destination
+        assertThat(prometheus())
+                .contains("bankflow_dlt_messages_total{topic=\"bank.transfer-reviews.DLT\"}");
+    }
+
+    /** Sortie du point Prometheus du service, accessible sans jeton. */
+    private String prometheus() throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            var response =
+                    client.send(
+                            HttpRequest.newBuilder(
+                                            URI.create(
+                                                    "http://127.0.0.1:"
+                                                            + port
+                                                            + "/actuator/prometheus"))
+                                    .GET()
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(200);
+            return response.body();
+        }
     }
 
     private int countReviews(UUID transferId) {

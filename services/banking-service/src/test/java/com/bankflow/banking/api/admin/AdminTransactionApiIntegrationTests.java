@@ -52,6 +52,29 @@ class AdminTransactionApiIntegrationTests extends BankingApiTestSupport {
                 accountId);
     }
 
+    /**
+     * Toutes les pages réunies : d'autres tests insèrent des opérations datées dans le futur, qui
+     * occupent le haut de la liste triée par date.
+     */
+    private JsonNode allPages(String query, String token) throws Exception {
+        var merged = tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode();
+        var items = merged.putArray("items");
+        for (var page = 0; page < 200; page++) {
+            var current =
+                    parseJson(
+                            send(
+                                    "GET",
+                                    "/admin/transactions?" + query + "size=100&page=" + page,
+                                    token,
+                                    null));
+            if (current.get("items") == null || current.get("items").isEmpty()) {
+                break;
+            }
+            items.addAll((tools.jackson.databind.node.ArrayNode) current.get("items"));
+        }
+        return merged;
+    }
+
     /** Éléments de la page limités aux opérations des comptes donnés, par identifiant. */
     private List<JsonNode> itemsOf(JsonNode page, String... accountIds) {
         var result = new java.util.ArrayList<JsonNode>();
@@ -84,7 +107,7 @@ class AdminTransactionApiIntegrationTests extends BankingApiTestSupport {
         var admin = createToken(UUID.randomUUID(), ADMIN);
 
         var all = send("GET", "/admin/transactions?size=100", admin, null);
-        var mine = itemsOf(parseJson(all), holder.accountId());
+        var mine = itemsOf(allPages("", admin), holder.accountId());
         assertThat(all.statusCode()).isEqualTo(200);
         assertThat(mine).hasSize(2);
         // Tri du plus récent au plus ancien, vérifié sur les opérations de ce client
@@ -96,15 +119,13 @@ class AdminTransactionApiIntegrationTests extends BankingApiTestSupport {
         assertThat(newest.get("accountId").asString()).isEqualTo(holder.accountId());
         assertThat(newest.get("createdAt").asString()).isNotEmpty();
 
-        var deposits =
-                parseJson(send("GET", "/admin/transactions?type=DEPOSIT&size=100", admin, null));
+        var deposits = allPages("type=DEPOSIT&", admin);
         var myDeposits = itemsOf(deposits, holder.accountId());
         assertThat(myDeposits).hasSize(2);
         assertThat(myDeposits.stream().map(item -> item.get("type").asString()))
                 .containsOnly("DEPOSIT");
 
-        var withdrawals =
-                parseJson(send("GET", "/admin/transactions?type=WITHDRAWAL&size=100", admin, null));
+        var withdrawals = allPages("type=WITHDRAWAL&", admin);
         assertThat(itemsOf(withdrawals, holder.accountId())).isEmpty();
     }
 
@@ -138,13 +159,13 @@ class AdminTransactionApiIntegrationTests extends BankingApiTestSupport {
 
         var forDemoAdmin = send("GET", "/admin/transactions?size=100", restricted, null);
         assertThat(forDemoAdmin.statusCode()).isEqualTo(200);
-        var demoPage = parseJson(forDemoAdmin);
+        var demoPage = allPages("", restricted);
         assertThat(itemsOf(demoPage, real.accountId())).isEmpty();
         var myDemoItems = itemsOf(demoPage, demo.accountId());
         assertThat(myDemoItems).isNotEmpty();
         assertThat(myDemoItems.get(0).get("amount").asString()).isEqualTo("50.00");
 
-        var forRealAdmin = parseJson(send("GET", "/admin/transactions?size=100", realAdmin, null));
+        var forRealAdmin = allPages("", realAdmin);
         assertThat(itemsOf(forRealAdmin, real.accountId())).isNotEmpty();
         assertThat(itemsOf(forRealAdmin, demo.accountId())).isNotEmpty();
     }
