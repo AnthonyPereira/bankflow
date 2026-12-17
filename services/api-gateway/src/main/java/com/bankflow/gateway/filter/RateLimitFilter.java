@@ -81,11 +81,13 @@ class RateLimitFilter extends OncePerRequestFilter {
                 isPost
                         || HttpMethod.PUT.matches(request.getMethod())
                         || HttpMethod.DELETE.matches(request.getMethod());
-        // L'ouverture du flux SSE est un GET : même limitation par adresse que les écritures
+        // L'ouverture du flux SSE est un GET : même limitation par adresse que les écritures.
+        // Spring route aussi HEAD vers un GET : le flux est limité pour les deux méthodes.
+        var isGetOrHead =
+                HttpMethod.GET.matches(request.getMethod())
+                        || HttpMethod.HEAD.matches(request.getMethod());
         var isStreamOpen =
-                !isWrite
-                        && HttpMethod.GET.matches(request.getMethod())
-                        && STREAM_PATH.equals(RequestPaths.normalizePath(request));
+                !isWrite && isGetOrHead && STREAM_PATH.equals(RequestPaths.normalizePath(request));
         if (!isWrite && !isStreamOpen) {
             chain.doFilter(request, response);
             return;
