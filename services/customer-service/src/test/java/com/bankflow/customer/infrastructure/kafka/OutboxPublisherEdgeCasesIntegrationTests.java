@@ -11,6 +11,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.bankflow.customer.CustomerApiTestSupport;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -23,6 +25,7 @@ import org.springframework.kafka.support.SendResult;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -34,12 +37,25 @@ class OutboxPublisherEdgeCasesIntegrationTests extends CustomerApiTestSupport {
 
     @MockitoSpyBean private ObjectMapper objectMapper;
 
-    @Autowired private OutboxPublisher publisher;
+    @Autowired private PlatformTransactionManager transactionManager;
+    private OutboxPublisher publisher;
     @Autowired private JdbcTemplate jdbc;
 
     @BeforeEach
     void setUp() {
         jdbc.update("DELETE FROM outbox_events");
+        // Les contextes de test en cache ont leur propre publisher sur la même base : les lignes
+        // de test ne sont dues que dans une heure, et seul ce publisher a une horloge en avance.
+        publisher =
+                new OutboxPublisher(
+                        jdbc,
+                        transactionManager,
+                        kafkaTemplate,
+                        objectMapper,
+                        Clock.offset(Clock.systemUTC(), Duration.ofHours(1)),
+                        100,
+                        10,
+                        Duration.ofSeconds(5));
     }
 
     private UUID insertPendingEvent() {
@@ -49,7 +65,7 @@ class OutboxPublisherEdgeCasesIntegrationTests extends CustomerApiTestSupport {
                         + " event_version, topic, message_key, payload, status, attempts,"
                         + " next_attempt_at, occurred_at, created_at)"
                         + " VALUES (?, 'Test', ?, 'TestEvent', 1, 'bank.customers', ?,"
-                        + " CAST(? AS jsonb), 'PENDING', 0, now() - interval '1 second',"
+                        + " CAST(? AS jsonb), 'PENDING', 0, now() + interval '30 minutes',"
                         + " now() - interval '1 second', now() - interval '1 second')",
                 id,
                 UUID.randomUUID(),
