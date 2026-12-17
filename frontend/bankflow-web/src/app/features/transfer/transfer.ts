@@ -164,7 +164,12 @@ export class TransferPage {
   protected readonly announcement = computed(() => {
     const result = this.outcome();
     // Un échec est annoncé par son propre `role="alert"` : l'annoncer ici le doublerait.
-    return result?.kind === 'success' && this.step() === 'result' ? 'Virement effectué.' : '';
+    if (result?.kind !== 'success' || this.step() !== 'result') {
+      return '';
+    }
+    return result.transfer.status === 'PENDING_REVIEW'
+      ? 'Virement en attente de validation.'
+      : 'Virement effectué.';
   });
   protected readonly source = computed<Account | null>(() => {
     if (this.isAdmin()) {

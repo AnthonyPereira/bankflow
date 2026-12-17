@@ -2,6 +2,7 @@ package com.bankflow.banking.domain.account;
 
 import com.bankflow.banking.domain.account.exception.AccountBalanceNotZeroException;
 import com.bankflow.banking.domain.account.exception.AccountClosedException;
+import com.bankflow.banking.domain.account.exception.AccountHeldFundsException;
 import com.bankflow.banking.domain.account.exception.InsufficientFundsException;
 import com.bankflow.banking.domain.money.Currency;
 import com.bankflow.banking.domain.money.Money;
@@ -42,6 +43,10 @@ public class Account {
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal balance;
 
+    /** Réservation de fonds en attente de revue (ADR-008) : réduit le solde disponible. */
+    @Column(name = "held_amount", nullable = false, precision = 19, scale = 4)
+    private BigDecimal heldAmount = BigDecimal.ZERO;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private AccountStatus status;
@@ -65,6 +70,7 @@ public class Account {
         this.currency = currency;
         this.label = label;
         this.balance = Money.createZero(currency).amount();
+        this.heldAmount = Money.createZero(currency).amount();
         this.status = AccountStatus.ACTIVE;
         this.createdAt = now;
     }
@@ -80,6 +86,9 @@ public class Account {
         if (status == AccountStatus.CLOSED) {
             throw new AccountClosedException();
         }
+        if (heldAmount.signum() != 0) {
+            throw new AccountHeldFundsException();
+        }
         if (!getBalance().isZero()) {
             throw new AccountBalanceNotZeroException();
         }
@@ -93,14 +102,27 @@ public class Account {
         this.balance = getBalance().add(amount).amount();
     }
 
-    /** Débite le compte sans jamais le rendre négatif. Refusé sur un compte clôturé. */
+    /**
+     * Débite le compte sans jamais rendre le solde disponible négatif (retrait, virement,
+     * compensation). Refusé sur un compte clôturé.
+     */
     public void debit(Money amount) {
         requireOpen();
         var newBalance = getBalance().subtract(amount);
-        if (newBalance.isNegative()) {
+        if (newBalance.amount().compareTo(heldAmount) < 0) {
             throw new InsufficientFundsException();
         }
         this.balance = newBalance.amount();
+    }
+
+    /** Réserve des fonds pour un virement en attente de revue (ADR-008). */
+    public void hold(Money amount) {
+        requireOpen();
+        var available = getBalance().subtract(getHeldAmount()).subtract(amount);
+        if (available.isNegative()) {
+            throw new InsufficientFundsException();
+        }
+        this.heldAmount = getHeldAmount().add(amount).amount();
     }
 
     private void requireOpen() {
@@ -115,6 +137,15 @@ public class Account {
 
     public Money getBalance() {
         return new Money(balance, currency);
+    }
+
+    public Money getHeldAmount() {
+        return new Money(heldAmount, currency);
+    }
+
+    /** Solde disponible : le solde comptable moins les réservations en cours. */
+    public Money getAvailableBalance() {
+        return getBalance().subtract(getHeldAmount());
     }
 
     public UUID getId() {

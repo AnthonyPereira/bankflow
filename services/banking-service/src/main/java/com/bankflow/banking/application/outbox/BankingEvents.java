@@ -20,6 +20,7 @@ public class BankingEvents {
     public static final String TOPIC_ACCOUNTS = "bank.accounts";
     public static final String TOPIC_TRANSACTIONS = "bank.transactions";
     public static final String TOPIC_TRANSFERS = "bank.transfers";
+    public static final String TOPIC_TRANSFER_REVIEWS = "bank.transfer-reviews";
 
     private final OutboxWriter outbox;
 
@@ -108,6 +109,30 @@ public class BankingEvents {
                 transfer.getSourceAccountId().toString(),
                 payload,
                 occurredAt);
+    }
+
+    /**
+     * Demande de revue d'un virement au-dessus du seuil (ADR-008), publiée sur son propre topic :
+     * les consommateurs de {@code bank.transfers} renverraient un type inconnu en DLQ.
+     */
+    public void transferReviewRequested(Transfer transfer, Account source, Account destination) {
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("transferId", transfer.getId().toString());
+        payload.put("sourceAccountId", transfer.getSourceAccountId().toString());
+        payload.put("sourceCustomerId", source.getCustomerId().toString());
+        payload.put("destinationAccountId", transfer.getDestinationAccountId().toString());
+        payload.put("destinationCustomerId", destination.getCustomerId().toString());
+        payload.put("amount", formatAmount(transfer.getAmount().amount()));
+        payload.put("currency", transfer.getCurrency().name());
+        payload.put("performedByRole", transfer.getPerformedByRole().name());
+        outbox.append(
+                "TRANSFER",
+                transfer.getId(),
+                "TransferReviewRequested",
+                TOPIC_TRANSFER_REVIEWS,
+                transfer.getSourceAccountId().toString(),
+                payload,
+                transfer.getCreatedAt());
     }
 
     /** Montant en texte décimal à deux décimales, jamais en nombre JSON. */

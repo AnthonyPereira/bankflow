@@ -15,6 +15,8 @@ const ACCOUNT: Account = {
   label: null,
   currency: 'EUR',
   balance: '1234.50',
+  heldAmount: '0.00',
+  availableBalance: '1234.50',
   status: 'ACTIVE',
   createdAt: '2026-11-23T10:00:00Z',
   closedAt: null,
@@ -68,6 +70,18 @@ describe('Accounts', () => {
     expect(screen.getAllByText(/1\s234,50\s€/).length).toBe(2);
     expect(screen.getByText('Clôturé')).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Client' })).toBeNull();
+  });
+
+  it('affiche « dont … retenus » sous le solde d’un compte avec un montant retenu', async () => {
+    await setup(page([{ ...ACCOUNT, heldAmount: '6000.00', availableBalance: '6234.50' }]));
+
+    expect(await screen.findByText(/dont\s+6\s000,00\s€\s+retenus/)).toBeTruthy();
+  });
+
+  it('n’affiche rien sous le solde quand heldAmount vaut 0.00', async () => {
+    await setup(page([ACCOUNT]));
+
+    expect(screen.queryByText(/retenus/)).toBeNull();
   });
 
   it('fait de chaque compte un lien vers son détail', async () => {

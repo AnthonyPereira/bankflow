@@ -17,6 +17,7 @@ import com.bankflow.banking.application.transfer.exception.TransferCurrencyMisma
 import com.bankflow.banking.application.transfer.exception.TransferNotFoundException;
 import com.bankflow.banking.domain.account.exception.AccountBalanceNotZeroException;
 import com.bankflow.banking.domain.account.exception.AccountClosedException;
+import com.bankflow.banking.domain.account.exception.AccountHeldFundsException;
 import com.bankflow.banking.domain.account.exception.InsufficientFundsException;
 import com.bankflow.banking.domain.transaction.exception.AlreadyCompensatedException;
 import com.bankflow.banking.domain.transaction.exception.CompensationNotAllowedException;
@@ -85,6 +86,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccountBalanceNotZeroException.class)
     ProblemDetail handleAccountBalanceNotZero(AccountBalanceNotZeroException exception) {
         return buildProblem(HttpStatus.CONFLICT, "ACCOUNT_BALANCE_NOT_ZERO", exception);
+    }
+
+    @ExceptionHandler(AccountHeldFundsException.class)
+    ProblemDetail handleAccountHeldFunds(AccountHeldFundsException exception) {
+        return buildProblem(HttpStatus.CONFLICT, "ACCOUNT_HELD_FUNDS", exception);
     }
 
     @ExceptionHandler(AccountNumberUnavailableException.class)

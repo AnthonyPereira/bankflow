@@ -31,6 +31,8 @@ const ACCOUNT: Account = {
   label: 'Courant',
   currency: 'EUR',
   balance: '10.00',
+  heldAmount: '0.00',
+  availableBalance: '10.00',
   status: 'ACTIVE',
   createdAt: '2026-11-23T10:00:00Z',
   closedAt: null,

@@ -22,6 +22,8 @@ const ACCOUNT: Account = {
   label: 'Vacances',
   currency: 'EUR',
   balance: '1234.50',
+  heldAmount: '0.00',
+  availableBalance: '1234.50',
   status: 'ACTIVE',
   createdAt: '2026-11-23T10:00:00Z',
   closedAt: null,
@@ -114,6 +116,24 @@ describe('AccountDetail', () => {
       .flush({ code: 'ACCOUNT_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
 
     expect((await screen.findByRole('alert')).textContent).toBe('Compte introuvable.');
+  });
+
+  it('affiche le montant retenu et le solde disponible quand heldAmount ne vaut pas 0.00', async () => {
+    await setup({
+      account: { ...ACCOUNT, heldAmount: '6000.00', availableBalance: '9234.50' },
+    });
+
+    expect(screen.getByText('Montant retenu')).toBeTruthy();
+    expect(screen.getByText(/6\s000,00\s€/)).toBeTruthy();
+    expect(screen.getByText('Solde disponible')).toBeTruthy();
+    expect(screen.getByText(/9\s234,50\s€/)).toBeTruthy();
+  });
+
+  it('n’affiche ni montant retenu ni solde disponible quand heldAmount vaut 0.00', async () => {
+    await setup();
+
+    expect(screen.queryByText('Montant retenu')).toBeNull();
+    expect(screen.queryByText('Solde disponible')).toBeNull();
   });
 
   it('propose Dépôt et Retrait, sans annulation, à un client', async () => {

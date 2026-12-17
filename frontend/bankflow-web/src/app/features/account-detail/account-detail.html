@@ -54,6 +54,16 @@
         <dt>Solde</dt>
         <dd class="balance">{{ current.balance | amount: current.currency }}</dd>
       </div>
+      @if (current.heldAmount !== '0.00') {
+        <div>
+          <dt>Montant retenu</dt>
+          <dd>{{ current.heldAmount | amount: current.currency }}</dd>
+        </div>
+        <div>
+          <dt>Solde disponible</dt>
+          <dd class="balance">{{ current.availableBalance | amount: current.currency }}</dd>
+        </div>
+      }
     </dl>
 
     <div aria-live="polite">
