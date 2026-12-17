@@ -8,6 +8,10 @@ export interface Account {
   label: string | null;
   currency: Currency;
   balance: string;
+  /** Montant retenu (chaîne décimale à 2 chiffres, `"0.00"` sans réservation). */
+  heldAmount: string;
+  /** Solde disponible : balance moins heldAmount. */
+  availableBalance: string;
   status: AccountStatus;
   createdAt: string;
   closedAt: string | null;

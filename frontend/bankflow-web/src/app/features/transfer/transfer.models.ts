@@ -19,7 +19,7 @@ export interface Transfer {
   amount: string;
   currency: Currency;
   description: string | null;
-  status: 'PENDING' | 'COMPLETED' | 'REJECTED';
+  status: 'PENDING' | 'COMPLETED' | 'REJECTED' | 'PENDING_REVIEW';
   performedBy: PerformedBy;
   createdAt: string;
   completedAt: string | null;

@@ -8,6 +8,8 @@ function build(currency: 'EUR' | 'USD', balance: string): Account {
     label: null,
     currency,
     balance,
+    heldAmount: '0.00',
+    availableBalance: balance,
     status: 'ACTIVE',
     createdAt: '2026-11-23T10:00:00Z',
     closedAt: null,

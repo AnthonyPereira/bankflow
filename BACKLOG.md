@@ -614,7 +614,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-021-05 — Gérer les timeouts et les sagas bloquées
 - [ ] BF-021-06 — Ajouter les événements supplémentaires et documenter leurs contrats
 - [ ] BF-021-07 — Tests : chemin nominal, échec avec compensation, événements dupliqués
-- [ ] BF-021-08 — Cas d'usage : **virement contrôlé**. Un virement signalé par `HIGH_AMOUNT` passe en `PENDING_REVIEW` et son montant est retenu sur le compte source. La décision de l'administrateur l'exécute (`COMPLETED`) ou libère les fonds (`REJECTED`). L'attente n'a pas de délai limite → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
+- [~] BF-021-08 — Cas d'usage : **virement contrôlé**. Un virement signalé par `HIGH_AMOUNT` passe en `PENDING_REVIEW` et son montant est retenu sur le compte source. La décision de l'administrateur l'exécute (`COMPLETED`) ou libère les fonds (`REJECTED`). L'attente n'a pas de délai limite → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
 - [ ] BF-021-09 — Vitrine : les virements de démonstration encore en `PENDING_REVIEW` sont refusés automatiquement chaque nuit, avec une notification au client
 
 ### Critères de validation

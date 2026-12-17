@@ -23,6 +23,7 @@ create_topic bank.users 3 30
 create_topic bank.customers 3 30
 create_topic bank.accounts 6 30
 create_topic bank.transfers 6 30
+create_topic bank.transfer-reviews 6 30
 create_topic bank.transactions 6 30
 create_topic bank.fraud-alerts 3 90
 
@@ -32,6 +33,7 @@ create_topic bank.users.DLT 3 30
 create_topic bank.customers.DLT 3 30
 create_topic bank.accounts.DLT 6 30
 create_topic bank.transfers.DLT 6 30
+create_topic bank.transfer-reviews.DLT 6 30
 create_topic bank.transactions.DLT 6 30
 create_topic bank.fraud-alerts.DLT 3 90
 
