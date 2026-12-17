@@ -133,7 +133,8 @@ class MoneyConcurrencyIntegrationTests extends BankingApiTestSupport {
         var appels = new ArrayList<Callable<HttpResponse<String>>>();
         for (int i = 0; i < 40; i++) {
             var de = comptes.get(hasard.nextInt(4));
-            var vers = comptes.get(hasard.nextInt(4));
+            // Destination toujours différente de la source (virement vers soi-même refusé : 400)
+            var vers = comptes.get((comptes.indexOf(de) + 1 + hasard.nextInt(3)) % 4);
             var montant = montantAuHasard();
             appels.add(() -> virement(de, vers, montant));
         }
@@ -159,7 +160,8 @@ class MoneyConcurrencyIntegrationTests extends BankingApiTestSupport {
     @Test
     void vingtRequetesAvecLaMemeCleDidempotenceNeCreeQuUnVirement() throws Exception {
         var source = nouveauCompte("500.00");
-        var destination = nouveauCompte("0.00");
+        // Un dépôt de 0,00 est refusé (400) : la destination démarre à 1,00
+        var destination = nouveauCompte("1.00");
         var cle = UUID.randomUUID().toString();
         var appels = new ArrayList<Callable<HttpResponse<String>>>();
         for (int i = 0; i < 20; i++) {
@@ -190,7 +192,7 @@ class MoneyConcurrencyIntegrationTests extends BankingApiTestSupport {
                                 source.accountId()))
                 .isEqualTo(1L);
         assertThat(solde(source.accountId())).isEqualByComparingTo("480.00");
-        assertThat(solde(destination.accountId())).isEqualByComparingTo("20.00");
+        assertThat(solde(destination.accountId())).isEqualByComparingTo("21.00");
         assertLedgerInvariants(jdbc, source.accountId(), destination.accountId());
     }
 
