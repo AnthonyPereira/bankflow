@@ -5,6 +5,7 @@ import com.bankflow.analytics.application.fraud.exception.ReviewAlreadyDecidedEx
 import com.bankflow.analytics.application.fraud.exception.ReviewNotFoundException;
 import com.bankflow.analytics.application.fraud.model.TransferReview;
 import com.bankflow.analytics.application.outbox.FraudEvents;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -37,16 +38,19 @@ public class TransferReviewService {
     private final ProcessedEventRecorder processedEvents;
     private final FraudEvents events;
     private final Clock clock;
+    private final MeterRegistry meters;
 
     TransferReviewService(
             JdbcTemplate jdbc,
             ProcessedEventRecorder processedEvents,
             FraudEvents events,
-            Clock clock) {
+            Clock clock,
+            MeterRegistry meters) {
         this.jdbc = jdbc;
         this.processedEvents = processedEvents;
         this.events = events;
         this.clock = clock;
+        this.meters = meters;
     }
 
     /**
@@ -86,6 +90,7 @@ public class TransferReviewService {
                 "Virement en attente de validation : montant supérieur au seuil de revue.",
                 requested.demo(),
                 Timestamp.from(requested.requestedAt()));
+        meters.counter("bankflow.fraud.alerts", "rule", RULE_HIGH_AMOUNT).increment();
     }
 
     /** Liste paginée des revues du statut demandé, triée par date de demande croissante. */

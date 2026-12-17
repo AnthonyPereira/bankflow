@@ -1,6 +1,7 @@
 package com.bankflow.analytics.infrastructure.kafka;
 
 import com.bankflow.analytics.infrastructure.kafka.exception.InvalidEventException;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.DateTimeException;
 import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
@@ -35,6 +36,7 @@ class KafkaConsumerConfig {
     @Bean
     CommonErrorHandler createErrorHandler(
             KafkaTemplate<String, String> kafkaTemplate,
+            MeterRegistry meterRegistry,
             @Value("${bankflow.kafka.retry.initial-interval-ms:1000}") long initialIntervalMs,
             @Value("${bankflow.kafka.retry.max-interval-ms:60000}") long maxIntervalMs) {
         // Suffixe « .DLT » (ADR-009) et même partition que le message d'origine
@@ -45,6 +47,10 @@ class KafkaConsumerConfig {
                                 new TopicPartition(record.topic() + ".DLT", record.partition()));
         ConsumerRecordRecoverer recoverer =
                 (record, exception) -> {
+                    // Le tag topic désigne la Dead Letter Topic de destination (ADR-009)
+                    meterRegistry
+                            .counter("bankflow.dlt.messages", "topic", record.topic() + ".DLT")
+                            .increment();
                     log.error(
                             "Message {}-{}@{} envoyé en DLT ({})",
                             record.topic(),

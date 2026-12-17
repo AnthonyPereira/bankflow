@@ -3,6 +3,7 @@ package com.bankflow.analytics.application.fraud;
 import com.bankflow.analytics.application.fraud.model.CustomerOperation;
 import com.bankflow.analytics.application.fraud.rule.FraudRule;
 import com.bankflow.analytics.application.outbox.FraudEvents;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
@@ -22,16 +23,19 @@ public class FraudRuleEngine {
     private final List<FraudRule> rules;
     private final FraudEvents events;
     private final JdbcTemplate jdbc;
+    private final MeterRegistry meters;
 
     FraudRuleEngine(
             CustomerOperationHistory history,
             List<FraudRule> rules,
             FraudEvents events,
-            JdbcTemplate jdbc) {
+            JdbcTemplate jdbc,
+            MeterRegistry meters) {
         this.history = history;
         this.rules = rules;
         this.events = events;
         this.jdbc = jdbc;
+        this.meters = meters;
     }
 
     /** Applique les règles aux opérations d'un même événement bancaire. */
@@ -83,6 +87,7 @@ public class FraudRuleEngine {
                 description,
                 operation.customerId(),
                 Timestamp.from(operation.occurredAt()));
+        meters.counter("bankflow.fraud.alerts", "rule", rule.code()).increment();
         events.fraudAlertDetected(
                 alertId,
                 operation.customerId(),
