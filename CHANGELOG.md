@@ -4,6 +4,31 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 
 ## [Non publié]
 
+## [0.4.0] — 2026-12-17
+
+### Ajouté
+
+- **Virements suspects** (BF-015, BF-021, [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)) : un virement de plus de 5 000 attend la décision d'un conseiller, fonds retenus. L'administrateur le valide ou le refuse avec un motif, et le client est notifié à chaque étape. #160 #163 #166
+- **Alertes de fraude** (BF-015, BF-018-04) : opérations rapprochées (5 en 2 minutes) et cumul élevé (plus de 10 000 EUR en 24 h), avec un écran admin pour les traiter ou les ignorer. #168
+- **Compte courant et bonus de bienvenue** (BF-021, [ADR-010](docs/adr/ADR-010-saga-initialisation-client.md)) : chaque inscription ouvre un compte crédité de 50 EUR, par une saga avec compensation. #167
+- **Statistiques** (BF-014) : revenus, dépenses et évolution pour le client, annulations déduites. #161 #172
+- **Tableau de bord administrateur** (BF-018-05, BF-018-06) : indicateurs globaux et surveillance des transactions. #169
+- **Bénéficiaires** (BF-024-01) : carnet de bénéficiaires, utilisable depuis le formulaire de virement. #164
+- **Relevés de compte** (BF-024-02) : export CSV et PDF sur une période. #165
+- **Vitrine** (BF-021-09) : les virements de démonstration en attente sont refusés automatiquement chaque nuit. #168
+- **Test de bout en bout** du virement suspect validé par l'administrateur. #170
+
+### Corrigé
+
+- **Outbox** : une panne de Kafka ne bloque plus définitivement les événements d'un compte. #173
+- **Comptes de démonstration** : de mauvais mots de passe ne les verrouillent plus pour les autres visiteurs. #173
+- **Notifications** : limite des flux temps réel rendue atomique, limite de débit à l'ouverture, purge après 180 jours. #173
+
+### Déploiement
+
+- Nouveau service `analytics-fraud-service`, à ajouter au compose de production avec `ANALYTICS_SERVICE_URL` sur la Gateway.
+- Nouveaux topics : `kafka-init` doit être rejoué avant le démarrage des services. L'Auth Service consomme désormais Kafka.
+
 ## [0.3.0] — 2026-12-11
 
 ### Ajouté

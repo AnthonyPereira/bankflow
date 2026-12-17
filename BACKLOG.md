@@ -419,7 +419,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-013-06 — Gérer les messages illisibles (poison pills) avec `ErrorHandlingDeserializer`
 - [x] BF-013-07 — Valider l'offset seulement après l'effet métier (ack manuel ou `AckMode.RECORD`)
 - [x] BF-013-08 — Documenter une procédure de rejeu de la DLQ (runbook) → [rejeu d'une DLT](docs/runbooks/rejeu-dlq.md)
-- [ ] BF-013-09 — Généraliser à tous les consommateurs (Customer, Notification, Analytics & Fraud). Customer, Notification et Banking faits en 0.3.0 ; Analytics & Fraud avec la 0.4.0
+- [x] BF-013-09 — Généraliser à tous les consommateurs (Customer, Notification, Analytics & Fraud). Customer, Notification et Banking faits en 0.3.0 ; Analytics & Fraud avec la 0.4.0
 
 ### Tests
 - [x] Test : un événement reçu deux fois ne produit qu'un seul effet métier (Customer, Banking, Notification)
