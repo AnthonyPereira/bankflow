@@ -2,7 +2,7 @@
 # Image générique des services Spring Boot (BF-002-07).
 # Le contexte de build est le dossier du service : services/<service>.
 
-FROM eclipse-temurin:27-jdk@sha256:efb718e704212897cae823d91ac5cc9ce4597419c39449299faee2eadbc8294a AS build
+FROM eclipse-temurin:27-jdk@sha256:aa7488aba88894cbf34bd8f278353741e7382aaa8e53599a21b74dde45bf5351 AS build
 WORKDIR /build
 # Sans unzip, le wrapper Maven télécharge le .tar.gz au lieu du .zip, dont l'empreinte SHA-256 est
 # vérifiée (distributionSha256Sum) : unzip garde la même archive qu'en CI et sous Windows
@@ -10,12 +10,13 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends unzip \
     && rm -rf /var/lib/apt/lists/*
 COPY . .
-# Le cache évite de retélécharger les dépendances Maven à chaque build
-RUN --mount=type=cache,target=/root/.m2 sh ./mvnw -B -ntp package -Dmaven.test.skip=true \
+# Le cache évite de retélécharger les dépendances Maven à chaque build. Il est verrouillé : avec des
+# images construites en parallèle, les wrappers installent sinon Maven au même endroit en même temps
+RUN --mount=type=cache,target=/root/.m2,sharing=locked sh ./mvnw -B -ntp package -Dmaven.test.skip=true \
     && cp target/*.jar app.jar \
     && java -Djarmode=tools -jar app.jar extract --layers --destination /extracted
 
-FROM eclipse-temurin:27-jre@sha256:3c6bf5a5c6d9365435904811c1909a6e34a6a10e9244a77443eebc9291d4f0c7
+FROM eclipse-temurin:27-jre@sha256:e75a6c838b4ae25e225bd1c3d9cec1e705a2f451ab766b14315b93882623267d
 RUN groupadd --system --gid 10001 bankflow \
     && useradd --system --uid 10001 --gid bankflow --no-create-home bankflow
 WORKDIR /app
