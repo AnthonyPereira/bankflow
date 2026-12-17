@@ -191,6 +191,30 @@ describe('NotificationStreamService', () => {
     expect(auth.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('ne rafraîchit qu’une fois pour deux 401 consécutifs, puis reconnecte avec délai', async () => {
+    auth.refresh.mockImplementation(() => {
+      token.set('jeton-2');
+      return of('jeton-2');
+    });
+    fetchMock.mockImplementation(() => Promise.resolve(new Response(null, { status: 401 })));
+    await setup();
+    expect(auth.refresh).toHaveBeenCalledTimes(1);
+
+    TestBed.tick();
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(auth.refresh).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(auth.refresh).toHaveBeenCalledTimes(1);
+    expect((fetchMock.mock.calls[2][1] as RequestInit).headers).toMatchObject({
+      Authorization: 'Bearer jeton-2',
+    });
+  });
+
   it('ne fait rien si le refresh échoue après un 401', async () => {
     auth.refresh.mockReturnValue(throwError(() => new Error('refus')));
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));

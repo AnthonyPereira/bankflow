@@ -1,6 +1,7 @@
 package com.bankflow.notification.api.error;
 
 import com.bankflow.notification.api.notification.exception.TooManyStreamsException;
+import com.bankflow.notification.api.notification.exception.TooManyUserStreamsException;
 import com.bankflow.notification.application.notification.exception.NotificationNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,6 +24,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(TooManyStreamsException.class)
     ResponseEntity<ProblemDetail> handleTooManyStreams(TooManyStreamsException exception) {
         return buildProblem(HttpStatus.SERVICE_UNAVAILABLE, "TOO_MANY_STREAMS", exception);
+    }
+
+    @ExceptionHandler(TooManyUserStreamsException.class)
+    ResponseEntity<ProblemDetail> handleTooManyUserStreams(TooManyUserStreamsException exception) {
+        return buildProblem(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_USER_STREAMS", exception);
     }
 
     /** Le type est fixé : un client qui n'accepte que {@code text/event-stream} reçoit l'erreur. */

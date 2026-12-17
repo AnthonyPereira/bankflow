@@ -1,9 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { lireCompteurCloche, montantUnique, seConnecterEnClient } from './support';
+import { genererMontantUnique, lireCompteurCloche, seConnecterEnClient } from './support';
 
 test('un dépôt fait apparaître la notification sans recharger la page', async ({ page }) => {
+  // Lancée avant la connexion : le chargement initial du compteur doit être terminé avant la lecture.
+  const compteurCharge = page.waitForResponse(
+    (reponse) => reponse.url().endsWith('/api/notifications/unread-count') && reponse.ok(),
+  );
   await seConnecterEnClient(page);
-  const montant = montantUnique();
+  await compteurCharge;
+  const montant = genererMontantUnique();
 
   await page.getByRole('link', { name: 'Mes comptes', exact: true }).first().click();
   await expect(page).toHaveURL(/\/comptes$/);
