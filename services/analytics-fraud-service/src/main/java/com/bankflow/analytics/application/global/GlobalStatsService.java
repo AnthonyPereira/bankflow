@@ -116,12 +116,7 @@ public class GlobalStatsService {
                 java.sql.Date.valueOf(start),
                 java.sql.Date.valueOf(today),
                 demoOnly);
-        return new GlobalStatsResponse(
-                counts != null ? counts[0] : 0,
-                counts != null ? counts[1] : 0,
-                counts != null ? counts[2] : 0,
-                volumes,
-                daily);
+        return new GlobalStatsResponse(counts[0], counts[1], counts[2], volumes, daily);
     }
 
     /** Montant en texte à deux décimales, par exemple « 190.50 ». */
