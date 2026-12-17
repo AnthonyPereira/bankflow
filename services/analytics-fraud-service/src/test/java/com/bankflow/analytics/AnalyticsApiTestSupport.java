@@ -70,7 +70,19 @@ public abstract class AnalyticsApiTestSupport extends AnalyticsTestSupport {
         return createToken(userId, "ROLE_CLIENT", Duration.ofMinutes(5));
     }
 
+    protected static String adminToken(UUID userId) {
+        return createToken(userId, "ROLE_ADMIN", Duration.ofMinutes(5));
+    }
+
+    protected static String demoAdminToken(UUID userId) {
+        return createToken(userId, "ROLE_ADMIN", Duration.ofMinutes(5), true);
+    }
+
     protected static String createToken(UUID userId, String role, Duration lifetime) {
+        return createToken(userId, role, lifetime, false);
+    }
+
+    protected static String createToken(UUID userId, String role, Duration lifetime, boolean demo) {
         try {
             var claims =
                     new JWTClaimsSet.Builder()
@@ -78,6 +90,7 @@ public abstract class AnalyticsApiTestSupport extends AnalyticsTestSupport {
                             .issuer("https://bankflow.local/auth")
                             .audience("bankflow-api")
                             .claim("role", role)
+                            .claim("demo", demo)
                             .expirationTime(Date.from(Instant.now().plus(lifetime)))
                             .build();
             var jwt =

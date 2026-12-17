@@ -125,6 +125,16 @@ public class Account {
         this.heldAmount = getHeldAmount().add(amount).amount();
     }
 
+    /**
+     * Lève une réservation (décision du conseiller, ADR-008). Le montant retenu ne descend jamais
+     * sous zéro, quel que soit l'enchaînement des décisions.
+     */
+    public void release(Money amount) {
+        var newHeld = getHeldAmount().subtract(amount);
+        this.heldAmount =
+                newHeld.isNegative() ? Money.createZero(currency).amount() : newHeld.amount();
+    }
+
     private void requireOpen() {
         if (isClosed()) {
             throw new AccountClosedException();

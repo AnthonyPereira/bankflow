@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bankflow.local/contracts/events/TransferReviewRequested.v1.json",
   "title": "TransferReviewRequested v1",
-  "description": "Payload publié sur bank.transfer-reviews quand un virement dépasse le seuil de revue et est mis en attente de la décision d'un conseiller (ADR-008). Aucun fonds n'a été débité : ils sont réservés sur le compte source. Publié par banking-service via l'outbox (ADR-009), avec sourceAccountId comme clé de message (ordre garanti par compte émetteur) : les consommateurs dédupliquent sur l'`eventId` de l'enveloppe. Le payload est identique à celui de TransferCompleted.",
+  "description": "Payload publié sur bank.transfer-reviews quand un virement dépasse le seuil de revue et est mis en attente de la décision d'un conseiller (ADR-008). Aucun fonds n'a été débité : ils sont réservés sur le compte source. Publié par banking-service via l'outbox (ADR-009), avec sourceAccountId comme clé de message (ordre garanti par compte émetteur) : les consommateurs dédupliquent sur l'`eventId` de l'enveloppe. Le payload est identique à celui de TransferCompleted, plus le booléen demo.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -13,7 +13,8 @@
     "destinationCustomerId",
     "amount",
     "currency",
-    "performedByRole"
+    "performedByRole",
+    "demo"
   ],
   "properties": {
     "transferId": {
@@ -55,6 +56,10 @@
         "ADMIN"
       ],
       "description": "ADMIN : opération faite par un conseiller au nom du client (ADR-005)."
+    },
+    "demo": {
+      "type": "boolean",
+      "description": "Vrai si le client source est un client de démonstration (ADR-007) : l'administrateur de démonstration ne décide que ces revues."
     }
   }
 }

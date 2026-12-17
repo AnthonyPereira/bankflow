@@ -21,6 +21,7 @@ public record TransferResponse(
         String description,
         TransferStatus status,
         PerformedByRole performedBy,
+        String rejectionReason,
         Instant createdAt,
         Instant completedAt) {
 
@@ -37,6 +38,7 @@ public record TransferResponse(
                 transfer.getDescription(),
                 transfer.getStatus(),
                 transfer.getPerformedByRole(),
+                transfer.getRejectionReason(),
                 transfer.getCreatedAt(),
                 transfer.getCompletedAt());
     }
