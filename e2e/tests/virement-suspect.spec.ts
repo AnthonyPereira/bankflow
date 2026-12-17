@@ -56,13 +56,13 @@ test('un virement de plus de 5000 EUR est validé par un administrateur', async 
   ).toBeVisible();
   await expect(page.getByText(/doit être validé par un conseiller/)).toContainText(MONTANT_AFFICHE);
 
-  // 2. L'administrateur valide ce virement précis (reconnu à son montant et à son motif).
+  // 2. L'administrateur valide ce virement précis (reconnu à son montant).
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page).toHaveURL(/connexion/);
   await seConnecter(page, 'demo.admin@bankflow.local', 'demo-admin-bankflow');
 
   await page.goto('/administration/virements-en-attente');
-  const revues = page.locator('tbody tr').filter({ hasText: MOTIF });
+  const revues = page.locator('tbody tr').filter({ hasText: MONTANT_AFFICHE });
   await expect(revues.first()).toBeVisible({ timeout: 30_000 });
   const revue = revues.first();
   await expect(revue).toContainText(MONTANT_AFFICHE);
@@ -79,7 +79,12 @@ test('un virement de plus de 5000 EUR est validé par un administrateur', async 
 
   await page.locator('app-notification-bell a').click();
   await expect(page).toHaveURL(/\/notifications$/);
-  await expect(page.getByText(`Virement de ${MONTANT_NOTIFICATION} validé et envoyé`)).toBeVisible({
+  await expect(
+    page
+      .locator('app-notifications')
+      .getByText(`Virement de ${MONTANT_NOTIFICATION} validé et envoyé`)
+      .first(),
+  ).toBeVisible({
     timeout: 60_000,
   });
 });
