@@ -2,14 +2,20 @@
 spring:
   main:
     banner-mode: "off"
+  kafka:
+    streams:
+      properties:
+        # Les messages publiés avant le démarrage de la topologie restent visibles
+        consumer.auto.offset.reset: earliest
 
 bankflow:
   demo:
     # Aucun nettoyage nocturne pendant les tests
     cleanup-cron: "-"
-  customer-operations:
-    # Aucune purge nocturne pendant les tests
-    purge-cron: "-"
+  fraud:
+    streams:
+      # État des fenêtres en mémoire pendant les tests
+      in-memory-state: true
 
 logging:
   level:
