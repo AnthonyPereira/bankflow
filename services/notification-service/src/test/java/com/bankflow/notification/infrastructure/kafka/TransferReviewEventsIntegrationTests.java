@@ -22,7 +22,7 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
 
         awaitTrue(() -> notificationStatus(source, "TRANSFER_PENDING_REVIEW") != null);
         assertThat(notificationSubject(source, "TRANSFER_PENDING_REVIEW"))
-                .isEqualTo("Virement de 6 000,00 EUR en attente de validation");
+                .isEqualTo("Virement de 6000,00 EUR en attente de validation");
     }
 
     @Test
@@ -39,7 +39,7 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
 
         awaitTrue(() -> notificationStatus(source, "TRANSFER_REJECTED") != null);
         assertThat(notificationSubject(source, "TRANSFER_REJECTED"))
-                .isEqualTo("Virement de 6 000,00 EUR refusé : Origine des fonds inconnue");
+                .isEqualTo("Virement de 6000,00 EUR refusé : Origine des fonds inconnue");
     }
 
     @Test
@@ -52,7 +52,7 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
 
         awaitTrue(() -> notificationStatus(source, "TRANSFER_REJECTED") != null);
         assertThat(notificationSubject(source, "TRANSFER_REJECTED"))
-                .isEqualTo("Virement de 6 000,00 EUR refusé");
+                .isEqualTo("Virement de 6000,00 EUR refusé");
     }
 
     @Test
@@ -65,7 +65,7 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
 
         awaitTrue(() -> notificationStatus(source, "TRANSFER_REJECTED") != null);
         assertThat(notificationSubject(source, "TRANSFER_REJECTED"))
-                .isEqualTo("Virement de 6 000,00 EUR refusé : compte du bénéficiaire clôturé");
+                .isEqualTo("Virement de 6000,00 EUR refusé : compte du bénéficiaire clôturé");
     }
 
     @Test
@@ -78,7 +78,7 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
 
         awaitTrue(() -> notificationStatus(source, "TRANSFER_REJECTED") != null);
         assertThat(notificationSubject(source, "TRANSFER_REJECTED"))
-                .isEqualTo("Virement de 6 000,00 EUR refusé : compte suspendu");
+                .isEqualTo("Virement de 6000,00 EUR refusé : compte suspendu");
     }
 
     @Test
@@ -112,7 +112,7 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
 
         awaitTrue(() -> notificationStatus(source, "TRANSFER_VALIDATED") != null);
         assertThat(notificationSubject(source, "TRANSFER_VALIDATED"))
-                .isEqualTo("Virement de 6 000,00 EUR validé et envoyé");
+                .isEqualTo("Virement de 6000,00 EUR validé et envoyé");
         awaitTrue(() -> notificationStatus(destination, "TRANSFER_RECEIVED") != null);
     }
 

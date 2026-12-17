@@ -138,10 +138,10 @@ class NotificationServiceTests {
         var notification = saved.getFirst();
         assertThat(notification.getType()).isEqualTo(NotificationType.TRANSFER_PENDING_REVIEW);
         assertThat(notification.getSubject())
-                .isEqualTo("Virement de 6 000,00 EUR en attente de validation");
+                .isEqualTo("Virement de 6000,00 EUR en attente de validation");
         assertThat(notification.getContent())
                 .isEqualTo(
-                        "Un virement de 6 000,00 EUR est en attente de validation"
+                        "Un virement de 6000,00 EUR est en attente de validation"
                                 + " par votre conseiller.");
     }
 
@@ -155,10 +155,10 @@ class NotificationServiceTests {
         var notification = savedNotifications().getFirst();
         assertThat(notification.getType()).isEqualTo(NotificationType.TRANSFER_REJECTED);
         assertThat(notification.getSubject())
-                .isEqualTo("Virement de 6 000,00 EUR refusé : Origine des fonds inconnue");
+                .isEqualTo("Virement de 6000,00 EUR refusé : Origine des fonds inconnue");
         assertThat(notification.getContent())
                 .isEqualTo(
-                        "Votre virement de 6 000,00 EUR a été refusé par votre conseiller : Origine"
+                        "Votre virement de 6000,00 EUR a été refusé par votre conseiller : Origine"
                                 + " des fonds inconnue. Les fonds retenus vous ont été rendus.");
     }
 
@@ -169,10 +169,10 @@ class NotificationServiceTests {
         service.recordBankingEvent(rejection("REVIEW_REJECTED", null, source));
 
         var notification = savedNotifications().getFirst();
-        assertThat(notification.getSubject()).isEqualTo("Virement de 6 000,00 EUR refusé");
+        assertThat(notification.getSubject()).isEqualTo("Virement de 6000,00 EUR refusé");
         assertThat(notification.getContent())
                 .isEqualTo(
-                        "Votre virement de 6 000,00 EUR a été refusé par votre conseiller."
+                        "Votre virement de 6000,00 EUR a été refusé par votre conseiller."
                                 + " Les fonds retenus vous ont été rendus.");
     }
 
@@ -183,10 +183,10 @@ class NotificationServiceTests {
 
         var notification = savedNotifications().getFirst();
         assertThat(notification.getSubject())
-                .isEqualTo("Virement de 6 000,00 EUR refusé : compte du bénéficiaire clôturé");
+                .isEqualTo("Virement de 6000,00 EUR refusé : compte du bénéficiaire clôturé");
         assertThat(notification.getContent())
                 .isEqualTo(
-                        "Votre virement de 6 000,00 EUR a été refusé car le compte du bénéficiaire"
+                        "Votre virement de 6000,00 EUR a été refusé car le compte du bénéficiaire"
                                 + " est clôturé. Les fonds retenus vous ont été rendus.");
     }
 
@@ -196,10 +196,10 @@ class NotificationServiceTests {
 
         var notification = savedNotifications().getFirst();
         assertThat(notification.getSubject())
-                .isEqualTo("Virement de 6 000,00 EUR refusé : compte suspendu");
+                .isEqualTo("Virement de 6000,00 EUR refusé : compte suspendu");
         assertThat(notification.getContent())
                 .isEqualTo(
-                        "Votre virement de 6 000,00 EUR a été refusé car votre compte est suspendu."
+                        "Votre virement de 6000,00 EUR a été refusé car votre compte est suspendu."
                                 + " Les fonds retenus vous ont été rendus.");
     }
 
