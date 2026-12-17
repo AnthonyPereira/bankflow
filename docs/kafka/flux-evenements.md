@@ -44,7 +44,42 @@ flowchart LR
     PUBU --> TU --> CONSU
     PUBC --> TC --> CONSC
 
-    UNUSED[("bank.accounts · bank.transfers<br/>bank.transactions · bank.fraud-alerts<br/>créés, pas encore utilisés")]
+    subgraph AF["Analytics & Fraud Service"]
+        direction TB
+        CONSB["BankingStatisticsConsumer<br/>group analytics-fraud-service"]
+        STATS[("daily_statistics")]
+        OPS[("customer_operations")]
+        RULES["FraudRuleEngine<br/>RAPID_SUCCESSION, CUMULATIVE_AMOUNT"]
+        CONSB --> STATS
+        CONSB --> OPS
+        OPS --> RULES
+    end
+
+    PUBB[("bank.transactions · bank.transfers<br/>clés : accountId")]
+    PUBB --> CONSB
+    RULES -- "FraudAlertDetected" --> TFA[("bank.fraud-alerts<br/>clé : customerId")]
+
+    UNUSED[("bank.accounts<br/>créé, pas encore utilisé")]
+```
+
+## Détection de fraude fenêtrée (BF-015)
+
+En plus de la revue des virements au-dessus du seuil (ci-dessus), l'Analytics &amp; Fraud Service applique des règles fenêtrées aux opérations déjà consommées sur `bank.transactions` et `bank.transfers`. Chaque événement décode une opération par client (dépôt, retrait ou virement émis) écrite dans `customer_operations` dans la même transaction que l'agrégation des statistiques : le consommateur et l'idempotence sur `eventId` restent uniques.
+
+```mermaid
+flowchart LR
+    K1[("bank.transactions<br/>bank.transfers")] --> C["BankingStatisticsConsumer"]
+    C --> S["StatisticsService<br/>daily_statistics + customer_operations<br/>même transaction"]
+    S --> E["FraudRuleEngine"]
+    E --> A[("fraud_alerts<br/>au plus une alerte par<br/>client et règle par fenêtre")]
+    E --> O["OutboxPublisher"]
+    O --> K2[("bank.fraud-alerts")]
+```
+
+- **RAPID_SUCCESSION** (sévérité MEDIUM) : au moins 5 opérations du même client dans les 2 minutes.
+- **CUMULATIVE_AMOUNT** (sévérité HIGH) : somme des retraits et virements émis en EUR du même client supérieure à 10 000 sur 24 h.
+- Les seuils sont réglés dans `application.yaml` sous `bankflow.fraud`. Une alerte de même règle pour le même client dans la fenêtre de la règle n'est pas recréée, et le virement n'est jamais annulé : les règles observent, elles ne bloquent pas.
+- Chaque alerte publie `FraudAlertDetected` v1 sur `bank.fraud-alerts` par l'outbox, avec `customerId` comme clé de message (contrat [FraudAlertDetected.v1.json](../../contracts/events/FraudAlertDetected.v1.json)).
 ```
 
 ## Saga de virement contrôlé (ADR-008)
@@ -208,10 +243,11 @@ sequenceDiagram
 | Customer Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.users.DLT` | Envoi immédiat en `bank.users.DLT` |
 | Banking Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.customers.DLT` | Envoi immédiat en `bank.customers.DLT` |
 | Notification Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT`, `bank.transfer-reviews.DLT`, `bank.transfer-outcomes.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
+| Analytics &amp; Fraud Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT` ou `bank.transfer-reviews.DLT` | Envoi immédiat dans la DLT du topic d'origine |
 
 Les trois consumers sont idempotents sur `eventId` (table `processed_events`). Pour rejouer une DLT, voir le [runbook de rejeu](../runbooks/rejeu-dlq.md).
 
 ## Limites connues
 
 - **Kafka en panne au moment de l'envoi.** L'événement reste dans l'outbox et l'`OutboxPublisher` le retente. `UserRegisteredReplayer` remet tous les utilisateurs dans l'outbox au démarrage de l'Auth Service, pour amorcer les projections quand les topics ont expiré.
-- **Analytics & Fraud Service** : Kafka est configuré, mais il n'a encore aucun consumer (prévu en `0.4.0`).
+- **Analytics & Fraud Service** : consomme `bank.transactions`, `bank.transfers` (statistiques et règles de fraude fenêtrées) et `bank.transfer-reviews` (revues des virements bloqués).

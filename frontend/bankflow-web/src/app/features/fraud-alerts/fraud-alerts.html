@@ -1,0 +1,124 @@
+<h1>{{ title }}</h1>
+<p class="intro">Suivez les alertes générées par les règles de détection de fraude.</p>
+
+<section class="panel" aria-labelledby="list-title">
+  <h2 id="list-title">Alertes de fraude</h2>
+
+  <form class="filters" novalidate>
+    <mat-form-field appearance="outline" class="filter">
+      <mat-label>Statut</mat-label>
+      <select matNativeControl [value]="status()" (change)="changeStatus($event)">
+        @for (filter of statusFilters; track filter.value) {
+          <option [value]="filter.value" [selected]="filter.value === status()">
+            {{ filter.label }}
+          </option>
+        }
+      </select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="filter">
+      <mat-label>Règle</mat-label>
+      <select matNativeControl [value]="ruleCode()" (change)="changeRule($event)">
+        @for (filter of ruleFilters; track filter.value) {
+          <option [value]="filter.value" [selected]="filter.value === ruleCode()">
+            {{ filter.label }}
+          </option>
+        }
+      </select>
+    </mat-form-field>
+  </form>
+
+  @if (notice(); as current) {
+    <p class="notice" [class.error]="current.kind === 'error'" aria-live="polite">
+      {{ current.text }}
+    </p>
+  }
+
+  @if (alerts.error()) {
+    <p role="alert">Les alertes de fraude n'ont pas pu être chargées.</p>
+    <button matButton="outlined" type="button" (click)="alerts.reload()">Réessayer</button>
+  } @else if (page(); as current) {
+    <p class="result-count" aria-live="polite">
+      {{
+        current.totalElements === 0
+          ? 'Aucune alerte pour ce filtre.'
+          : current.totalElements === 1
+            ? '1 alerte trouvée.'
+            : current.totalElements + ' alertes trouvées.'
+      }}
+    </p>
+    @if (current.items.length > 0) {
+      <div class="table-wrapper">
+        <table [attr.aria-busy]="alerts.isLoading()">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Règle</th>
+              <th scope="col">Gravité</th>
+              <th scope="col">Description</th>
+              <th scope="col">Statut</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (alert of current.items; track alert.id) {
+              <tr>
+                <td>{{ alert.createdAt | dateFr }}</td>
+                <td>{{ ruleLabel(alert.ruleCode) }}</td>
+                <td>{{ severityLabel(alert.severity) }}</td>
+                <td>{{ alert.description }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.reviewed]="alert.status === 'REVIEWED'"
+                    [class.dismissed]="alert.status === 'DISMISSED'"
+                  >
+                    {{ statusLabels[alert.status] }}
+                  </span>
+                </td>
+                <td class="actions">
+                  @if (alert.status === 'OPEN') {
+                    <button
+                      matButton="filled"
+                      type="button"
+                      [disabled]="updatingId() !== null"
+                      (click)="update(alert, 'REVIEWED')"
+                    >
+                      Traitée
+                    </button>
+                    <button
+                      matButton="outlined"
+                      type="button"
+                      [disabled]="updatingId() !== null"
+                      (click)="update(alert, 'DISMISSED')"
+                    >
+                      Ignorer
+                    </button>
+                  } @else {
+                    <button
+                      matButton="outlined"
+                      type="button"
+                      [disabled]="updatingId() !== null"
+                      (click)="update(alert, 'OPEN')"
+                    >
+                      Rouvrir
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize"
+        [totalElements]="current.totalElements"
+        [totalPages]="pages(current)"
+        label="Pagination des alertes de fraude"
+        (pageChange)="changePage($event)"
+      />
+    }
+  } @else {
+    <mat-spinner diameter="32" aria-label="Chargement des alertes de fraude" />
+  }
+</section>

@@ -462,17 +462,17 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** règles sur fenêtres temporelles et publication d'événements dérivés.
 
 ### Tâches
-- [ ] BF-015-01 — Migration : `fraud_alerts` (`transaction_id`, `customer_id`, `rule_code`, `severity`, `description`, `status`, `created_at`)
-- [ ] BF-015-02 — Définir un moteur de règles extensible (interface `FraudRule`) avec des seuils configurables (`application.yml`)
-- [ ] BF-015-03 — Règle `HIGH_AMOUNT` : virement supérieur à 5 000 EUR
-- [ ] BF-015-04 — Règle `RAPID_SUCCESSION` : 5 opérations en moins de 2 minutes
-- [ ] BF-015-05 — Règle `CUMULATIVE_AMOUNT` : plus de 10 000 EUR sur une période courte
-- [ ] BF-015-06 — Stocker l'historique récent par client pour évaluer les fenêtres
-- [ ] BF-015-07 — Publier `FraudAlertDetected` sur `bank.fraud-alerts` (via Outbox). Les règles fenêtrées (`RAPID_SUCCESSION`, `CUMULATIVE_AMOUNT`) n'annulent pas le virement : elles créent seulement une alerte
+- [x] BF-015-01 — Migration : `fraud_alerts` (`transaction_id`, `customer_id`, `rule_code`, `severity`, `description`, `status`, `created_at`)
+- [x] BF-015-02 — Définir un moteur de règles extensible (interface `FraudRule`) avec des seuils configurables (`application.yml`)
+- [x] BF-015-03 — Règle `HIGH_AMOUNT` : virement supérieur à 5 000 EUR
+- [x] BF-015-04 — Règle `RAPID_SUCCESSION` : 5 opérations en moins de 2 minutes
+- [x] BF-015-05 — Règle `CUMULATIVE_AMOUNT` : plus de 10 000 EUR sur une période courte
+- [x] BF-015-06 — Stocker l'historique récent par client pour évaluer les fenêtres
+- [x] BF-015-07 — Publier `FraudAlertDetected` sur `bank.fraud-alerts` (via Outbox). Les règles fenêtrées (`RAPID_SUCCESSION`, `CUMULATIVE_AMOUNT`) n'annulent pas le virement : elles créent seulement une alerte
 - [x] BF-015-10 — Règle bloquante : `HIGH_AMOUNT` est évaluée **avant** l'exécution, et un virement suspect passe en attente de validation (saga de virement, BF-021-08) → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
 - [x] BF-015-11 — API admin : `GET /analytics/fraud-reviews` (virements en attente) et `POST /analytics/fraud-reviews/{id}/decision` (`APPROVE` ou `REJECT`, motif obligatoire en cas de refus). `demo.admin` ne voit et ne décide que pour les clients de démonstration
-- [ ] BF-015-08 — API admin : `GET /analytics/fraud-alerts` (filtres) et `PATCH /analytics/fraud-alerts/{id}` (statut : OPEN, REVIEWED, DISMISSED)
-- [ ] BF-015-09 — Ajouter le contrat `FraudAlertDetected.v1.json`
+- [x] BF-015-08 — API admin : `GET /analytics/fraud-alerts` (filtres) et `PATCH /analytics/fraud-alerts/{id}` (statut : OPEN, REVIEWED, DISMISSED)
+- [x] BF-015-09 — Ajouter le contrat `FraudAlertDetected.v1.json`
 
 ### Tests
 - [ ] Tests unitaires de chaque règle (cas aux limites des seuils et des fenêtres)
@@ -545,7 +545,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-018-01 — Écran « Notifications » : historique paginé
 - [x] BF-018-02 — Écran « Statistiques » : graphiques des dépenses et revenus par période et par compte, et répartition (Chart.js / ng2-charts)
 - [ ] BF-018-03 — Écran admin « Clients » : liste paginée et filtrable, détail d'un client et de ses comptes → avancé en MVP 2, voir BF-017-08 (le reste, par exemple le filtre sur les alertes de fraude, reste ici)
-- [ ] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
+- [x] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
 - [ ] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
 - [ ] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
 - [x] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
@@ -615,7 +615,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-021-06 — Ajouter les événements supplémentaires et documenter leurs contrats
 - [x] BF-021-07 — Tests : chemin nominal, échec avec compensation, événements dupliqués
 - [x] BF-021-08 — Cas d'usage : **virement contrôlé**. Un virement signalé par `HIGH_AMOUNT` passe en `PENDING_REVIEW` et son montant est retenu sur le compte source. La décision de l'administrateur l'exécute (`COMPLETED`) ou libère les fonds (`REJECTED`). L'attente n'a pas de délai limite → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
-- [ ] BF-021-09 — Vitrine : les virements de démonstration encore en `PENDING_REVIEW` sont refusés automatiquement chaque nuit, avec une notification au client
+- [x] BF-021-09 — Vitrine : les virements de démonstration encore en `PENDING_REVIEW` sont refusés automatiquement chaque nuit, avec une notification au client
 
 ### Critères de validation
 - [ ] La saga démontre un chemin nominal et une compensation

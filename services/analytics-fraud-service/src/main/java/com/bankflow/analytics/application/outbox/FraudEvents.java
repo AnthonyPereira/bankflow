@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 public class FraudEvents {
 
     public static final String TOPIC_TRANSFER_DECISIONS = "bank.transfer-decisions";
+    public static final String TOPIC_FRAUD_ALERTS = "bank.fraud-alerts";
 
     private final OutboxWriter outbox;
 
@@ -43,5 +44,32 @@ public class FraudEvents {
                 sourceAccountId.toString(),
                 payload,
                 decidedAt);
+    }
+
+    /**
+     * Alerte de fraude détectée par une règle fenêtrée (BF-015), publiée avec le client comme clé
+     * pour que les alertes d'un même client restent ordonnées.
+     */
+    public void fraudAlertDetected(
+            UUID alertId,
+            UUID customerId,
+            String ruleCode,
+            String severity,
+            String description,
+            Instant occurredAt) {
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("alertId", alertId.toString());
+        payload.put("customerId", customerId.toString());
+        payload.put("ruleCode", ruleCode);
+        payload.put("severity", severity);
+        payload.put("description", description);
+        outbox.append(
+                "FRAUD_ALERT",
+                alertId,
+                "FraudAlertDetected",
+                TOPIC_FRAUD_ALERTS,
+                customerId.toString(),
+                payload,
+                occurredAt);
     }
 }

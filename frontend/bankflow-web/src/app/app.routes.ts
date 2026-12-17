@@ -98,6 +98,12 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/fraud-reviews/fraud-reviews').then((m) => m.FraudReviews),
           },
+          {
+            path: 'alertes-de-fraude',
+            title: 'Alertes de fraude · BankFlow',
+            loadComponent: () =>
+              import('./features/fraud-alerts/fraud-alerts').then((m) => m.FraudAlerts),
+          },
         ],
       },
     ],

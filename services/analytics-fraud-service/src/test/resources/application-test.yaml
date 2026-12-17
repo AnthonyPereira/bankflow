@@ -3,6 +3,11 @@ spring:
   main:
     banner-mode: "off"
 
+bankflow:
+  demo:
+    # Aucun nettoyage nocturne pendant les tests
+    cleanup-cron: "-"
+
 logging:
   level:
     com.bankflow: INFO
