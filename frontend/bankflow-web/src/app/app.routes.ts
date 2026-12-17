@@ -92,6 +92,12 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/customers/customer-detail').then((m) => m.CustomerDetail),
           },
+          {
+            path: 'virements-en-attente',
+            title: 'Virements en attente · BankFlow',
+            loadComponent: () =>
+              import('./features/fraud-reviews/fraud-reviews').then((m) => m.FraudReviews),
+          },
         ],
       },
     ],

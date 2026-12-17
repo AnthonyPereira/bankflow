@@ -13,6 +13,8 @@ Les topics sont créés par le conteneur `kafka-init`, qui exécute [`infra/kafk
 | `bank.accounts` | 6 | 1 | 30 jours | `delete` | `accountId` | Banking Service |
 | `bank.transfers` | 6 | 1 | 30 jours | `delete` | `sourceAccountId` | Banking Service |
 | `bank.transfer-reviews` | 6 | 1 | 30 jours | `delete` | `sourceAccountId` | Banking Service |
+| `bank.transfer-decisions` | 6 | 1 | 30 jours | `delete` | `transferId` | Analytics & Fraud Service |
+| `bank.transfer-outcomes` | 6 | 1 | 30 jours | `delete` | `sourceAccountId` | Banking Service |
 | `bank.transactions` | 6 | 1 | 30 jours | `delete` | `accountId` | Banking Service |
 | `bank.fraud-alerts` | 3 | 1 | 90 jours | `delete` | `customerId` | Analytics & Fraud Service |
 | `<topic>.DLT` (un par topic) | comme le topic | 1 | comme le topic | `delete` | celle du message d'origine | Consommateur en échec (BF-013) |
@@ -26,6 +28,8 @@ Les topics sont créés par le conteneur `kafka-init`, qui exécute [`infra/kafk
 - **`cleanup.policy=delete` :** les événements décrivent des faits passés. Ils ne sont pas compactés, pour que chaque événement reste consultable pendant la rétention.
 - **Dead Letter Topics :** un message que le consommateur ne peut pas traiter (illisible, invalide, ou en échec après les tentatives) y est republié avec des en-têtes de diagnostic, dans la partition de même numéro. Ils ont donc autant de partitions que le topic d'origine. Le rejeu est décrit dans le runbook de la DLQ.
 - **`bank.transfer-reviews` :** les demandes de revue de virement (ADR-008) ont leur propre topic, car les consommateurs de `bank.transfers` publient en DLQ les types d'événements qu'ils ne connaissent pas. Même clé et mêmes partitions que `bank.transfers` : l'ordre est garanti par compte émetteur.
+- **`bank.transfer-decisions` :** les décisions des conseillers (ADR-008, section 2.2 étape 5), publiées par l'Analytics & Fraud Service. Clé `transferId` : les décisions d'un même virement restent ordonnées ; le Banking Service ignore de toute façon toute décision qui suit la première. Même nombre de partitions que `bank.transfer-reviews`.
+- **`bank.transfer-outcomes` :** les refus de virements en attente de revue, publiés par le Banking Service. Le payload reprend celui de `TransferCompleted` avec le code et le motif du refus. Clé `sourceAccountId`, comme `bank.transfers`.
 - **Rétention :** 30 jours laissent le temps de rejouer un consommateur. Les alertes de fraude sont gardées 90 jours pour permettre leur analyse.
 
 ## Accès
