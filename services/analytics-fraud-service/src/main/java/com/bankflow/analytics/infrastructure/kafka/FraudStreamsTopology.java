@@ -50,7 +50,7 @@ class FraudStreamsTopology {
 
     private static final String RAPID_STORE = "fraud-rapid-succession-store";
     private static final String CUMULATIVE_STORE = "fraud-cumulative-amount-store";
-    private static final Duration GRACE = Duration.ofSeconds(30);
+    static final Duration DEFAULT_GRACE = Duration.ofSeconds(30);
 
     /** Types d'événements comptés et nature de l'opération pour le client concerné. */
     private static final Map<String, String> KINDS =
@@ -65,16 +65,31 @@ class FraudStreamsTopology {
     private final ObjectMapper objectMapper;
     private final Consumer<FraudDetection> sink;
     private final boolean inMemoryState;
+    private final Duration grace;
 
     FraudStreamsTopology(
             FraudProperties properties,
             ObjectMapper objectMapper,
             Consumer<FraudDetection> sink,
             boolean inMemoryState) {
+        this(properties, objectMapper, sink, inMemoryState, DEFAULT_GRACE);
+    }
+
+    /**
+     * {@code grace} : retard toléré sur le temps de flux ; au-delà, une opération en retard est
+     * ignorée par la fenêtre.
+     */
+    FraudStreamsTopology(
+            FraudProperties properties,
+            ObjectMapper objectMapper,
+            Consumer<FraudDetection> sink,
+            boolean inMemoryState,
+            Duration grace) {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.sink = sink;
         this.inMemoryState = inMemoryState;
+        this.grace = grace;
     }
 
     /** Ajoute les deux règles au constructeur de topologie. */
@@ -92,7 +107,7 @@ class FraudStreamsTopology {
         var rapidThreshold = properties.rapidSuccession().count();
         operations
                 .groupByKey(Grouped.with(Serdes.String(), operationSerde))
-                .windowedBy(SlidingWindows.ofTimeDifferenceAndGrace(rapidWindow, GRACE))
+                .windowedBy(SlidingWindows.ofTimeDifferenceAndGrace(rapidWindow, grace))
                 .aggregate(
                         Tally::empty,
                         (customerId, operation, tally) -> tally.with(operation),
@@ -119,7 +134,7 @@ class FraudStreamsTopology {
                 .filter((customerId, operation) ->
                         MONEY_OUT.contains(operation.kind()) && "EUR".equals(operation.currency()))
                 .groupByKey(Grouped.with(Serdes.String(), operationSerde))
-                .windowedBy(SlidingWindows.ofTimeDifferenceAndGrace(cumulativeWindow, GRACE))
+                .windowedBy(SlidingWindows.ofTimeDifferenceAndGrace(cumulativeWindow, grace))
                 .aggregate(
                         Tally::empty,
                         (customerId, operation, tally) -> tally.with(operation),
@@ -192,7 +207,7 @@ class FraudStreamsTopology {
 
     private Materialized<String, Tally, WindowStore<Bytes, byte[]>> tallyMaterialized(
             String name, Duration window) {
-        var retention = window.plus(GRACE);
+        var retention = window.plus(grace);
         WindowBytesStoreSupplier supplier =
                 inMemoryState
                         ? Stores.inMemoryWindowStore(name, retention, window, false)

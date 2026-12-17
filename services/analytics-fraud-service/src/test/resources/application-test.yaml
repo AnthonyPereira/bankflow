@@ -16,6 +16,9 @@ bankflow:
     streams:
       # État des fenêtres en mémoire pendant les tests
       in-memory-state: true
+      # Les tests partagent le temps de flux avec des dates d'événements très différentes :
+      # aucune opération ne doit être ignorée comme tardive
+      grace: 30d
 
 logging:
   level:

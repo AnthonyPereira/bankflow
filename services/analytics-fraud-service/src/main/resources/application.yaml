@@ -60,6 +60,8 @@ bankflow:
     streams:
       # État des fenêtres sur disque (RocksDB) ; le profil test passe en mémoire
       in-memory-state: false
+      # Retard toléré sur le temps de flux : une opération plus ancienne est ignorée
+      grace: 30s
     rapid-succession:
       # Au moins 5 opérations du même client dans les 2 minutes (BF-015-02)
       count: 5

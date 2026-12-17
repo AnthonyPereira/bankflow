@@ -25,9 +25,11 @@ class FraudStreamsConfig {
             FraudProperties properties,
             ObjectMapper objectMapper,
             FraudDetectionRecorder recorder,
-            @Value("${bankflow.fraud.streams.in-memory-state:false}") boolean inMemoryState) {
+            @Value("${bankflow.fraud.streams.in-memory-state:false}") boolean inMemoryState,
+            @Value("${bankflow.fraud.streams.grace:30s}") java.time.Duration grace) {
         var topology =
-                new FraudStreamsTopology(properties, objectMapper, recorder::record, inMemoryState);
+                new FraudStreamsTopology(
+                        properties, objectMapper, recorder::record, inMemoryState, grace);
         topology.build(builder);
         return topology;
     }
