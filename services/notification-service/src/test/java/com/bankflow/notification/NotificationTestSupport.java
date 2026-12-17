@@ -133,6 +133,18 @@ public abstract class NotificationTestSupport {
         return rows.isEmpty() ? null : rows.getFirst();
     }
 
+    /** Premier sujet de notification d'un client pour un type, ou nul s'il n'y en a pas. */
+    protected String notificationSubject(UUID customerId, String type) {
+        var rows =
+                jdbc.queryForList(
+                        "SELECT subject FROM notifications WHERE customer_id = ? AND type = ?"
+                                + " ORDER BY created_at",
+                        String.class,
+                        customerId,
+                        type);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
     protected void awaitTrue(java.util.function.BooleanSupplier condition) {
         Awaitility.await()
                 .atMost(Duration.ofSeconds(30))

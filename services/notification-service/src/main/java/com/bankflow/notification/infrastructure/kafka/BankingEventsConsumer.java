@@ -65,7 +65,10 @@ class BankingEventsConsumer {
                     null,
                     role,
                     EventEnvelopes.requireUuid(payload, "sourceCustomerId"),
-                    EventEnvelopes.requireUuid(payload, "destinationCustomerId"));
+                    EventEnvelopes.requireUuid(payload, "destinationCustomerId"),
+                    payload.path("reviewed").asBoolean(false),
+                    null,
+                    null);
         }
         return new BankingEvent(
                 eventId,
