@@ -1,0 +1,42 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "title": "Lag de consommation Kafka (records)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "max by (job, client_id, topic) (kafka_consumer_fetch_manager_records_lag)",
+          "legendFormat": "{{job}} / {{client_id}} / {{topic}}"
+        }
+      ]
+    },
+    {
+      "title": "Lag maximum par service",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 9 },
+      "targets": [
+        {
+          "expr": "max by (job) (kafka_consumer_fetch_manager_records_lag)",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": ["bankflow"],
+  "templating": { "list": [] },
+  "time": { "from": "now-3h", "to": "now" },
+  "timezone": "browser",
+  "title": "Activité Kafka",
+  "uid": "bankflow-activite-kafka",
+  "version": 1
+}
