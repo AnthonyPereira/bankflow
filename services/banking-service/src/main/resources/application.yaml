@@ -68,9 +68,8 @@ management:
       group:
         readiness:
           include: readinessState,db
-        # Suivi de Kafka à part : une panne ne rend jamais le service DOWN (BF-019-01)
-        kafka:
-          include: kafka
+        # Kafka est suivi par son indicateur seul (/actuator/health/kafka) : une panne ne rend jamais
+        # le service DOWN, l'indicateur renvoie UNKNOWN (BF-019-01)
 
 bankflow:
   demo:
