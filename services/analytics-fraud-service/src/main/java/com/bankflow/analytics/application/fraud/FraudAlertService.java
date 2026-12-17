@@ -3,7 +3,6 @@ package com.bankflow.analytics.application.fraud;
 import com.bankflow.analytics.application.fraud.exception.AlertNotFoundException;
 import com.bankflow.analytics.application.fraud.exception.InvalidAlertStatusException;
 import com.bankflow.analytics.application.fraud.model.FraudAlert;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,15 +18,37 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class FraudAlertService {
 
-    private static final String SELECT_COLUMNS =
-            "id, transfer_id, customer_id, rule_code, severity, description, status, demo,"
-                    + " created_at";
-
     private final JdbcTemplate jdbc;
 
     FraudAlertService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
+
+    private static final String LIST =
+            """
+            SELECT id, transfer_id, customer_id, rule_code, severity, description, status, demo,
+                   created_at
+            FROM fraud_alerts
+            WHERE (CAST(? AS VARCHAR) IS NULL OR status = ?)
+              AND (CAST(? AS VARCHAR) IS NULL OR rule_code = ?)
+              AND (demo OR NOT ?)
+            ORDER BY created_at DESC LIMIT ? OFFSET ?
+            """;
+
+    private static final String COUNT =
+            """
+            SELECT count(*) FROM fraud_alerts
+            WHERE (CAST(? AS VARCHAR) IS NULL OR status = ?)
+              AND (CAST(? AS VARCHAR) IS NULL OR rule_code = ?)
+              AND (demo OR NOT ?)
+            """;
+
+    private static final String FIND_BY_ID =
+            """
+            SELECT id, transfer_id, customer_id, rule_code, severity, description, status, demo,
+                   created_at
+            FROM fraud_alerts WHERE id = ?
+            """;
 
     /** Page d'alertes filtrée, triée du plus récent au plus ancien. */
     public List<FraudAlert> list(
@@ -36,45 +57,32 @@ public class FraudAlertService {
             boolean demoOnly,
             int page,
             int size) {
-        var where = new StringBuilder();
-        var params = new ArrayList<Object>();
-        status.ifPresent(value -> {
-            where.append(where.isEmpty() ? " WHERE" : " AND").append(" status = ?");
-            params.add(value);
-        });
-        ruleCode.ifPresent(value -> {
-            where.append(where.isEmpty() ? " WHERE" : " AND").append(" rule_code = ?");
-            params.add(value);
-        });
-        if (demoOnly) {
-            where.append(where.isEmpty() ? " WHERE" : " AND").append(" demo = TRUE");
-        }
-        where.append(" ORDER BY created_at DESC LIMIT ? OFFSET ?");
-        params.add(size);
-        params.add((long) page * size);
+        var statusFilter = status.orElse(null);
+        var ruleFilter = ruleCode.orElse(null);
         return jdbc.query(
-                "SELECT " + SELECT_COLUMNS + " FROM fraud_alerts" + where,
+                LIST,
                 FraudAlertService::mapRow,
-                params.toArray());
+                statusFilter,
+                statusFilter,
+                ruleFilter,
+                ruleFilter,
+                demoOnly,
+                size,
+                (long) page * size);
     }
 
     public long count(Optional<String> status, Optional<String> ruleCode, boolean demoOnly) {
-        var where = new StringBuilder();
-        var params = new ArrayList<Object>();
-        status.ifPresent(value -> {
-            where.append(where.isEmpty() ? " WHERE" : " AND").append(" status = ?");
-            params.add(value);
-        });
-        ruleCode.ifPresent(value -> {
-            where.append(where.isEmpty() ? " WHERE" : " AND").append(" rule_code = ?");
-            params.add(value);
-        });
-        if (demoOnly) {
-            where.append(where.isEmpty() ? " WHERE" : " AND").append(" demo = TRUE");
-        }
+        var statusFilter = status.orElse(null);
+        var ruleFilter = ruleCode.orElse(null);
         var count =
                 jdbc.queryForObject(
-                        "SELECT count(*) FROM fraud_alerts" + where, Long.class, params.toArray());
+                        COUNT,
+                        Long.class,
+                        statusFilter,
+                        statusFilter,
+                        ruleFilter,
+                        ruleFilter,
+                        demoOnly);
         return count != null ? count : 0;
     }
 
@@ -96,11 +104,7 @@ public class FraudAlertService {
     }
 
     private FraudAlert findVisible(UUID alertId, boolean demoOnly) {
-        var alerts =
-                jdbc.query(
-                        "SELECT " + SELECT_COLUMNS + " FROM fraud_alerts WHERE id = ?",
-                        FraudAlertService::mapRow,
-                        alertId);
+        var alerts = jdbc.query(FIND_BY_ID, FraudAlertService::mapRow, alertId);
         // Un administrateur de démonstration ne voit que les alertes de démonstration : 404 sinon
         return alerts.stream()
                 .filter(alert -> !demoOnly || alert.demo())
