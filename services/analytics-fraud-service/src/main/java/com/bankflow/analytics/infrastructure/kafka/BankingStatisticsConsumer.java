@@ -25,7 +25,11 @@ class BankingStatisticsConsumer {
     static final ZoneId PARIS = ZoneId.of("Europe/Paris");
 
     private static final Set<String> HANDLED_TYPES =
-            Set.of("DepositCompleted", "WithdrawalCompleted", "TransferCompleted");
+            Set.of(
+                    "DepositCompleted",
+                    "WithdrawalCompleted",
+                    "TransferCompleted",
+                    "OperationCompensated");
 
     private final StatisticsService statisticsService;
     private final ObjectMapper objectMapper;
@@ -59,12 +63,31 @@ class BankingStatisticsConsumer {
         }
         EventEnvelopes.requireVersionOne(envelope);
         var occurredAt = EventEnvelopes.requireInstant(envelope, "occurredAt");
-        var day = LocalDate.ofInstant(occurredAt, PARIS);
         var payload = envelope.path("payload");
         var amount = requireAmount(payload);
         var currency = EventEnvelopes.requireText(payload, "currency");
         var rows = new ArrayList<StatisticRow>();
-        if ("TransferCompleted".equals(type)) {
+        var day = LocalDate.ofInstant(occurredAt, PARIS);
+        if ("OperationCompensated".equals(type)) {
+            // La déduction porte sur le jour de l'opération annulée, pas celui de la compensation
+            var originalDay =
+                    LocalDate.ofInstant(
+                            EventEnvelopes.requireInstant(payload, "originalOccurredAt"), PARIS);
+            var compensatedType = EventEnvelopes.requireText(payload, "compensatedType");
+            if (!"DEPOSIT".equals(compensatedType) && !"WITHDRAWAL".equals(compensatedType)) {
+                throw new InvalidEventException("Type d'opération compensée inconnu");
+            }
+            rows.add(
+                    new StatisticRow(
+                            EventEnvelopes.requireUuid(payload, "customerId"),
+                            EventEnvelopes.requireUuid(payload, "accountId"),
+                            currency,
+                            originalDay,
+                            compensatedType,
+                            false,
+                            amount,
+                            true));
+        } else if ("TransferCompleted".equals(type)) {
             var sourceCustomerId = EventEnvelopes.requireUuid(payload, "sourceCustomerId");
             var destinationCustomerId =
                     EventEnvelopes.requireUuid(payload, "destinationCustomerId");
@@ -77,7 +100,8 @@ class BankingStatisticsConsumer {
                             day,
                             "TRANSFER_OUT",
                             internal,
-                            amount));
+                            amount,
+                            false));
             rows.add(
                     new StatisticRow(
                             destinationCustomerId,
@@ -86,7 +110,8 @@ class BankingStatisticsConsumer {
                             day,
                             "TRANSFER_IN",
                             internal,
-                            amount));
+                            amount,
+                            false));
         } else {
             rows.add(
                     new StatisticRow(
@@ -96,7 +121,8 @@ class BankingStatisticsConsumer {
                             day,
                             "DepositCompleted".equals(type) ? "DEPOSIT" : "WITHDRAWAL",
                             false,
-                            amount));
+                            amount,
+                            false));
         }
         return new StatisticsEvent(eventId, occurredAt, rows);
     }

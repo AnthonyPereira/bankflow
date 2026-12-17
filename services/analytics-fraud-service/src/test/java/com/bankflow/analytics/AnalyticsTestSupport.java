@@ -62,6 +62,32 @@ public abstract class AnalyticsTestSupport {
                 eventId, "WithdrawalCompleted", accountId, customerId, amount);
     }
 
+    protected String compensationMessage(
+            UUID eventId,
+            UUID accountId,
+            UUID customerId,
+            String compensatedType,
+            Instant originalOccurredAt,
+            String amount) {
+        return """
+        {"eventId":"%s","eventType":"OperationCompensated","eventVersion":1,\
+        "occurredAt":"%s","producer":"banking-service","payload":{\
+        "transactionId":"%s","compensatedTransactionId":"%s","compensatedType":"%s",\
+        "originalOccurredAt":"%s","accountId":"%s","customerId":"%s","amount":"%s",\
+        "currency":"EUR","performedByRole":"ADMIN"}}\
+        """
+                .formatted(
+                        eventId,
+                        T1,
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        compensatedType,
+                        originalOccurredAt,
+                        accountId,
+                        customerId,
+                        amount);
+    }
+
     private static String bankingTransactionMessage(
             UUID eventId, String type, UUID accountId, UUID customerId, String amount) {
         return """

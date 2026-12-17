@@ -77,6 +77,29 @@ class BankingEventsIntegrationTests extends NotificationTestSupport {
     }
 
     @Test
+    void uneCompensationEstIgnoreeSansNotificationNiDlt() throws Exception {
+        var compensationEventId = UUID.randomUUID();
+        var customerId = UUID.randomUUID();
+        var accountId = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                compensationMessage(compensationEventId, accountId, customerId, "DEPOSIT", T1));
+
+        // Marqueur : traité après la compensation (même partition, même clé)
+        var markerCustomer = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                depositMessage(UUID.randomUUID(), accountId, markerCustomer));
+        awaitTrue(() -> notificationStatus(markerCustomer, "DEPOSIT_COMPLETED") != null);
+
+        assertThat(countNotifications(customerId)).isZero();
+        assertThat(readDlt("bank.transactions.DLT"))
+                .noneMatch(message -> message.contains(compensationEventId.toString()));
+    }
+
+    @Test
     void unMessageIllisibleVaEnDltEtLeSuivantEstTraite() throws Exception {
         var key = UUID.randomUUID().toString();
         var garbage = "pas du json {" + key;

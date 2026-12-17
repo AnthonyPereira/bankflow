@@ -9,7 +9,10 @@ import java.util.UUID;
 /** Événement bancaire décodé, prêt à être agrégé dans {@code daily_statistics}. */
 public record StatisticsEvent(UUID eventId, Instant occurredAt, List<StatisticRow> rows) {
 
-    /** Une contribution : une ligne d'agrégation avec son montant exact. */
+    /**
+     * Une contribution : une ligne d'agrégation avec son montant exact. Une déduction ({@code
+     * deduction} vrai) retire le montant du jour de l'opération annulée, sans créer de ligne.
+     */
     public record StatisticRow(
             UUID customerId,
             UUID accountId,
@@ -17,5 +20,6 @@ public record StatisticsEvent(UUID eventId, Instant occurredAt, List<StatisticRo
             LocalDate day,
             String type,
             boolean internal,
-            BigDecimal amount) {}
+            BigDecimal amount,
+            boolean deduction) {}
 }

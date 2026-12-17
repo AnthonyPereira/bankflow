@@ -94,6 +94,35 @@ public class BankingEvents {
     }
 
     /**
+     * Annulation d'un dépôt ou d'un retrait par une écriture inverse, publiée sur le même topic et
+     * avec la même clé que l'opération d'origine. {@code originalOccurredAt} porte le moment de
+     * l'opération annulée : les statistiques se déduisent sur son jour, pas celui de la
+     * compensation.
+     */
+    public void operationCompensated(
+            Transaction compensation, Transaction original, UUID customerId) {
+        var accountId = original.getAccountId().toString();
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("transactionId", compensation.getId().toString());
+        payload.put("compensatedTransactionId", original.getId().toString());
+        payload.put("compensatedType", original.getType().name());
+        payload.put("originalOccurredAt", original.getCreatedAt().toString());
+        payload.put("accountId", accountId);
+        payload.put("customerId", customerId.toString());
+        payload.put("amount", formatAmount(compensation.getAmount().amount()));
+        payload.put("currency", compensation.getCurrency().name());
+        payload.put("performedByRole", compensation.getPerformedByRole().name());
+        outbox.append(
+                "TRANSACTION",
+                compensation.getId(),
+                "OperationCompensated",
+                TOPIC_TRANSACTIONS,
+                accountId,
+                payload,
+                compensation.getCreatedAt());
+    }
+
+    /**
      * {@code reviewed} vaut vrai seulement pour un virement exécuté après validation d'un
      * conseiller (ADR-008) ; le champ facultatif du contrat est alors ajouté au payload.
      */

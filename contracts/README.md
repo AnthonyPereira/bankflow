@@ -14,7 +14,7 @@ Ces contrats sont la seule source de vérité : aucune classe Java n'est partag�
 | `bank.users` | auth-service | `userId` | `UserRegistered` v1 | customer-service (`customer-service`) |
 | `bank.customers` | customer-service | `customerId` | `CustomerCreated` v1, `CustomerUpdated` v1 | banking-service (`banking-service`), notification-service (`notification-service`, 0.3.0) |
 | `bank.accounts` | banking-service (outbox) | `accountId` | `AccountCreated` v1, `AccountClosed` v1 | analytics-fraud-service (0.4.0) |
-| `bank.transactions` | banking-service (outbox) | `accountId` | `DepositCompleted` v1, `WithdrawalCompleted` v1 | notification-service (`notification-service`), analytics-fraud-service (0.4.0) |
+| `bank.transactions` | banking-service (outbox) | `accountId` | `DepositCompleted` v1, `WithdrawalCompleted` v1, `OperationCompensated` v1 | notification-service (`notification-service`), analytics-fraud-service (0.4.0) |
 | `bank.transfers` | banking-service (outbox) | `sourceAccountId` | `TransferCompleted` v1 | notification-service (`notification-service`), analytics-fraud-service (0.4.0) |
 
 Chaque topic consommé a son Dead Letter Topic `<topic>.DLT` (BF-013), avec le même nombre de partitions.
