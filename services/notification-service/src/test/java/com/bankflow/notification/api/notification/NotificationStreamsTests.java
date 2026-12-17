@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.bankflow.notification.api.notification.exception.TooManyStreamsException;
+import com.bankflow.notification.api.notification.exception.TooManyUserStreamsException;
 import com.bankflow.notification.application.notification.event.NotificationCreated;
 import com.bankflow.notification.domain.contact.CustomerContact;
 import com.bankflow.notification.domain.contact.CustomerContactRepository;
@@ -30,7 +31,24 @@ class NotificationStreamsTests {
 
     private NotificationStreams streams(int maxConnections) {
         return new NotificationStreams(
-                notifications, contacts, clock, Duration.ofMinutes(30), maxConnections);
+                notifications, contacts, clock, Duration.ofMinutes(30), maxConnections, 5);
+    }
+
+    @Test
+    void unUtilisateurNePeutPasDepasserCinqFlux() {
+        var streams = streams(10);
+        var userId = UUID.randomUUID();
+
+        for (int i = 0; i < 5; i++) {
+            streams.open(userId, NOW.plusSeconds(600));
+        }
+        assertThatThrownBy(() -> streams.open(userId, NOW.plusSeconds(600)))
+                .isInstanceOf(TooManyUserStreamsException.class)
+                .hasMessage("Trop de flux ouverts pour cet utilisateur");
+        assertThat(streams.openStreams()).isEqualTo(5);
+
+        // Un autre utilisateur n'est pas concerné par le plafond
+        assertThat(streams.open(UUID.randomUUID(), NOW.plusSeconds(600))).isNotNull();
     }
 
     @Test

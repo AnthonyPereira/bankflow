@@ -4,6 +4,8 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 
 ## [Non publié]
 
+## [0.3.0] — 2026-12-11
+
 ### Ajouté
 
 - **Événements bancaires** (BF-010, [ADR-009](docs/adr/ADR-009-evenements-outbox-consommation.md)) : le Banking Service publie `AccountCreated`, `AccountClosed`, `DepositCompleted`, `WithdrawalCompleted` et `TransferCompleted`, avec le compte comme clé de partition. Contrats versionnés dans `contracts/`. #124 #126

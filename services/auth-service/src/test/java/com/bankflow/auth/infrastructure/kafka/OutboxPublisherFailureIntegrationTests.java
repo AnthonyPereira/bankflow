@@ -34,7 +34,12 @@ class OutboxPublisherFailureIntegrationTests extends AuthApiTestSupport {
     }
 
     private String registerUser() throws Exception {
-        return parseJson(register(generateUniqueEmail(), VALID_PASSWORD)).get("id").asString();
+        var userId =
+                parseJson(register(generateUniqueEmail(), VALID_PASSWORD)).get("id").asString();
+        // Le lot s'arrête au premier échec : les lignes du rejeu au démarrage, plus anciennes,
+        // passeraient avant celle du test
+        jdbc.update("DELETE FROM outbox_events WHERE message_key <> ?", userId);
+        return userId;
     }
 
     @Test

@@ -48,7 +48,7 @@ La `0.3.0` fait publier au Banking Service ses faits métier (comptes, dépôts,
 
 - Un Dead Letter Topic `<topic>.DLT` par topic, avec autant de partitions que l'original, créé par `infra/kafka/create-topics.sh`.
 - **Erreurs permanentes**, envoyées directement en DLT : message illisible (`ErrorHandlingDeserializer`), enveloppe ou payload invalide, `eventType` ou `eventVersion` inconnus.
-- **Erreurs temporaires** (base, SMTP, réseau) : retentées 4 fois avec un backoff exponentiel (1 s, 2 s, 4 s, 8 s) par `DefaultErrorHandler`, puis envoyées en DLT.
+- **Erreurs temporaires** (base, SMTP, réseau) : retentées 10 fois avec un backoff exponentiel plafonné à 60 s (environ 5 minutes, de quoi couvrir un redémarrage de la base) par `DefaultErrorHandler`, puis envoyées en DLT. Révisé en 0.3.0 : 4 tentatives sur 15 s envoyaient des événements valides en DLT au moindre redémarrage.
 - L'offset n'est validé qu'après l'effet métier (`AckMode.RECORD`). Un message en DLT ne bloque jamais la partition.
 - Les en-têtes de diagnostic de Spring Kafka (topic, partition, offset d'origine, exception) accompagnent le message. Les journaux ne reprennent jamais le contenu du message.
 

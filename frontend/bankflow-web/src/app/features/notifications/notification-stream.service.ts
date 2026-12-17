@@ -25,6 +25,7 @@ export class NotificationStreamService {
   private controller: AbortController | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+  private unauthorizedCount = 0;
 
   private readonly unread = signal(0);
   private readonly received = signal<AppNotification | null>(null);
@@ -39,7 +40,6 @@ export class NotificationStreamService {
       const token = this.auth.getAccessToken();
       const isAdmin = this.auth.isAdmin();
       untracked(() => {
-        this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
         if (token && !isAdmin) {
           this.open(token);
         } else {
@@ -95,9 +95,14 @@ export class NotificationStreamService {
         return;
       }
       if (response.status === 401) {
-        // Si le refresh réussit, le nouveau jeton rouvre le flux.
-        this.auth.refresh().subscribe({ error: () => undefined });
-        return;
+        this.unauthorizedCount++;
+        if (this.unauthorizedCount === 1) {
+          // Un seul refresh par série de 401 : s'il réussit, le nouveau jeton rouvre le flux.
+          this.auth.refresh().subscribe({ error: () => undefined });
+          return;
+        }
+        // Le 401 persiste malgré le jeton neuf : backoff, sans nouveau refresh.
+        throw new Error('Jeton refusé par le flux');
       }
       if (response.status === 403) {
         return;
@@ -111,7 +116,7 @@ export class NotificationStreamService {
     }
     if (!abortSignal.aborted) {
       this.connected.set(false);
-      this.scheduleReconnect(token, controller);
+      this.scheduleReconnect(controller);
     }
   }
 
@@ -139,6 +144,7 @@ export class NotificationStreamService {
     if (event.event === 'ready') {
       this.connected.set(true);
       this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+      this.unauthorizedCount = 0;
       this.refreshUnreadCount();
     } else if (event.event === 'notification') {
       this.receive(event.data);
@@ -159,12 +165,13 @@ export class NotificationStreamService {
     this.ui.showInfo(notification.subject);
   }
 
-  private scheduleReconnect(token: string, controller: AbortController): void {
+  private scheduleReconnect(controller: AbortController): void {
     const delay = this.reconnectDelay;
     this.reconnectDelay = Math.min(delay * 2, MAX_RECONNECT_DELAY_MS);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (this.controller === controller) {
+      const token = this.auth.getAccessToken();
+      if (this.controller === controller && token) {
         this.open(token);
       }
     }, delay);

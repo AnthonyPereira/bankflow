@@ -23,19 +23,20 @@ class KafkaConsumerConfig {
     private static final Logger log = LoggerFactory.getLogger(KafkaConsumerConfig.class);
 
     private static final double MULTIPLIER = 2.0;
-    private static final int MAX_ATTEMPTS = 4;
+    private static final int MAX_ATTEMPTS = 10;
 
     /**
-     * Une erreur temporaire (base, SMTP) est retentée 4 fois avec une attente qui double, puis le
-     * message part dans {@code <topic>.DLT} (même partition) pour ne jamais bloquer la partition.
-     * Une erreur de format est envoyée aussitôt. Aucun journal ne cite la valeur du message : elle
-     * peut contenir des données personnelles.
+     * Une erreur temporaire (base, SMTP) est retentée 10 fois avec une attente qui double,
+     * plafonnée à 60 s (environ 5 minutes, pour couvrir un redémarrage de la base), puis le message
+     * part dans {@code <topic>.DLT} (même partition) pour ne jamais bloquer la partition. Une
+     * erreur de format est envoyée aussitôt. Aucun journal ne cite la valeur du message : elle peut
+     * contenir des données personnelles.
      */
     @Bean
     CommonErrorHandler createErrorHandler(
             KafkaTemplate<String, String> kafkaTemplate,
             @Value("${bankflow.kafka.retry.initial-interval-ms:1000}") long initialIntervalMs,
-            @Value("${bankflow.kafka.retry.max-interval-ms:8000}") long maxIntervalMs) {
+            @Value("${bankflow.kafka.retry.max-interval-ms:60000}") long maxIntervalMs) {
         // Suffixe « .DLT » (ADR-009) et même partition que le message d'origine
         var publisher =
                 new DeadLetterPublishingRecoverer(

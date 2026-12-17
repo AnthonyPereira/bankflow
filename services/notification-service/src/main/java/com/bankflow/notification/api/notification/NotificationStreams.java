@@ -2,6 +2,7 @@ package com.bankflow.notification.api.notification;
 
 import com.bankflow.notification.api.notification.dto.NotificationResponse;
 import com.bankflow.notification.api.notification.exception.TooManyStreamsException;
+import com.bankflow.notification.api.notification.exception.TooManyUserStreamsException;
 import com.bankflow.notification.application.notification.event.NotificationCreated;
 import com.bankflow.notification.domain.contact.CustomerContact;
 import com.bankflow.notification.domain.contact.CustomerContactRepository;
@@ -44,18 +45,21 @@ class NotificationStreams {
     private final Clock clock;
     private final Duration maxDuration;
     private final int maxConnections;
+    private final int maxStreamsPerUser;
 
     NotificationStreams(
             NotificationRepository notifications,
             CustomerContactRepository contacts,
             Clock clock,
             @Value("${bankflow.notifications.stream.max-duration:30m}") Duration maxDuration,
-            @Value("${bankflow.notifications.stream.max-connections:500}") int maxConnections) {
+            @Value("${bankflow.notifications.stream.max-connections:500}") int maxConnections,
+            @Value("${bankflow.notifications.stream.max-per-user:5}") int maxStreamsPerUser) {
         this.notifications = notifications;
         this.contacts = contacts;
         this.clock = clock;
         this.maxDuration = maxDuration;
         this.maxConnections = maxConnections;
+        this.maxStreamsPerUser = maxStreamsPerUser;
     }
 
     /**
@@ -63,6 +67,11 @@ class NotificationStreams {
      * client se reconnecte alors avec un jeton neuf.
      */
     SseEmitter open(UUID userId, Instant tokenExpiresAt) {
+        // Un seul compte (le compte de démonstration a un mot de passe public) ne doit pas saturer
+        // le plafond global et priver les autres clients de leurs notifications
+        if (streams.getOrDefault(userId, Set.of()).size() >= maxStreamsPerUser) {
+            throw new TooManyUserStreamsException();
+        }
         if (openCount.incrementAndGet() > maxConnections) {
             openCount.decrementAndGet();
             throw new TooManyStreamsException();

@@ -19,15 +19,16 @@ import tools.jackson.core.JacksonException;
 
 /**
  * Erreurs du consommateur : les erreurs permanentes partent directement en Dead Letter Topic
- * ({@code <topic>.DLT}), les autres sont retentées 4 fois (1 s, 2 s, 4 s, 8 s) puis y partent
- * aussi. Un message en DLT ne bloque jamais la partition.
+ * ({@code <topic>.DLT}), les autres sont retentées 10 fois (de 1 s à 60 s, environ 5 minutes, pour
+ * couvrir un redémarrage de la base) puis y partent aussi. Un message en DLT ne bloque jamais la
+ * partition.
  */
 @Configuration(proxyBeanMethods = false)
 class KafkaConsumerConfig {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaConsumerConfig.class);
 
-    private static final int MAX_ATTEMPTS = 4;
+    private static final int MAX_ATTEMPTS = 10;
     private static final double MULTIPLIER = 2.0;
 
     /**
@@ -39,7 +40,7 @@ class KafkaConsumerConfig {
     DefaultErrorHandler createErrorHandler(
             KafkaTemplate<String, String> kafkaTemplate,
             @Value("${bankflow.kafka.retry.initial-interval-ms:1000}") long initialIntervalMs,
-            @Value("${bankflow.kafka.retry.max-interval-ms:8000}") long maxIntervalMs) {
+            @Value("${bankflow.kafka.retry.max-interval-ms:60000}") long maxIntervalMs) {
         var publisher =
                 new DeadLetterPublishingRecoverer(
                         kafkaTemplate,

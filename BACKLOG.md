@@ -706,6 +706,23 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ---
 
+## Dette technique relevée par la revue de la 0.3.0
+
+Points non bloquants, à traiter avec la `0.4.0` ou plus tard :
+
+- [ ] Outbox : colonne `seq BIGSERIAL` pour trier dans l'ordre d'écriture plutôt que par `created_at`, et verrou consultatif par clé si un service tourne un jour en plusieurs instances
+- [ ] Outbox : compteur ou indicateur de santé des événements `FAILED` (aujourd'hui seulement un log)
+- [ ] Outbox : envoi du lot hors transaction (réservation courte, envoi, marquage) pour ne pas tenir de verrou pendant un envoi Kafka
+- [ ] Rejeu de `UserRegistered` au démarrage : `eventId` déterministe, pour que `processed_events` dédoublonne les rejeux
+- [ ] Notification : heartbeat et diffusion SSE en parallèle, pour qu'un client lent ne retarde pas les autres ni le consumer Kafka
+- [ ] Notification : garder `processed_events` plus longtemps que la rétention des topics (35 jours), ou rendre l'insertion des notifications tolérante au conflit
+- [ ] Notification : valider le format de `amount`, `currency` et `balanceAfter` (erreur permanente plutôt que SQL), et une exception dédiée à la place de `IllegalArgumentException`
+- [ ] Notification : `sub` de JWT non UUID → 401 au lieu de 500 ; gestion de `Last-Event-ID` à la reconnexion SSE ; purge des anciennes notifications
+- [ ] Gateway : quota d'ouvertures de `/api/notifications/stream` par IP
+- [ ] Front : `location` nginx dédiée au flux SSE (`proxy_buffering off` explicite) ; supprimer l'entrée redondante de `proxy.conf.json`
+- [ ] Image Spring : vérifier `-Xss512k` et `MaxMetaspaceSize=192m` sous charge
+- [ ] CI : filtre `paths` sur `e2e.yml` pour ne pas reconstruire toute la pile à chaque PR
+
 ## Exigences transverses (à vérifier à chaque lot)
 
 - [ ] Montants en `BigDecimal` / `DECIMAL(19,4)`, jamais `double` ni `float`
