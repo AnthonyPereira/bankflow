@@ -19,6 +19,11 @@ import org.springframework.stereotype.Service;
  * Chaque tentative est d'abord réservée par un {@code UPDATE} atomique, qui la compte comme un
  * échec et refuse la réservation si le compte est verrouillé. Des tentatives simultanées ne peuvent
  * donc jamais vérifier plus de {@code max-attempts} mots de passe avant le verrouillage.
+ *
+ * <p>Les comptes de démonstration, aux identifiants publics, ne comptent jamais d'échec de
+ * connexion et ne sont jamais verrouillés : n'importe quel visiteur ne doit pas pouvoir bloquer la
+ * démo. Un mauvais mot de passe y reste refusé normalement ; la limite par IP de la Gateway reste
+ * la protection contre le forçage massif.
  */
 @Service
 public class LoginService {
@@ -73,18 +78,26 @@ public class LoginService {
             if (!passwordEncoder.matches(password, user.getPasswordHash())) {
                 throw new InvalidCredentialsException();
             }
+            // Le compteur est remis à zéro avant de lever l'exception : sans lui, cinq connexions
+            // correctes verrouilleraient le compte. La méthode du dépôt est transactionnelle et
+            // committe dans sa propre transaction, le reset survit donc à l'exception.
+            users.resetFailedLogins(user.getId(), now);
             throw new OnboardingFailedException();
         }
         if (!user.isEnabled() || user.isLockedAt(now)) {
             throw createRejectionAfterDecoyHash(password);
         }
 
-        // La tentative est comptée avant la vérification : un échec n'a plus rien à écrire
-        var reserved =
-                users.reserveLoginAttempt(user.getId(), now, maxAttempts, now.plus(lockDuration));
-        if (reserved == 0) {
-            // Une requête concurrente vient de verrouiller ou de désactiver le compte
-            throw createRejectionAfterDecoyHash(password);
+        // La tentative est comptée avant la vérification : un échec n'a plus rien à écrire. Sauf
+        // pour un compte de démonstration, qui ne compte jamais d'échec et n'est jamais verrouillé.
+        if (!user.isDemo()) {
+            var reserved =
+                    users.reserveLoginAttempt(
+                            user.getId(), now, maxAttempts, now.plus(lockDuration));
+            if (reserved == 0) {
+                // Une requête concurrente vient de verrouiller ou de désactiver le compte
+                throw createRejectionAfterDecoyHash(password);
+            }
         }
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new InvalidCredentialsException();

@@ -66,6 +66,9 @@ bankflow:
       max-duration: 30m
       max-connections: 500
       max-per-user: 5
+    # Notifications gardées 180 jours, comme la rétention des données de démonstration
+    purge-retention: 180d
+    purge-cron: "0 15 3 * * *"
   processed-events:
     # Événements traités gardés 30 jours, comme la rétention des topics
     retention: 30d

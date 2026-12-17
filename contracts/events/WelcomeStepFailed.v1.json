@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bankflow.local/contracts/events/WelcomeStepFailed.v1.json",
   "title": "WelcomeStepFailed v1",
-  "description": "Réponse de la saga de bienvenue (ADR-008, section 2.6) : une étape a échoué pour un motif métier (client de démonstration, client suspendu, limite de comptes, compte clôturé, solde insuffisant pour annuler le bonus). Publiée par banking-service sur bank.onboarding-replies (clé customerId), consommée par customer-service, qui arrête la saga et notifie l'échec.",
+  "description": "Réponse de la saga de bienvenue (ADR-008, section 2.6) : une étape a échoué pour un motif métier (client de démonstration, limite de comptes). Publiée par banking-service sur bank.onboarding-replies (clé customerId), consommée par customer-service, qui arrête la saga et notifie l'échec.",
   "type": "object",
   "additionalProperties": false,
   "required": [

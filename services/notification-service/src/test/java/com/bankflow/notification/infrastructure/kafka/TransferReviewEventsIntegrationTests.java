@@ -26,7 +26,7 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
     }
 
     @Test
-    void unRefusDuConseillerCiteLeMotif() throws Exception {
+    void unRefusDuConseillerMetLeMotifDansLeContenuEtPasDansLeSujet() throws Exception {
         var source = UUID.randomUUID();
         send(
                 "bank.transfer-outcomes",
@@ -36,19 +36,6 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
                         source,
                         "REVIEW_REJECTED",
                         "Origine des fonds inconnue"));
-
-        awaitTrue(() -> notificationStatus(source, "TRANSFER_REJECTED") != null);
-        assertThat(notificationSubject(source, "TRANSFER_REJECTED"))
-                .isEqualTo("Virement de 6000,00 EUR refusé : Origine des fonds inconnue");
-    }
-
-    @Test
-    void unRefusSansMotifNEciteAucunMotif() throws Exception {
-        var source = UUID.randomUUID();
-        send(
-                "bank.transfer-outcomes",
-                UUID.randomUUID().toString(),
-                rejectedMessage(UUID.randomUUID(), source, "REVIEW_REJECTED", null));
 
         awaitTrue(() -> notificationStatus(source, "TRANSFER_REJECTED") != null);
         assertThat(notificationSubject(source, "TRANSFER_REJECTED"))
@@ -65,7 +52,7 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
 
         awaitTrue(() -> notificationStatus(source, "TRANSFER_REJECTED") != null);
         assertThat(notificationSubject(source, "TRANSFER_REJECTED"))
-                .isEqualTo("Virement de 6000,00 EUR refusé : compte du bénéficiaire clôturé");
+                .isEqualTo("Virement de 6000,00 EUR refusé");
     }
 
     @Test
@@ -78,7 +65,7 @@ class TransferReviewEventsIntegrationTests extends NotificationTestSupport {
 
         awaitTrue(() -> notificationStatus(source, "TRANSFER_REJECTED") != null);
         assertThat(notificationSubject(source, "TRANSFER_REJECTED"))
-                .isEqualTo("Virement de 6000,00 EUR refusé : compte suspendu");
+                .isEqualTo("Virement de 6000,00 EUR refusé");
     }
 
     @Test

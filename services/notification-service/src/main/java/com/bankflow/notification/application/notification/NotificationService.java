@@ -109,7 +109,8 @@ public class NotificationService {
                     case TRANSFER_RECEIVED -> "Virement de " + amount + " reçu";
                     case TRANSFER_PENDING_REVIEW ->
                             "Virement de " + amount + " en attente de validation";
-                    case TRANSFER_REJECTED -> rejectedSubject(event, amount);
+                    // Le motif peut atteindre 280 caractères : il ne tient pas dans le sujet
+                    case TRANSFER_REJECTED -> "Virement de " + amount + " refusé";
                     case TRANSFER_VALIDATED -> "Virement de " + amount + " validé et envoyé";
                 };
         var content =
@@ -149,19 +150,6 @@ public class NotificationService {
         return type == NotificationType.DEPOSIT_COMPLETED
                 || type == NotificationType.WITHDRAWAL_COMPLETED
                 || type == NotificationType.TRANSFER_SENT;
-    }
-
-    private static String rejectedSubject(BankingEvent event, String amount) {
-        return switch (event.reasonCode() == null ? "" : event.reasonCode()) {
-            case "DESTINATION_ACCOUNT_CLOSED" ->
-                    "Virement de " + amount + " refusé : compte du bénéficiaire clôturé";
-            case "CUSTOMER_SUSPENDED" -> "Virement de " + amount + " refusé : compte suspendu";
-            case "REVIEW_REJECTED" ->
-                    event.reason() == null
-                            ? "Virement de " + amount + " refusé"
-                            : "Virement de " + amount + " refusé : " + event.reason();
-            default -> "Virement de " + amount + " refusé";
-        };
     }
 
     private static String rejectedContent(BankingEvent event, String amount) {

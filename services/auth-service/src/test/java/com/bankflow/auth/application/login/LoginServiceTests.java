@@ -1,5 +1,6 @@
 package com.bankflow.auth.application.login;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -111,7 +112,7 @@ class LoginServiceTests {
                 .hasMessage("L'ouverture de votre compte n'a pas abouti. Contactez un conseiller.");
         verify(passwordEncoder).matches(PASSWORD, USER_HASH);
         verify(users).reserveLoginAttempt(user.getId(), NOW, 5, NOW.plus(Duration.ofMinutes(15)));
-        verify(users, never()).resetFailedLogins(any(), any());
+        verify(users).resetFailedLogins(user.getId(), NOW);
     }
 
     @Test
@@ -151,6 +152,44 @@ class LoginServiceTests {
 
         assertRejectedAfterDecoyHash();
         verify(users).reserveLoginAttempt(user.getId(), NOW, 5, NOW.plus(Duration.ofMinutes(15)));
+    }
+
+    @Test
+    void unCompteDemoNeCompteJamaisDEchecNiNeSeVerrouilleMemeAvecDixMauvaisMotsDePasse() {
+        var user = User.registerDemo(EMAIL, USER_HASH, Role.ROLE_CLIENT, NOW);
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, USER_HASH)).thenReturn(false);
+
+        for (int i = 0; i < 10; i++) {
+            assertThatThrownBy(() -> service.authenticate(EMAIL, PASSWORD))
+                    .isInstanceOf(InvalidCredentialsException.class)
+                    .hasMessage("Email ou mot de passe incorrect.");
+        }
+        verify(users, never()).reserveLoginAttempt(any(), any(), anyInt(), any());
+        verify(users, never()).resetFailedLogins(any(), any());
+
+        when(passwordEncoder.matches(PASSWORD, USER_HASH)).thenReturn(true);
+        var connecte = service.authenticate(EMAIL, PASSWORD);
+        assertThat(connecte).isSameAs(user);
+        verify(users, never()).reserveLoginAttempt(any(), any(), anyInt(), any());
+        verify(users).resetFailedLogins(user.getId(), NOW);
+    }
+
+    @Test
+    void dixConnexionsCorrectesSurUnCompteEnEchecDOnboardingRenvoientToutesLeMessageDedicace() {
+        var user = User.register(EMAIL, USER_HASH, Role.ROLE_CLIENT, NOW);
+        user.disableForOnboardingFailure(NOW);
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(users.reserveLoginAttempt(any(UUID.class), any(), anyInt(), any())).thenReturn(1);
+        when(passwordEncoder.matches(PASSWORD, USER_HASH)).thenReturn(true);
+
+        for (int i = 0; i < 10; i++) {
+            assertThatThrownBy(() -> service.authenticate(EMAIL, PASSWORD))
+                    .isInstanceOf(OnboardingFailedException.class)
+                    .hasMessage(
+                            "L'ouverture de votre compte n'a pas abouti. Contactez un conseiller.");
+        }
+        verify(users, times(10)).resetFailedLogins(user.getId(), NOW);
     }
 
     private static PasswordEncoder createPasswordEncoder() {

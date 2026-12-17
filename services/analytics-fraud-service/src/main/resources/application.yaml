@@ -50,6 +50,10 @@ server:
   port: 8085
 
 bankflow:
+  customer-operations:
+    # Purge nocturne des opérations de plus de 35 jours, fenêtre maximale des règles de fraude
+    retention: 35d
+    purge-cron: "0 55 3 * * *"
   fraud:
     rapid-succession:
       # Au moins 5 opérations du même client dans les 2 minutes (BF-015-02)

@@ -124,6 +124,7 @@ sequenceDiagram
 - Le Banking Service traite chaque décision dans une transaction qui porte aussi la marque `processed_events` : une double livraison n'a qu'un effet.
 - La première décision traitée pour un virement gagne : une décision contradictoire suivante est acquittée sans effet.
 - Le refus est décidé avant toute modification de solde ; un virement inconnu part en `bank.transfer-decisions.DLT`.
+- L'Analytics &amp; Fraud Service consomme aussi `bank.transfer-outcomes` (contrat TransferRejected v1) : une revue encore APPROVED ou OPEN passe REJECTED avec le motif de l'événement, ou à défaut un libellé français selon le `reasonCode`, et l'alerte `HIGH_AMOUNT` du virement passe de OPEN à REVIEWED. Un rejeu du même `eventId` ne change rien ; une revue inconnue ou déjà REJECTED est acquittée sans effet ; tout autre type d'événement publié sur ce topic est ignoré sans DLT, seul un message inexploitable y part.
 
 ## Saga de bienvenue (ADR-008, section 2.6)
 
@@ -154,9 +155,11 @@ sequenceDiagram
 
 - Les commandes et les réponses d'une même saga partagent la clé `customerId` : elles restent ordonnées.
 - Si la référence du client n'est pas encore arrivée sur `bank.customers`, l'ouverture est rejetée comme erreur passagère (10 tentatives, puis DLT) : la commande est rejouée sans réponse d'échec.
-- Un client de démonstration, un client suspendu ou un client ayant atteint sa limite de comptes reçoit `WelcomeStepFailed` : le Customer Service arrête alors la saga et notifie l'échec à l'Auth Service sur `bank.onboarding-failures`.
+- Un client de démonstration ou un client ayant atteint sa limite de comptes reçoit `WelcomeStepFailed` : le Customer Service arrête alors la saga et notifie l'échec à l'Auth Service sur `bank.onboarding-failures`.
+- Un client devenu inéligible en cours de parcours (client suspendu par un admin, compte clôturé avant le bonus) reçoit `WelcomeSkipped` du Banking Service, qui ne crédite rien : la saga passe en `COMPLETED`, sans compensation, sans suspension du client ni notification d'échec.
 - Si le compte a une activité postérieure au bonus (fonds retenus, dépôt ou dépense), le Banking Service répond `WelcomeCancellationRefused` sans rien débiter ni clôturer : le Customer Service passe la saga en `MANUAL_REVIEW` (revue manuelle), sans suspendre le client ni notifier d'échec.
 - Une commande reçue après l'annulation de la saga est acquittée sans effet.
+- Une annulation alors qu'aucun compte n'avait été ouvert laisse une ligne `welcome_accounts` annulée sans compte : un `OpenWelcomeAccount` ou un `GrantWelcomeBonus` tardif de cette saga ne fait rien.
 
 ## Banking Service : outbox
 
@@ -251,11 +254,11 @@ sequenceDiagram
 | Customer Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.users.DLT` | Envoi immédiat en `bank.users.DLT` |
 | Banking Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.customers.DLT` | Envoi immédiat en `bank.customers.DLT` |
 | Notification Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT`, `bank.transfer-reviews.DLT`, `bank.transfer-outcomes.DLT` ou `bank.customers.DLT` | Envoi immédiat dans la DLT du topic d'origine |
-| Analytics &amp; Fraud Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT` ou `bank.transfer-reviews.DLT` | Envoi immédiat dans la DLT du topic d'origine |
+| Analytics &amp; Fraud Service | 10 nouvelles tentatives (de 1 s à 60 s, environ 5 min), puis `bank.transactions.DLT`, `bank.transfers.DLT`, `bank.transfer-reviews.DLT` ou `bank.transfer-outcomes.DLT` | Envoi immédiat dans la DLT du topic d'origine |
 
 Les trois consumers sont idempotents sur `eventId` (table `processed_events`). Pour rejouer une DLT, voir le [runbook de rejeu](../runbooks/rejeu-dlq.md).
 
 ## Limites connues
 
 - **Kafka en panne au moment de l'envoi.** L'événement reste dans l'outbox et l'`OutboxPublisher` le retente. `UserRegisteredReplayer` remet tous les utilisateurs dans l'outbox au démarrage de l'Auth Service, pour amorcer les projections quand les topics ont expiré.
-- **Analytics & Fraud Service** : consomme `bank.transactions`, `bank.transfers` (statistiques et règles de fraude fenêtrées) et `bank.transfer-reviews` (revues des virements bloqués).
+- **Analytics & Fraud Service** : consomme `bank.transactions`, `bank.transfers` (statistiques et règles de fraude fenêtrées), `bank.transfer-reviews` (revues des virements bloqués) et `bank.transfer-outcomes` (refus de virements notifiés par le Banking Service).

@@ -9,6 +9,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import org.apache.kafka.common.KafkaException;
+import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,7 +61,7 @@ class OutboxPublisherFailureIntegrationTests extends AuthApiTestSupport {
     }
 
     @Test
-    void laDixiemeTentativeEnEchecPasseLEvenementEnFailed() throws Exception {
+    void laDixiemeTentativeEnEchecTransitoireResteEnPending() throws Exception {
         var userId = registerUser();
         publisher.publishBatch();
         jdbc.update(
@@ -70,12 +71,33 @@ class OutboxPublisherFailureIntegrationTests extends AuthApiTestSupport {
 
         publisher.publishBatch();
 
-        var status =
-                jdbc.queryForObject(
-                        "SELECT status FROM outbox_events WHERE message_key = ?",
-                        String.class,
+        var row =
+                jdbc.queryForMap(
+                        "SELECT status, attempts, next_attempt_at FROM outbox_events"
+                                + " WHERE message_key = ?",
                         userId);
-        assertThat(status).isEqualTo("FAILED");
+        assertThat(row.get("status")).isEqualTo("PENDING");
+        assertThat(row.get("attempts")).isEqualTo(10);
+    }
+
+    @Test
+    void uneRecordTooLargeExceptionPasseLEvenementEnFailed() throws Exception {
+        var userId = registerUser();
+        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+                .thenReturn(
+                        CompletableFuture.failedFuture(
+                                new RecordTooLargeException("message trop volumineux")));
+
+        publisher.publishBatch();
+
+        var row =
+                jdbc.queryForMap(
+                        "SELECT status, attempts, last_error FROM outbox_events"
+                                + " WHERE message_key = ?",
+                        userId);
+        assertThat(row.get("status")).isEqualTo("FAILED");
+        assertThat(row.get("attempts")).isEqualTo(1);
+        assertThat((String) row.get("last_error")).contains("RecordTooLarge");
     }
 
     @Test

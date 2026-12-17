@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/WelcomeSkipped.v1.json",
+  "title": "WelcomeSkipped v1",
+  "description": "Réponse de la saga de bienvenue (ADR-010) : une étape est sautée sans faute du service car le client n'est plus éligible (client suspendu, compte clôturé). Rien n'a été ouvert ni crédité. Publiée par banking-service sur bank.onboarding-replies (clé customerId), consommée par customer-service, qui achève la saga sans compensation ni suspension.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sagaId",
+    "customerId",
+    "reason"
+  ],
+  "properties": {
+    "sagaId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant de la saga de bienvenue, repris de la commande."
+    },
+    "customerId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client concerné."
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 280,
+      "description": "Motif de la non-éligibilité, en français."
+    }
+  }
+}

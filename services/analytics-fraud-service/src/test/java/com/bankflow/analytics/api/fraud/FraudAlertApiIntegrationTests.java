@@ -138,6 +138,9 @@ class FraudAlertApiIntegrationTests extends AnalyticsApiTestSupport {
         var invalid = patch("/analytics/fraud-alerts/" + alert, admin, "{\"status\":\"CLOSED\"}");
         assertThat(invalid.statusCode()).isEqualTo(400);
 
+        var absent = patch("/analytics/fraud-alerts/" + alert, admin, "{}");
+        assertThat(absent.statusCode()).isEqualTo(400);
+
         var missing =
                 patch(
                         "/analytics/fraud-alerts/" + UUID.randomUUID(),

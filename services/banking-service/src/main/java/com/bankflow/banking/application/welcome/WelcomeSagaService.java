@@ -1,9 +1,6 @@
 package com.bankflow.banking.application.welcome;
 
 import com.bankflow.banking.application.account.AccountService;
-import com.bankflow.banking.application.account.exception.AccountLimitReachedException;
-import com.bankflow.banking.application.account.exception.CustomerNotFoundException;
-import com.bankflow.banking.application.account.exception.CustomerSuspendedException;
 import com.bankflow.banking.application.event.ProcessedEventRecorder;
 import com.bankflow.banking.application.operation.LedgerWriter;
 import com.bankflow.banking.application.outbox.BankingEvents;
@@ -115,7 +112,7 @@ public class WelcomeSagaService {
             return;
         }
         if (customer.isSuspended()) {
-            events.welcomeStepFailed(sagaId, customerId, "Client suspendu");
+            events.welcomeSkipped(sagaId, customerId, "Client suspendu");
             return;
         }
         var activeAccounts = accounts.countByCustomerIdAndStatus(customerId, AccountStatus.ACTIVE);
@@ -123,19 +120,8 @@ public class WelcomeSagaService {
             events.welcomeStepFailed(sagaId, customerId, "Limite de comptes atteinte");
             return;
         }
-        Account account;
-        try {
-            account = accountService.openAccount(customer.getUserId(), Currency.EUR, ACCOUNT_LABEL);
-        } catch (CustomerSuspendedException exception) {
-            events.welcomeStepFailed(sagaId, customerId, "Client suspendu");
-            return;
-        } catch (AccountLimitReachedException exception) {
-            events.welcomeStepFailed(sagaId, customerId, "Limite de comptes atteinte");
-            return;
-        } catch (CustomerNotFoundException exception) {
-            events.welcomeStepFailed(sagaId, customerId, "Client inconnu");
-            return;
-        }
+        Account account =
+                accountService.openAccount(customer.getUserId(), Currency.EUR, ACCOUNT_LABEL);
         welcomeAccounts.saveAndFlush(new WelcomeAccount(sagaId, customerId, account.getId()));
         events.welcomeAccountOpened(sagaId, customerId, account.getId());
     }
@@ -170,7 +156,7 @@ public class WelcomeSagaService {
                                 new InvalidWelcomeEventException(
                                         "Client de la saga inconnu : " + welcome.getCustomerId()));
         if (customer.isSuspended()) {
-            events.welcomeStepFailed(sagaId, customerId, "Client suspendu");
+            events.welcomeSkipped(sagaId, customerId, "Client suspendu");
             return;
         }
         var account =
@@ -179,7 +165,7 @@ public class WelcomeSagaService {
                                 new InvalidWelcomeEventException(
                                         "Compte de la saga inconnu : " + welcome.getAccountId()));
         if (account.isClosed()) {
-            events.welcomeStepFailed(sagaId, customerId, "Compte clôturé");
+            events.welcomeSkipped(sagaId, customerId, "Compte clôturé");
             return;
         }
         var bonus = new Money(properties.welcomeBonus(), Currency.EUR);
@@ -215,7 +201,11 @@ public class WelcomeSagaService {
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var welcome = welcomeAccounts.findByIdForUpdate(sagaId);
         if (welcome.isEmpty()) {
-            // Rien n'a été ouvert pour cette saga : l'annulation est acquittée telle quelle.
+            // Rien n'a été ouvert pour cette saga : la ligne annulée sans compte trace l'annulation
+            // et empêche un OpenWelcomeAccount tardif d'ouvrir un compte orphelin.
+            var abandoned = new WelcomeAccount(sagaId, customerId, null);
+            abandoned.markCancelled();
+            welcomeAccounts.saveAndFlush(abandoned);
             events.welcomeCancelled(sagaId, customerId, null);
             return;
         }

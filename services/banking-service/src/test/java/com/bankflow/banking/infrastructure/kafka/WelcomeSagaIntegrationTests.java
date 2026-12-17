@@ -242,25 +242,50 @@ class WelcomeSagaIntegrationTests extends BankingApiTestSupport {
     }
 
     @Test
-    void unClientSuspenduNObtientPasDeCompte() throws Exception {
+    void unClientSuspenduRepondWelcomeSkipped() throws Exception {
         var userId = UUID.randomUUID();
         var customer = createCustomerRef(userId, CustomerStatus.SUSPENDED, false);
         var saga = new Saga(UUID.randomUUID(), customer.getCustomerId(), userId);
 
         send("OpenWelcomeAccount", saga);
 
-        awaitReply(saga, "WelcomeStepFailed", 1);
+        awaitReply(saga, "WelcomeSkipped", 1);
         assertThat(countWelcomeRows(saga)).isZero();
     }
 
     @Test
-    void uneAnnulationSansOuvertureEstAcquittee() throws Exception {
+    void uneAnnulationSansOuvertureTraceUneLigneAnnuleeSansCompte() throws Exception {
         var saga = newSaga(false);
 
         send("CancelWelcome", saga);
 
         awaitReply(saga, "WelcomeCancelled", 1);
-        assertThat(countWelcomeRows(saga)).isZero();
+        awaitTrue(() -> countWelcomeRows(saga) == 1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT account_id FROM welcome_accounts WHERE saga_id = ?::uuid",
+                                Object.class,
+                                saga.sagaId().toString()))
+                .isNull();
+        assertThat(isCancelled(saga)).isTrue();
+    }
+
+    @Test
+    void uneCommandeTardiveApresUneAnnulationSansOuvertureNeFaitRien() throws Exception {
+        var saga = newSaga(false);
+        send("CancelWelcome", saga);
+        awaitReply(saga, "WelcomeCancelled", 1);
+
+        send("OpenWelcomeAccount", saga, UUID.randomUUID());
+        send("GrantWelcomeBonus", saga, UUID.randomUUID());
+
+        // La ligne annulée sans compte empêche tout compte orphelin tardif.
+        Thread.sleep(1000);
+        assertThat(countWelcomeRows(saga)).isEqualTo(1);
+        assertThat(isCancelled(saga)).isTrue();
+        assertThat(replies(saga))
+                .extracting(row -> row.get("event_type"))
+                .containsExactly("WelcomeCancelled");
     }
 
     @Test
@@ -274,7 +299,7 @@ class WelcomeSagaIntegrationTests extends BankingApiTestSupport {
 
         send("GrantWelcomeBonus", saga);
 
-        awaitReply(saga, "WelcomeStepFailed", 1);
+        awaitReply(saga, "WelcomeSkipped", 1);
         assertThat(balanceOf(accountId)).isEqualByComparingTo("0");
     }
 

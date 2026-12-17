@@ -68,7 +68,7 @@ Noter dans un ticket l'`eventId`, la cause et la date du rejeu.
 
 ## Événement d'outbox en échec définitif
 
-Côté producteur, un événement que l'`OutboxPublisher` n'a pas pu publier après 10 tentatives passe en `FAILED` (log `en échec définitif`). Il bloque les événements suivants de la même clé, pour garder l'ordre. Après avoir corrigé la cause (Kafka, topic absent), le remettre en attente dans la base du service :
+Côté producteur, le statut `FAILED` est réservé aux erreurs permanentes : payload illisible (exception Jackson), `RecordTooLargeException` ou `SerializationException` au moment de l'envoi. Une panne Kafka ne passe plus en `FAILED` : l'événement reste `PENDING` et est retenté sans fin. Un `FAILED` bloque les événements suivants de la même clé, pour garder l'ordre. Si l'erreur est vraiment permanente, le signaler comme un bug ; sinon (ligne bloquée par l'ancien comportement), le remettre en attente dans la base du service :
 
 ```sql
 SELECT id, event_type, message_key, attempts, last_error FROM outbox_events WHERE status = 'FAILED';
