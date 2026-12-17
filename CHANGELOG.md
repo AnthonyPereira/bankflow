@@ -18,6 +18,12 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 - **Vitrine** (BF-021-09) : les virements de démonstration en attente sont refusés automatiquement chaque nuit. #168
 - **Test de bout en bout** du virement suspect validé par l'administrateur. #170
 
+### Corrigé
+
+- **Outbox** : une panne de Kafka ne bloque plus définitivement les événements d'un compte. #173
+- **Comptes de démonstration** : de mauvais mots de passe ne les verrouillent plus pour les autres visiteurs. #173
+- **Notifications** : limite des flux temps réel rendue atomique, limite de débit à l'ouverture, purge après 180 jours. #173
+
 ### Déploiement
 
 - Nouveau service `analytics-fraud-service`, à ajouter au compose de production avec `ANALYTICS_SERVICE_URL` sur la Gateway.
