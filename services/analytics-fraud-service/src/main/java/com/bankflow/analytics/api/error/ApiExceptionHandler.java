@@ -1,5 +1,7 @@
 package com.bankflow.analytics.api.error;
 
+import com.bankflow.analytics.application.fraud.exception.AlertNotFoundException;
+import com.bankflow.analytics.application.fraud.exception.InvalidAlertStatusException;
 import com.bankflow.analytics.application.fraud.exception.InvalidDecisionException;
 import com.bankflow.analytics.application.fraud.exception.ReviewAlreadyDecidedException;
 import com.bankflow.analytics.application.fraud.exception.ReviewNotFoundException;
@@ -30,6 +32,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ReviewNotFoundException.class)
     ResponseEntity<ProblemDetail> handleReviewNotFound(ReviewNotFoundException exception) {
         return buildProblem(HttpStatus.NOT_FOUND, "REVIEW_NOT_FOUND", exception);
+    }
+
+    @ExceptionHandler(InvalidAlertStatusException.class)
+    ResponseEntity<ProblemDetail> handleInvalidAlertStatus(InvalidAlertStatusException exception) {
+        return buildProblem(HttpStatus.BAD_REQUEST, "INVALID_ALERT_STATUS", exception);
+    }
+
+    @ExceptionHandler(AlertNotFoundException.class)
+    ResponseEntity<ProblemDetail> handleAlertNotFound(AlertNotFoundException exception) {
+        return buildProblem(HttpStatus.NOT_FOUND, "ALERT_NOT_FOUND", exception);
     }
 
     @ExceptionHandler(ReviewAlreadyDecidedException.class)

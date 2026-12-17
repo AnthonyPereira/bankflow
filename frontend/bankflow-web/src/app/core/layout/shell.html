@@ -152,6 +152,17 @@
           <mat-icon matListItemIcon aria-hidden="true" svgIcon="admin_panel_settings" />
           <span matListItemTitle>Virements en attente</span>
         </a>
+        <a
+          mat-list-item
+          routerLink="/administration/alertes-de-fraude"
+          routerLinkActive
+          #fraudAlertsLink="routerLinkActive"
+          [activated]="fraudAlertsLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="admin_panel_settings" />
+          <span matListItemTitle>Alertes de fraude</span>
+        </a>
       }
     </mat-nav-list>
   </mat-sidenav>
