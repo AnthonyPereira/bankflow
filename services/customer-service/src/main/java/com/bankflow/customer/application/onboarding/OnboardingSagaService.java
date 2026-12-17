@@ -118,6 +118,15 @@ public class OnboardingSagaService {
                 saga.transitionTo(OnboardingSagaState.COMPENSATING, now);
                 commands.cancelWelcome(saga, now);
             }
+            case "WelcomeSkipped" -> {
+                // Étape sautée sans faute du service (compte clôturé ou client suspendu) : la saga
+                // s'achève sans compensation, sans suspension ni notification d'échec.
+                if (saga.getState() != OnboardingSagaState.ACCOUNT_REQUESTED
+                        && saga.getState() != OnboardingSagaState.BONUS_REQUESTED) {
+                    return;
+                }
+                saga.transitionTo(OnboardingSagaState.COMPLETED, now);
+            }
             case "WelcomeCancelled" -> {
                 if (saga.getState() != OnboardingSagaState.COMPENSATING) {
                     return;

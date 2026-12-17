@@ -58,6 +58,7 @@ class OnboardingReplyConsumer {
         if (!eventType.equals("WelcomeAccountOpened")
                 && !eventType.equals("WelcomeBonusGranted")
                 && !eventType.equals("WelcomeStepFailed")
+                && !eventType.equals("WelcomeSkipped")
                 && !eventType.equals("WelcomeCancelled")
                 && !eventType.equals("WelcomeCancellationRefused")) {
             throw new InvalidEventException("type d'événement inconnu");

@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import org.apache.kafka.common.errors.RecordTooLargeException;
+import org.apache.kafka.common.errors.SerializationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,9 +27,11 @@ import tools.jackson.databind.ObjectMapper;
  * Publie les événements de l'outbox sur Kafka (ADR-009). Un lot est lu avec {@code FOR UPDATE SKIP
  * LOCKED}, chaque événement est envoyé en attendant l'accusé de réception, puis marqué publié. Un
  * événement en échec est retenté avec un délai croissant, et le lot s'arrête aussitôt : Kafka est
- * probablement indisponible. Tant qu'un événement attend sa reprise, ou reste en échec définitif
- * ({@code FAILED}), les suivants de la même clé ne partent pas, même d'un lot à l'autre : l'ordre
- * par clé est garanti. Cette garantie suppose une seule instance du service.
+ * probablement indisponible. Le statut {@code FAILED} est réservé aux erreurs permanentes (contenu
+ * illisible, message trop volumineux, sérialisation impossible) ; toute autre erreur reste en
+ * {@code PENDING} et est retentée sans fin. Tant qu'un événement attend sa reprise, ou reste en
+ * échec définitif ({@code FAILED}), les suivants de la même clé ne partent pas, même d'un lot à
+ * l'autre : l'ordre par clé est garanti. Cette garantie suppose une seule instance du service.
  */
 @Component
 public class OutboxPublisher {
@@ -121,7 +125,7 @@ public class OutboxPublisher {
                 json = buildEnvelope(event);
             } catch (JacksonException exception) {
                 // Erreur permanente : inutile de retenter
-                markFailed(event, exception);
+                markFailed(event, "contenu illisible", exception);
                 continue;
             }
             try {
@@ -158,7 +162,7 @@ public class OutboxPublisher {
         return objectMapper.writeValueAsString(envelope);
     }
 
-    private void markFailed(Pending event, Exception exception) {
+    private void markFailed(Pending event, String raison, Exception exception) {
         int attempts = event.attempts() + 1;
         jdbc.update(
                 "UPDATE outbox_events SET status = 'FAILED', attempts = ?, last_error = ?"
@@ -167,26 +171,16 @@ public class OutboxPublisher {
                 describeError(exception),
                 event.id());
         log.error(
-                "Événement {} ({}) en échec définitif : contenu illisible",
-                event.id(),
-                event.eventType());
+                "Événement {} ({}) en échec définitif : {}", event.id(), event.eventType(), raison);
     }
 
     private void recordFailure(Pending event, Exception exception) {
-        var cause = exception.getCause() != null ? exception.getCause() : exception;
         int attempts = event.attempts() + 1;
-        if (attempts >= maxAttempts) {
-            jdbc.update(
-                    "UPDATE outbox_events SET status = 'FAILED', attempts = ?, last_error = ?"
-                            + " WHERE id = ?",
-                    attempts,
-                    describeError(exception),
-                    event.id());
-            log.error(
-                    "Événement {} ({}) en échec définitif après {} tentatives",
-                    event.id(),
-                    event.eventType(),
-                    attempts);
+        if (estErreurPermanente(exception)) {
+            markFailed(
+                    event,
+                    "envoi impossible (message trop volumineux ou non sérialisable)",
+                    exception);
             return;
         }
         long delay = (long) Math.min(Math.pow(2, attempts), MAX_BACKOFF_SECONDS);
@@ -197,12 +191,31 @@ public class OutboxPublisher {
                 Timestamp.from(clock.instant().plusSeconds(delay)),
                 describeError(exception),
                 event.id());
-        log.warn(
-                "Événement {} ({}) non publié, tentative {} : {}",
-                event.id(),
-                event.eventType(),
-                attempts,
-                cause.getClass().getSimpleName());
+        if (attempts >= maxAttempts) {
+            log.error(
+                    "Événement {} ({}) toujours non publié, tentative {} : {}",
+                    event.id(),
+                    event.eventType(),
+                    attempts,
+                    describeError(exception));
+        } else {
+            log.warn(
+                    "Événement {} ({}) non publié, tentative {} : {}",
+                    event.id(),
+                    event.eventType(),
+                    attempts,
+                    describeError(exception));
+        }
+    }
+
+    private static boolean estErreurPermanente(Throwable exception) {
+        for (var cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof RecordTooLargeException
+                    || cause instanceof SerializationException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String describeError(Exception exception) {

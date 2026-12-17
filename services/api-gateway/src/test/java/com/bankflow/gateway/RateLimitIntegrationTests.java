@@ -25,7 +25,8 @@ import org.springframework.test.context.DynamicPropertySource;
             "bankflow.rate-limit.login-per-minute=3",
             "bankflow.rate-limit.register-per-minute=1",
             "bankflow.rate-limit.transfers-per-minute=1",
-            "bankflow.rate-limit.operations-per-minute=3"
+            "bankflow.rate-limit.operations-per-minute=3",
+            "bankflow.rate-limit.notification-stream-per-minute=2"
         })
 @ActiveProfiles("test")
 class RateLimitIntegrationTests {
@@ -182,6 +183,52 @@ class RateLimitIntegrationTests {
         for (int attempt = 0; attempt < 5; attempt++) {
             assertThat(post("/api/accounts/a1/transactions", ip).statusCode()).isNotEqualTo(429);
         }
+    }
+
+    @Test
+    void auDelaDeLaLimiteLOuvertureDuFluxEstRefuseeEn429() throws Exception {
+        var ip = "203.0.113.70";
+        assertThat(get("/api/notifications/stream", ip).statusCode()).isEqualTo(200);
+        assertThat(get("/api/notifications/stream", ip).statusCode()).isEqualTo(200);
+
+        var refused = get("/api/notifications/stream", ip);
+
+        assertThat(refused.statusCode()).isEqualTo(429);
+        assertThat(refused.headers().firstValue("Retry-After")).isPresent();
+        assertThat(refused.body()).contains("\"status\":429");
+    }
+
+    @Test
+    void laLimiteDuFluxEstPropreAChaqueAdresseEtAChaqueRoute() throws Exception {
+        assertThat(get("/api/notifications/stream", "203.0.113.71").statusCode()).isEqualTo(200);
+
+        // Une autre adresse ouvre encore le flux, et l'adresse limitée écrit ailleurs
+        assertThat(get("/api/notifications/stream", "203.0.113.72").statusCode()).isEqualTo(200);
+        assertThat(post("/api/auth/login", "203.0.113.71").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void unCaractereEncodeNeContournePasLaLimiteDuFlux() throws Exception {
+        var ip = "203.0.113.73";
+        for (int attempt = 0; attempt < 2; attempt++) {
+            get("/api/notifications/stream", ip);
+        }
+
+        for (var path :
+                List.of(
+                        "/api/%6Eotifications/stream",
+                        "/api/notifications/%73tream", "/api/notifications/stream/")) {
+            assertThat(get(path, ip).statusCode()).as(path).isEqualTo(429);
+        }
+    }
+
+    private HttpResponse<String> get(String path, String clientIp) throws Exception {
+        var request =
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                        .header("X-Forwarded-For", clientIp)
+                        .GET()
+                        .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> post(String path, String clientIp) throws Exception {

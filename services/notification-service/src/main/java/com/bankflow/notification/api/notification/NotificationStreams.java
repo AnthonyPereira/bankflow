@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -67,28 +68,35 @@ class NotificationStreams {
      * client se reconnecte alors avec un jeton neuf.
      */
     SseEmitter open(UUID userId, Instant tokenExpiresAt) {
-        // Un seul compte (le compte de démonstration a un mot de passe public) ne doit pas saturer
-        // le plafond global et priver les autres clients de leurs notifications
-        if (streams.getOrDefault(userId, Set.of()).size() >= maxStreamsPerUser) {
-            throw new TooManyUserStreamsException();
-        }
-        if (openCount.incrementAndGet() > maxConnections) {
-            openCount.decrementAndGet();
-            throw new TooManyStreamsException();
-        }
         var emitter = new SseEmitter(computeTimeout(tokenExpiresAt).toMillis());
-        emitter.onCompletion(() -> remove(userId, emitter));
-        emitter.onTimeout(() -> remove(userId, emitter));
-        emitter.onError(error -> remove(userId, emitter));
+        // Contrôle et ajout faits d'un seul tenant dans compute : sans lui, deux ouvertures
+        // simultanées du même compte (le compte de démonstration a un mot de passe public)
+        // dépasseraient toutes deux le plafond par utilisateur
+        var refusal = new AtomicReference<RuntimeException>();
         streams.compute(
                 userId,
                 (key, emitters) -> {
                     Set<SseEmitter> set =
                             Objects.requireNonNullElseGet(
                                     emitters, ConcurrentHashMap::<SseEmitter>newKeySet);
+                    if (set.size() >= maxStreamsPerUser) {
+                        refusal.set(new TooManyUserStreamsException());
+                        return emitters;
+                    }
+                    if (openCount.incrementAndGet() > maxConnections) {
+                        openCount.decrementAndGet();
+                        refusal.set(new TooManyStreamsException());
+                        return emitters;
+                    }
                     set.add(emitter);
                     return set;
                 });
+        if (refusal.get() != null) {
+            throw refusal.get();
+        }
+        emitter.onCompletion(() -> remove(userId, emitter));
+        emitter.onTimeout(() -> remove(userId, emitter));
+        emitter.onError(error -> remove(userId, emitter));
         // Pousse les en-têtes tout de suite, pour que le client sache le flux ouvert
         send(userId, emitter, SseEmitter.event().name("ready").data("{}"));
         return emitter;

@@ -125,9 +125,11 @@ public class FraudAlertService {
                 rs.getTimestamp("created_at").toInstant());
     }
 
+    private static final List<String> KNOWN_STATUSES = List.of("OPEN", "REVIEWED", "DISMISSED");
+
     /** Vérifie que le statut demandé existe, sinon 400. */
     public static void requireKnownStatus(String status) {
-        if (!List.of("OPEN", "REVIEWED", "DISMISSED").contains(status)) {
+        if (status == null || !KNOWN_STATUSES.contains(status)) {
             throw new InvalidAlertStatusException("Statut d'alerte inconnu");
         }
     }

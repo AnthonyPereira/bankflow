@@ -7,6 +7,9 @@ bankflow:
   demo:
     # Aucun nettoyage nocturne pendant les tests
     cleanup-cron: "-"
+  customer-operations:
+    # Aucune purge nocturne pendant les tests
+    purge-cron: "-"
 
 logging:
   level:
