@@ -82,6 +82,24 @@
         </mat-form-field>
       }
 
+      @if (!isAdmin() && beneficiaryChoices().length > 0) {
+        <mat-form-field appearance="outline">
+          <mat-label>Choisir un bénéficiaire</mat-label>
+          <select
+            matNativeControl
+            [value]="selectedBeneficiaryId()"
+            (change)="chooseBeneficiary($any($event.target).value)"
+          >
+            <option value="">Saisie libre</option>
+            @for (beneficiary of beneficiaryChoices(); track beneficiary.id) {
+              <option [value]="beneficiary.id">
+                {{ beneficiary.label }} · {{ formatIban(beneficiary.iban) }}
+              </option>
+            }
+          </select>
+        </mat-form-field>
+      }
+
       <mat-form-field appearance="outline">
         <mat-label>IBAN du destinataire</mat-label>
         <input matInput autocomplete="off" spellcheck="false" formControlName="destinationIban" />

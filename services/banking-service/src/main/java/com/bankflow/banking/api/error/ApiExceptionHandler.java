@@ -6,6 +6,9 @@ import com.bankflow.banking.application.account.exception.AccountNumberUnavailab
 import com.bankflow.banking.application.account.exception.CustomerNotFoundException;
 import com.bankflow.banking.application.account.exception.CustomerNotReadyException;
 import com.bankflow.banking.application.account.exception.CustomerSuspendedException;
+import com.bankflow.banking.application.beneficiary.exception.BeneficiaryAccountNotFoundException;
+import com.bankflow.banking.application.beneficiary.exception.BeneficiaryAlreadyExistsException;
+import com.bankflow.banking.application.beneficiary.exception.BeneficiaryLimitReachedException;
 import com.bankflow.banking.application.idempotency.IdempotencyKeys;
 import com.bankflow.banking.application.idempotency.exception.IdempotencyKeyReusedException;
 import com.bankflow.banking.application.idempotency.exception.InvalidIdempotencyKeyException;
@@ -19,6 +22,7 @@ import com.bankflow.banking.domain.account.exception.AccountBalanceNotZeroExcept
 import com.bankflow.banking.domain.account.exception.AccountClosedException;
 import com.bankflow.banking.domain.account.exception.AccountHeldFundsException;
 import com.bankflow.banking.domain.account.exception.InsufficientFundsException;
+import com.bankflow.banking.domain.beneficiary.exception.BeneficiaryNotFoundException;
 import com.bankflow.banking.domain.transaction.exception.AlreadyCompensatedException;
 import com.bankflow.banking.domain.transaction.exception.CompensationNotAllowedException;
 import java.util.LinkedHashMap;
@@ -139,6 +143,27 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AlreadyCompensatedException.class)
     ProblemDetail handleAlreadyCompensated(AlreadyCompensatedException exception) {
         return buildProblem(HttpStatus.CONFLICT, "ALREADY_COMPENSATED", exception);
+    }
+
+    @ExceptionHandler(BeneficiaryNotFoundException.class)
+    ProblemDetail handleBeneficiaryNotFound(BeneficiaryNotFoundException exception) {
+        return buildProblem(HttpStatus.NOT_FOUND, "BENEFICIARY_NOT_FOUND", exception);
+    }
+
+    @ExceptionHandler(BeneficiaryAccountNotFoundException.class)
+    ProblemDetail handleBeneficiaryAccountNotFound(BeneficiaryAccountNotFoundException exception) {
+        return buildProblem(
+                HttpStatus.UNPROCESSABLE_CONTENT, "BENEFICIARY_ACCOUNT_NOT_FOUND", exception);
+    }
+
+    @ExceptionHandler(BeneficiaryAlreadyExistsException.class)
+    ProblemDetail handleBeneficiaryAlreadyExists(BeneficiaryAlreadyExistsException exception) {
+        return buildProblem(HttpStatus.CONFLICT, "BENEFICIARY_ALREADY_EXISTS", exception);
+    }
+
+    @ExceptionHandler(BeneficiaryLimitReachedException.class)
+    ProblemDetail handleBeneficiaryLimitReached(BeneficiaryLimitReachedException exception) {
+        return buildProblem(HttpStatus.CONFLICT, "BENEFICIARY_LIMIT_REACHED", exception);
     }
 
     @ExceptionHandler(IdempotencyKeyReusedException.class)

@@ -1,0 +1,109 @@
+<h1 id="page-title" tabindex="-1">Bénéficiaires</h1>
+
+@if (state() === 'loading') {
+  <mat-spinner diameter="32" aria-label="Chargement des bénéficiaires" />
+} @else if (state() === 'error') {
+  <section class="panel">
+    <p role="alert">La liste des bénéficiaires n'a pas pu être chargée.</p>
+    <button matButton="outlined" type="button" (click)="load()">Réessayer</button>
+  </section>
+} @else {
+  <div class="sr-only" aria-live="polite">{{ message() }}</div>
+
+  @if (formMode().kind !== 'closed') {
+    <section class="panel" aria-labelledby="form-title">
+      <h2 id="form-title" tabindex="-1">
+        {{ formMode().kind === 'create' ? 'Ajouter un bénéficiaire' : 'Modifier le bénéficiaire' }}
+      </h2>
+      @if (errorMessage(); as error) {
+        <p class="form-error" role="alert">{{ error }}</p>
+      }
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>Libellé</mat-label>
+          <input matInput autocomplete="off" formControlName="label" [maxlength]="100" />
+          @if (form.controls.label.hasError('server')) {
+            <mat-error>{{ form.controls.label.getError('server') }}</mat-error>
+          } @else if (form.controls.label.hasError('required')) {
+            <mat-error>Saisissez un libellé.</mat-error>
+          } @else if (form.controls.label.hasError('maxlength')) {
+            <mat-error>Le libellé ne peut pas dépasser 100 caractères.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>IBAN</mat-label>
+          <input matInput autocomplete="off" spellcheck="false" formControlName="iban" />
+          @if (form.controls.iban.hasError('server')) {
+            <mat-error>{{ form.controls.iban.getError('server') }}</mat-error>
+          } @else if (form.controls.iban.hasError('required')) {
+            <mat-error>Saisissez l'IBAN du bénéficiaire.</mat-error>
+          } @else if (form.controls.iban.hasError('iban')) {
+            <mat-error>{{ form.controls.iban.getError('iban') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="actions">
+          <button matButton="filled" class="submit" type="submit" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Enregistrement…' : 'Enregistrer' }}
+          </button>
+          <button
+            matButton="outlined"
+            type="button"
+            [disabled]="isSubmitting()"
+            (click)="cancelForm()"
+          >
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="panel" aria-labelledby="list-title">
+    <div class="list-header">
+      <h2 id="list-title">Mes bénéficiaires</h2>
+      <button matButton="filled" type="button" (click)="openCreate()">Ajouter</button>
+    </div>
+
+    @if (errorMessage(); as error) {
+      @if (formMode().kind === 'closed') {
+        <p class="form-error" role="alert">{{ error }}</p>
+      }
+    }
+
+    @if (beneficiaries().length === 0) {
+      <div class="empty">
+        <p>{{ emptyMessage }}</p>
+        <p class="hint">{{ emptyHint }}</p>
+      </div>
+    } @else {
+      <ul class="list">
+        @for (beneficiary of beneficiaries(); track beneficiary.id) {
+          <li class="row">
+            <div class="identity">
+              <span class="label">{{ beneficiary.label }}</span>
+              <span class="iban">{{ formatIban(beneficiary.iban) }}</span>
+            </div>
+            @if (pendingDelete()?.id === beneficiary.id) {
+              <div class="confirm-delete">
+                <span role="alert">{{ deleteConfirmMessage }}</span>
+                <button matButton type="button" [disabled]="isDeleting()" (click)="confirmDelete()">
+                  {{ isDeleting() ? 'Suppression…' : 'Confirmer' }}
+                </button>
+                <button matButton type="button" [disabled]="isDeleting()" (click)="cancelDelete()">
+                  Annuler
+                </button>
+              </div>
+            } @else {
+              <div class="row-actions">
+                <button matButton type="button" (click)="openEdit(beneficiary)">Modifier</button>
+                <button matButton type="button" (click)="askDelete(beneficiary)">Supprimer</button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}

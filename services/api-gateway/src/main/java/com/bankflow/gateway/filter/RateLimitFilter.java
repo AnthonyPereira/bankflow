@@ -37,7 +37,9 @@ class RateLimitFilter extends OncePerRequestFilter {
                             "/api/accounts/*/deposits",
                             "/api/accounts/*/withdrawals",
                             "/api/accounts/*/close",
-                            "/api/transactions/*/compensations")
+                            "/api/transactions/*/compensations",
+                            "/api/beneficiaries",
+                            "/api/beneficiaries/**")
                     .map(PathPatternParser.defaultInstance::parse)
                     .toList();
 
@@ -64,11 +66,22 @@ class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (!HttpMethod.POST.matches(request.getMethod())) {
+        var isPost = HttpMethod.POST.matches(request.getMethod());
+        // Le carnet de bénéficiaires s'écrit aussi par PUT et DELETE : même compteur
+        var isWrite =
+                isPost
+                        || HttpMethod.PUT.matches(request.getMethod())
+                        || HttpMethod.DELETE.matches(request.getMethod());
+        if (!isWrite) {
             chain.doFilter(request, response);
             return;
         }
         var path = RequestPaths.normalizePath(request);
+        if (!isPost && !isOperation(path)) {
+            // Les écritures limitées ne sont que celles des opérations (bénéficiaires ici)
+            chain.doFilter(request, response);
+            return;
+        }
         var bucketName = path;
         var perMinute = limitsPerMinute.get(path);
         if (perMinute == null && isOperation(path)) {
