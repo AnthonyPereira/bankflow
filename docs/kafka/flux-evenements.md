@@ -47,6 +47,38 @@ flowchart LR
     UNUSED[("bank.accounts · bank.transfers<br/>bank.transactions · bank.fraud-alerts<br/>créés, pas encore utilisés")]
 ```
 
+## Saga de virement contrôlé (ADR-008)
+
+Un virement au-dessus du seuil de revue traverse un aller-retour entre le Banking Service et l'Analytics & Fraud Service :
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Banking Service
+    participant K1 as bank.transfer-reviews
+    participant F as Analytics & Fraud Service
+    participant K2 as bank.transfer-decisions
+    participant K3 as bank.transfer-outcomes
+    participant K4 as bank.transfers
+
+    B->>B: virement PENDING_REVIEW, fonds réservés (outbox)
+    B->>K1: TransferReviewRequested (demo : client de démonstration ?)
+    F->>F: alerte HIGH_AMOUNT + revue OPEN
+    F->>K2: TransferReviewDecided (APPROVED ou REJECTED, motif)
+    K2->>B: TransferDecisionConsumer (idempotent sur eventId)
+    alt APPROVED et contrôles d'exécution passés
+        B->>B: réservation levée, débit, crédit, deux Transaction + LedgerEntry, COMPLETED
+        B->>K4: TransferCompleted (outbox)
+    else REJECTED, destination clôturée ou client suspendu
+        B->>B: réservation levée, statut REJECTED avec reasonCode
+        B->>K3: TransferRejected (outbox)
+    end
+```
+
+- Le Banking Service traite chaque décision dans une transaction qui porte aussi la marque `processed_events` : une double livraison n'a qu'un effet.
+- La première décision traitée pour un virement gagne : une décision contradictoire suivante est acquittée sans effet.
+- Le refus est décidé avant toute modification de solde ; un virement inconnu part en `bank.transfer-decisions.DLT`.
+
 ## Banking Service : outbox
 
 Le Banking Service publie ses faits métier (comptes, dépôts, retraits, virements) par une Transactional Outbox ([ADR-009](../adr/ADR-009-evenements-outbox-consommation.md)). Le service métier écrit l'événement dans `outbox_events` dans la même transaction que l'opération : si elle est annulée, l'événement l'est aussi. `OutboxPublisher` lit chaque seconde un lot d'événements `PENDING` (`FOR UPDATE SKIP LOCKED`), les envoie en attendant l'accusé de Kafka, puis les marque `PUBLISHED`. En cas d'échec, la tentative suivante est repoussée de `min(2^n, 300)` secondes, et l'événement passe en `FAILED` après 10 tentatives. Le lot s'arrête au premier échec, car Kafka est alors probablement indisponible. Tant qu'un événement attend sa reprise ou reste `FAILED`, les suivants de la même clé ne partent pas, même d'un lot à l'autre : l'ordre par compte est garanti, avec une seule instance du service. Un événement `FAILED` se reprend à la main ([runbook](../runbooks/rejeu-dlq.md#événement-doutbox-en-échec-définitif)). `eventId` est l'identifiant de la ligne d'outbox, stable en cas de republication. Les événements publiés depuis plus de 7 jours sont purgés chaque nuit.

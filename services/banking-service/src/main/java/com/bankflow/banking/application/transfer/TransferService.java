@@ -128,7 +128,14 @@ public class TransferService {
                                     source.getCustomerId(),
                                     actor,
                                     now));
-            events.transferReviewRequested(pending, source, destination);
+            // Le booléen demo indique au destinataire de l'événement si la revue appartient à
+            // l'administrateur de démonstration (ADR-007, section 5).
+            var demo =
+                    customerRefs
+                            .findById(source.getCustomerId())
+                            .map(CustomerRef::isDemo)
+                            .orElse(false);
+            events.transferReviewRequested(pending, source, destination, demo);
             return new TransferView(
                     pending, source.getAccountNumber(), destination.getAccountNumber(), true);
         }
@@ -169,9 +176,10 @@ public class TransferService {
         var destination = accounts.findById(transfer.getDestinationAccountId()).orElseThrow();
         var sourceVisible = access.isVisible(actor, source);
         if (!sourceVisible) {
-            // Un virement en attente de revue est invisible pour le titulaire de la destination :
-            // il ne saurait pas encore qu'un virement lui est destiné (ADR-008).
+            // Un virement en attente de revue ou refusé est invisible pour le titulaire de la
+            // destination : un virement refusé ne lui a jamais rien apporté (ADR-008).
             if (transfer.getStatus() == TransferStatus.PENDING_REVIEW
+                    || transfer.getStatus() == TransferStatus.REJECTED
                     || !access.isVisible(actor, destination)) {
                 throw new TransferNotFoundException();
             }

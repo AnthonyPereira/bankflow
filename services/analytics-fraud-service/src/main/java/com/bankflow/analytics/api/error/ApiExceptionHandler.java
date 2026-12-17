@@ -1,5 +1,8 @@
 package com.bankflow.analytics.api.error;
 
+import com.bankflow.analytics.application.fraud.exception.InvalidDecisionException;
+import com.bankflow.analytics.application.fraud.exception.ReviewAlreadyDecidedException;
+import com.bankflow.analytics.application.fraud.exception.ReviewNotFoundException;
 import com.bankflow.analytics.application.statistics.exception.InvalidStatisticsRangeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -17,6 +20,22 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> handleInvalidStatisticsRange(
             InvalidStatisticsRangeException exception) {
         return buildProblem(HttpStatus.BAD_REQUEST, "INVALID_DATE_RANGE", exception);
+    }
+
+    @ExceptionHandler(InvalidDecisionException.class)
+    ResponseEntity<ProblemDetail> handleInvalidDecision(InvalidDecisionException exception) {
+        return buildProblem(HttpStatus.BAD_REQUEST, "INVALID_DECISION", exception);
+    }
+
+    @ExceptionHandler(ReviewNotFoundException.class)
+    ResponseEntity<ProblemDetail> handleReviewNotFound(ReviewNotFoundException exception) {
+        return buildProblem(HttpStatus.NOT_FOUND, "REVIEW_NOT_FOUND", exception);
+    }
+
+    @ExceptionHandler(ReviewAlreadyDecidedException.class)
+    ResponseEntity<ProblemDetail> handleReviewAlreadyDecided(
+            ReviewAlreadyDecidedException exception) {
+        return buildProblem(HttpStatus.CONFLICT, "REVIEW_ALREADY_DECIDED", exception);
     }
 
     private static ResponseEntity<ProblemDetail> buildProblem(

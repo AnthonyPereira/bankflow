@@ -130,6 +130,17 @@
           <mat-icon matListItemIcon aria-hidden="true" svgIcon="admin_panel_settings" />
           <span matListItemTitle>Clients</span>
         </a>
+        <a
+          mat-list-item
+          routerLink="/administration/virements-en-attente"
+          routerLinkActive
+          #pendingTransfersLink="routerLinkActive"
+          [activated]="pendingTransfersLink.isActive"
+          (click)="closeMenu()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true" svgIcon="admin_panel_settings" />
+          <span matListItemTitle>Virements en attente</span>
+        </a>
       }
     </mat-nav-list>
   </mat-sidenav>

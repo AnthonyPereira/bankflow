@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/TransferRejected.v1.json",
+  "title": "TransferRejected v1",
+  "description": "Payload publié sur bank.transfer-outcomes quand un virement en attente de revue est refusé (ADR-008) : par le conseiller, ou au moment de l'exécution (compte destination clôturé, client source suspendu). Publié par banking-service via l'outbox (ADR-009), avec sourceAccountId comme clé de message. Les consommateurs dédupliquent sur l'`eventId` de l'enveloppe. La réservation a été levée : aucun fonds n'a été débité ni crédité.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "transferId",
+    "sourceAccountId",
+    "sourceCustomerId",
+    "destinationAccountId",
+    "destinationCustomerId",
+    "amount",
+    "currency",
+    "performedByRole",
+    "reasonCode"
+  ],
+  "properties": {
+    "transferId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sourceAccountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sourceCustomerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "destinationAccountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "destinationCustomerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^\\d{1,15}\\.\\d{2}$",
+      "description": "Montant décimal exact en texte, toujours deux décimales (ex. \"150.00\"), jamais un nombre JSON."
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "EUR",
+        "USD"
+      ]
+    },
+    "performedByRole": {
+      "type": "string",
+      "enum": [
+        "CLIENT",
+        "ADMIN"
+      ],
+      "description": "ADMIN : opération demandée par un conseiller au nom du client (ADR-005)."
+    },
+    "reasonCode": {
+      "type": "string",
+      "enum": [
+        "REVIEW_REJECTED",
+        "DESTINATION_ACCOUNT_CLOSED",
+        "CUSTOMER_SUSPENDED"
+      ],
+      "description": "REVIEW_REJECTED : refus du conseiller. DESTINATION_ACCOUNT_CLOSED ou CUSTOMER_SUSPENDED : refus au moment d'exécuter une approbation."
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 280,
+      "description": "Motif en français, saisi par le conseiller. Nul quand le refus vient d'un contrôle automatique."
+    }
+  }
+}

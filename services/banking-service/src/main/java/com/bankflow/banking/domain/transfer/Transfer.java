@@ -48,6 +48,9 @@ public class Transfer implements Persistable<UUID> {
     @Column(name = "rejection_code", length = 64)
     private String rejectionCode;
 
+    @Column(name = "rejection_reason", length = 280)
+    private String rejectionReason;
+
     @Column(name = "created_by_customer_id", nullable = false, updatable = false)
     private UUID createdByCustomerId;
 
@@ -136,6 +139,19 @@ public class Transfer implements Persistable<UUID> {
         return newEntity;
     }
 
+    /** Décision d'un conseiller : le virement attendu est exécuté comme un virement ordinaire. */
+    public void markCompleted(Instant now) {
+        this.status = TransferStatus.COMPLETED;
+        this.completedAt = now;
+    }
+
+    /** Décision d'un conseiller ou contrôle au moment de l'exécution : le virement est refusé. */
+    public void markRejected(String rejectionCode, String rejectionReason, Instant now) {
+        this.status = TransferStatus.REJECTED;
+        this.rejectionCode = rejectionCode;
+        this.rejectionReason = rejectionReason;
+    }
+
     @PostLoad
     @PostPersist
     void markAsPersisted() {
@@ -175,12 +191,20 @@ public class Transfer implements Persistable<UUID> {
         return rejectionCode;
     }
 
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
     public UUID getCreatedByCustomerId() {
         return createdByCustomerId;
     }
 
     public PerformedByRole getPerformedByRole() {
         return performedByRole;
+    }
+
+    public UUID getPerformedByUserId() {
+        return performedByUserId;
     }
 
     public Instant getCreatedAt() {

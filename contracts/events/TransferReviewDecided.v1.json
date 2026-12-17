@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bankflow.local/contracts/events/TransferReviewDecided.v1.json",
+  "title": "TransferReviewDecided v1",
+  "description": "Payload publié sur bank.transfer-decisions quand un conseiller valide ou refuse un virement en attente de revue (ADR-008). Publié par analytics-fraud-service. Consommé par banking-service, qui exécute ou refuse le virement : la première décision traitée pour un virement gagne, les suivantes sont ignorées. Le banking-service déduplique sur l'`eventId` de l'enveloppe.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "transferId",
+    "decision"
+  ],
+  "properties": {
+    "transferId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Virement concerné, tel que publié dans TransferReviewRequested."
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "APPROVED",
+        "REJECTED"
+      ],
+      "description": "APPROVED : le virement est exécuté comme un virement ordinaire, sauf si le compte destination est clôturé ou le client source suspendu (alors refusé). REJECTED : la réservation est levée, aucun fonds n'est déplacé."
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 280,
+      "description": "Motif du refus saisi par le conseiller, en français. Nul pour une approbation, et possible mais facultatif pour un refus."
+    }
+  }
+}

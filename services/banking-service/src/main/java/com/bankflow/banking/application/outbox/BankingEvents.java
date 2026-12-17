@@ -6,6 +6,8 @@ import com.bankflow.banking.domain.transaction.TransactionType;
 import com.bankflow.banking.domain.transfer.Transfer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -21,11 +23,14 @@ public class BankingEvents {
     public static final String TOPIC_TRANSACTIONS = "bank.transactions";
     public static final String TOPIC_TRANSFERS = "bank.transfers";
     public static final String TOPIC_TRANSFER_REVIEWS = "bank.transfer-reviews";
+    public static final String TOPIC_TRANSFER_OUTCOMES = "bank.transfer-outcomes";
 
     private final OutboxWriter outbox;
+    private final Clock clock;
 
-    BankingEvents(OutboxWriter outbox) {
+    BankingEvents(OutboxWriter outbox, Clock clock) {
         this.outbox = outbox;
+        this.clock = clock;
     }
 
     public void accountCreated(Account account) {
@@ -113,9 +118,12 @@ public class BankingEvents {
 
     /**
      * Demande de revue d'un virement au-dessus du seuil (ADR-008), publiée sur son propre topic :
-     * les consommateurs de {@code bank.transfers} renverraient un type inconnu en DLQ.
+     * les consommateurs de {@code bank.transfers} renverraient un type inconnu en DLQ. {@code demo}
+     * indique si le client source est un client de démonstration (ADR-007) : l'administrateur de
+     * démonstration ne décide que ces revues.
      */
-    public void transferReviewRequested(Transfer transfer, Account source, Account destination) {
+    public void transferReviewRequested(
+            Transfer transfer, Account source, Account destination, boolean demo) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("transferId", transfer.getId().toString());
         payload.put("sourceAccountId", transfer.getSourceAccountId().toString());
@@ -125,6 +133,7 @@ public class BankingEvents {
         payload.put("amount", formatAmount(transfer.getAmount().amount()));
         payload.put("currency", transfer.getCurrency().name());
         payload.put("performedByRole", transfer.getPerformedByRole().name());
+        payload.put("demo", demo);
         outbox.append(
                 "TRANSFER",
                 transfer.getId(),
@@ -133,6 +142,37 @@ public class BankingEvents {
                 transfer.getSourceAccountId().toString(),
                 payload,
                 transfer.getCreatedAt());
+    }
+
+    /**
+     * Refus d'un virement en attente de revue (ADR-008), publié sur son propre topic : les
+     * consommateurs de {@code bank.transfers} renverraient un type inconnu en DLQ.
+     */
+    public void transferRejected(
+            Transfer transfer,
+            Account source,
+            Account destination,
+            String reasonCode,
+            String reason) {
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("transferId", transfer.getId().toString());
+        payload.put("sourceAccountId", transfer.getSourceAccountId().toString());
+        payload.put("sourceCustomerId", source.getCustomerId().toString());
+        payload.put("destinationAccountId", transfer.getDestinationAccountId().toString());
+        payload.put("destinationCustomerId", destination.getCustomerId().toString());
+        payload.put("amount", formatAmount(transfer.getAmount().amount()));
+        payload.put("currency", transfer.getCurrency().name());
+        payload.put("performedByRole", transfer.getPerformedByRole().name());
+        payload.put("reasonCode", reasonCode);
+        payload.put("reason", reason);
+        outbox.append(
+                "TRANSFER",
+                transfer.getId(),
+                "TransferRejected",
+                TOPIC_TRANSFER_OUTCOMES,
+                transfer.getSourceAccountId().toString(),
+                payload,
+                clock.instant().truncatedTo(ChronoUnit.MICROS));
     }
 
     /** Montant en texte décimal à deux décimales, jamais en nombre JSON. */

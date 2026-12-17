@@ -469,8 +469,8 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-015-05 — Règle `CUMULATIVE_AMOUNT` : plus de 10 000 EUR sur une période courte
 - [ ] BF-015-06 — Stocker l'historique récent par client pour évaluer les fenêtres
 - [ ] BF-015-07 — Publier `FraudAlertDetected` sur `bank.fraud-alerts` (via Outbox). Les règles fenêtrées (`RAPID_SUCCESSION`, `CUMULATIVE_AMOUNT`) n'annulent pas le virement : elles créent seulement une alerte
-- [ ] BF-015-10 — Règle bloquante : `HIGH_AMOUNT` est évaluée **avant** l'exécution, et un virement suspect passe en attente de validation (saga de virement, BF-021-08) → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
-- [ ] BF-015-11 — API admin : `GET /analytics/fraud-reviews` (virements en attente) et `POST /analytics/fraud-reviews/{id}/decision` (`APPROVE` ou `REJECT`, motif obligatoire en cas de refus). `demo.admin` ne voit et ne décide que pour les clients de démonstration
+- [x] BF-015-10 — Règle bloquante : `HIGH_AMOUNT` est évaluée **avant** l'exécution, et un virement suspect passe en attente de validation (saga de virement, BF-021-08) → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
+- [x] BF-015-11 — API admin : `GET /analytics/fraud-reviews` (virements en attente) et `POST /analytics/fraud-reviews/{id}/decision` (`APPROVE` ou `REJECT`, motif obligatoire en cas de refus). `demo.admin` ne voit et ne décide que pour les clients de démonstration
 - [ ] BF-015-08 — API admin : `GET /analytics/fraud-alerts` (filtres) et `PATCH /analytics/fraud-alerts/{id}` (statut : OPEN, REVIEWED, DISMISSED)
 - [ ] BF-015-09 — Ajouter le contrat `FraudAlertDetected.v1.json`
 
@@ -548,7 +548,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-018-04 — Écran admin « Alertes de fraude » : liste, filtres, changement de statut
 - [ ] BF-018-05 — Écran admin « Indicateurs globaux » : volume de transactions, nombre de clients, alertes
 - [ ] BF-018-06 — Écran admin « Transactions » : surveillance des transactions
-- [ ] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
+- [x] BF-018-07 — Écran admin « Virements en attente » : détail, validation ou refus avec motif
 - [ ] BF-018-08 — Côté client : statut « En attente de validation » sur le virement, montant retenu affiché à part du solde disponible, et cloche de notifications en temps réel (SSE). La cloche est livrée en 0.3.0 ; le reste vient avec la fraude bloquante (0.4.0)
 
 ### Tests
@@ -614,7 +614,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [ ] BF-021-05 — Gérer les timeouts et les sagas bloquées
 - [ ] BF-021-06 — Ajouter les événements supplémentaires et documenter leurs contrats
 - [ ] BF-021-07 — Tests : chemin nominal, échec avec compensation, événements dupliqués
-- [~] BF-021-08 — Cas d'usage : **virement contrôlé**. Un virement signalé par `HIGH_AMOUNT` passe en `PENDING_REVIEW` et son montant est retenu sur le compte source. La décision de l'administrateur l'exécute (`COMPLETED`) ou libère les fonds (`REJECTED`). L'attente n'a pas de délai limite → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
+- [x] BF-021-08 — Cas d'usage : **virement contrôlé**. Un virement signalé par `HIGH_AMOUNT` passe en `PENDING_REVIEW` et son montant est retenu sur le compte source. La décision de l'administrateur l'exécute (`COMPLETED`) ou libère les fonds (`REJECTED`). L'attente n'a pas de délai limite → voir [ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md)
 - [ ] BF-021-09 — Vitrine : les virements de démonstration encore en `PENDING_REVIEW` sont refusés automatiquement chaque nuit, avec une notification au client
 
 ### Critères de validation
