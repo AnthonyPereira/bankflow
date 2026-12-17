@@ -8,13 +8,24 @@ import com.bankflow.banking.api.error.FieldValidationException;
 import com.bankflow.banking.api.page.PageResponse;
 import com.bankflow.banking.api.security.JwtActors;
 import com.bankflow.banking.application.account.AccountService;
+import com.bankflow.banking.application.statement.StatementService;
+import com.bankflow.banking.application.statement.model.StatementFormat;
 import com.bankflow.banking.domain.account.Account;
 import com.bankflow.banking.domain.transaction.Actor;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -32,10 +43,13 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 class AccountController {
 
     private final AccountService accountService;
+    private final StatementService statementService;
     private final Clock clock;
 
-    AccountController(AccountService accountService, Clock clock) {
+    AccountController(
+            AccountService accountService, StatementService statementService, Clock clock) {
         this.accountService = accountService;
+        this.statementService = statementService;
         this.clock = clock;
     }
 
@@ -99,6 +113,53 @@ class AccountController {
     BalanceResponse getBalance(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         var account = accountService.getAccount(JwtActors.createFrom(jwt), id);
         return BalanceResponse.createFrom(account, clock.instant());
+    }
+
+    /** Relevé du compte en CSV ou PDF, sur une période bornée (366 jours au plus). */
+    @GetMapping("/{id}/statement")
+    ResponseEntity<byte[]> getStatement(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate to,
+            @RequestParam(required = false) String format) {
+        if (from == null) {
+            throw new FieldValidationException("from", "La date de début est obligatoire.");
+        }
+        if (to == null) {
+            throw new FieldValidationException("to", "La date de fin est obligatoire.");
+        }
+        if (format == null) {
+            throw new FieldValidationException("format", "Le format est obligatoire (csv ou pdf).");
+        }
+        var statementFormat = parseFormat(format);
+        if (from.isAfter(to)) {
+            throw new FieldValidationException("from", "La date de début doit précéder la fin.");
+        }
+        if (ChronoUnit.DAYS.between(from, to) >= 366) {
+            throw new FieldValidationException(
+                    "from", "La période ne peut pas dépasser 366 jours.");
+        }
+        var document =
+                statementService.createStatement(
+                        JwtActors.createFrom(jwt), id, from, to, statementFormat);
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType(document.mediaType()));
+        headers.setContentDisposition(
+                ContentDisposition.attachment()
+                        .filename(document.fileName(), StandardCharsets.UTF_8)
+                        .build());
+        return new ResponseEntity<>(document.content(), headers, HttpStatus.OK);
+    }
+
+    private static StatementFormat parseFormat(String format) {
+        try {
+            return StatementFormat.valueOf(format.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new FieldValidationException("format", "Le format attendu est csv ou pdf.");
+        }
     }
 
     @PostMapping("/{id}/close")
