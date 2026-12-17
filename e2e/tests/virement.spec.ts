@@ -47,7 +47,9 @@ test('un client fait un virement entre ses comptes', async ({ page }) => {
 
   await page.locator('app-notification-bell a').click();
   await expect(page).toHaveURL(/\/notifications$/);
-  await expect(page.getByText(`Virement de ${montant.affiche} envoyé`)).toBeVisible({
+  await expect(
+    page.locator('app-notifications').getByText(`Virement de ${montant.affiche} envoyé`),
+  ).toBeVisible({
     timeout: 20_000,
   });
 });
