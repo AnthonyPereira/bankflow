@@ -34,9 +34,9 @@ public class StatementCsvRenderer {
                 writer.write(';');
                 writer.write(escape(line.label()));
                 writer.write(';');
-                writer.write(escape(line.amount()));
+                writer.write(line.amount());
                 writer.write(';');
-                writer.write(escape(line.balanceAfter()));
+                writer.write(line.balanceAfter());
                 writer.write("\r\n");
             }
             writer.flush();

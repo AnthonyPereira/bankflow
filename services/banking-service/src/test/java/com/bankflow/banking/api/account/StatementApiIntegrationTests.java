@@ -110,7 +110,7 @@ class StatementApiIntegrationTests extends BankingApiTestSupport {
         assertThat(body).contains("date;type;libellé;montant;solde après");
         assertThat(body.indexOf("Dépôt")).isLessThan(body.indexOf("Retrait"));
         assertThat(body).contains("150.50");
-        assertThat(body).contains("-40.00");
+        assertThat(body).contains(";-40.00;");
         assertThat(body).contains("110.50");
     }
 
@@ -135,9 +135,9 @@ class StatementApiIntegrationTests extends BankingApiTestSupport {
                         null);
 
         var body = response.body();
-        assertThat(body).contains("'=CMD(\"calc\")");
+        assertThat(body).contains(";\"'=CMD(\"\"calc\"\")\";");
         assertThat(body).contains("'@risque");
-        assertThat(body.contains("=CMD(\"calc\")")).isFalse();
+        assertThat(body).doesNotContain(";=CMD");
     }
 
     @Test
