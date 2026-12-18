@@ -26,6 +26,8 @@ Noms produits par Micrometer et la bibliothèque cliente Kafka ; consommés par 
 | Métrique Prometheus | Type | Tags | Signification | Service(s) |
 |---|---|---|---|---|
 | `bankflow_transfers_total` | compteur | `outcome` = `completed` \| `pending_review` \| `rejected` | Virements : à la création (`completed` immédiat ou `pending_review`), puis à la décision du conseiller (`completed` ou `rejected` pour un virement en revue) | banking |
+| `bankflow_transfers_amount_sum` / `_count` | résumé (distribution) | `currency` | Montants des virements exécutés (à la création ou à l'approbation du conseiller) ; montant `BigDecimal` converti en double uniquement pour la mesure, compté après le commit | banking |
+| `bankflow_transfers_rejected_total` | compteur | `reason` = `ACCOUNT_NOT_FOUND` \| `CUSTOMER_SUSPENDED` \| `ACCOUNT_CLOSED` \| `DESTINATION_ACCOUNT_NOT_FOUND` \| `SAME_ACCOUNT` \| `CURRENCY_MISMATCH` \| `INSUFFICIENT_FUNDS` | Refus d'un virement à la création (code d'erreur métier, ensemble fermé ; aucun identifiant ni donnée client) | banking |
 | `bankflow_outbox_pending` | jauge | — | Lignes `PENDING` de l'outbox, valeur recalculée au plus toutes les 15 s | auth, customer, banking, analytics-fraud |
 | `bankflow_outbox_failed` | jauge | — | Lignes `FAILED` de l'outbox (échec définitif), même cache de 15 s | auth, customer, banking, analytics-fraud |
 | `bankflow_dlt_messages_total` | compteur | `topic` (topic DLT de destination, ex. `bank.users.DLT`) | Chaque message envoyé en Dead Letter Topic par le gestionnaire d'erreurs Kafka | auth, customer, banking, notification, analytics-fraud |
@@ -109,7 +111,7 @@ Quatre dashboards provisionnés dans le dossier `BankFlow`, en lecture seule
 |---|---|
 | Santé des services | `up`, mémoire JVM (`jvm_memory_used_bytes`), latence et erreurs HTTP (`http_server_requests_seconds_*`) |
 | Activité Kafka | lag de consommation par groupe et par topic (`kafka_consumer_fetch_manager_records_lag`) |
-| Transactions | virements par issue (`bankflow_transfers_total{outcome}`), alertes de fraude par règle (`bankflow_fraud_alerts_total{rule}`) |
+| Transactions | virements par issue (`bankflow_transfers_total{outcome}`), montants des virements exécutés (`bankflow_transfers_amount_sum{currency}`), refus à la création (`bankflow_transfers_rejected_total{reason}`), alertes de fraude par règle (`bankflow_fraud_alerts_total{rule}`) |
 | Erreurs et DLQ | messages en DLT (`bankflow_dlt_messages_total{topic}`), outbox en attente et en échec (`bankflow_outbox_pending`, `bankflow_outbox_failed`), notifications en échec (`bankflow_notifications_failed_total`) |
 
 Uniquement des métriques techniques agrégées : aucune donnée par client.
