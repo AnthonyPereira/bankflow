@@ -12,6 +12,10 @@ bankflow:
   demo:
     # Aucun nettoyage nocturne pendant les tests
     cleanup-cron: "-"
+  stats:
+    streams:
+      # État des agrégats du jour en mémoire pendant les tests
+      in-memory-state: true
   fraud:
     streams:
       # État des fenêtres en mémoire pendant les tests

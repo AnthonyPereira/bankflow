@@ -7,10 +7,12 @@ import java.time.Clock;
 import java.time.Duration;
 import org.apache.kafka.streams.StreamsBuilder;
 import org.apache.kafka.streams.errors.StreamsUncaughtExceptionHandler.StreamThreadExceptionResponse;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.annotation.EnableKafkaStreams;
+import org.springframework.kafka.annotation.KafkaStreamsDefaultConfiguration;
 import org.springframework.kafka.config.StreamsBuilderFactoryBeanConfigurer;
 import tools.jackson.databind.ObjectMapper;
 
@@ -26,7 +28,8 @@ class FraudStreamsConfig {
 
     @Bean
     FraudStreamsTopology createFraudStreamsTopology(
-            StreamsBuilder builder,
+            @Qualifier(KafkaStreamsDefaultConfiguration.DEFAULT_STREAMS_BUILDER_BEAN_NAME)
+                    StreamsBuilder builder,
             FraudProperties properties,
             ObjectMapper objectMapper,
             FraudDetectionRecorder recorder,

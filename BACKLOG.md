@@ -595,7 +595,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-020-07 — Mettre en place des logs structurés JSON (date, niveau, service, `correlationId`, `transactionId`)
 - [x] BF-020-08 — Propager le `correlationId` en HTTP et dans les en-têtes Kafka (MDC)
 - [x] BF-020-09 — Masquer les données sensibles dans les logs (tokens, mots de passe, données bancaires)
-- [ ] BF-020-10 — (Optionnel) Ajouter des règles d'alerte Prometheus (lag élevé, DLQ non vide, outbox bloquée)
+- [x] BF-020-10 — (Optionnel) Ajouter des règles d'alerte Prometheus (lag élevé, DLQ non vide, outbox bloquée) : `infra/monitoring/alerts.yml`, service injoignable, lag Kafka, DLT, outbox, notifications ; sans Alertmanager
 
 ### Critères de validation
 - [ ] Les dashboards Grafana affichent la santé, l'activité Kafka, les transactions et les erreurs
@@ -631,7 +631,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-022-01 — Introduire Kafka Streams dans l'Analytics & Fraud Service
 - [x] BF-022-02 — Réécrire la règle `RAPID_SUCCESSION` (elle remplace la version classique ; `HIGH_AMOUNT` reste une règle classique) avec des fenêtres temporelles (windowed count par client)
 - [x] BF-022-03 — Réécrire la règle `CUMULATIVE_AMOUNT` avec une agrégation fenêtrée
-- [ ] BF-022-04 — (Optionnel) Calculer des statistiques temps réel via KTable et state stores
+- [x] BF-022-04 — (Optionnel) Calculer des statistiques temps réel via KTable et state stores : topologie séparée `analytics-stats-streams`, agrégats du jour par devise, `GET /analytics/global/live`
 - [x] BF-022-05 — Utiliser `TopologyTestDriver` pour les tests
 - [x] BF-022-06 — Comparer avec l'approche consumer classique (documentation)
 
@@ -711,13 +711,15 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 Points non bloquants, à traiter avec la `0.4.0` ou plus tard :
 
 - [ ] Outbox : colonne `seq BIGSERIAL` pour trier dans l'ordre d'écriture plutôt que par `created_at`, et verrou consultatif par clé si un service tourne un jour en plusieurs instances
-- [ ] Outbox : compteur ou indicateur de santé des événements `FAILED` (aujourd'hui seulement un log)
+- [x] Outbox : compteur ou indicateur de santé des événements `FAILED` (aujourd'hui seulement un log) : jauge `bankflow_outbox_failed` dans auth, customer, banking et analytics-fraud, dashboard « Erreurs et DLQ » et alerte `EvenementsOutboxFailed`
 - [ ] Outbox : envoi du lot hors transaction (réservation courte, envoi, marquage) pour ne pas tenir de verrou pendant un envoi Kafka
 - [ ] Rejeu de `UserRegistered` au démarrage : `eventId` déterministe, pour que `processed_events` dédoublonne les rejeux
 - [ ] Notification : heartbeat et diffusion SSE en parallèle, pour qu'un client lent ne retarde pas les autres ni le consumer Kafka
 - [ ] Notification : garder `processed_events` plus longtemps que la rétention des topics (35 jours), ou rendre l'insertion des notifications tolérante au conflit
 - [ ] Notification : valider le format de `amount`, `currency` et `balanceAfter` (erreur permanente plutôt que SQL), et une exception dédiée à la place de `IllegalArgumentException`
-- [ ] Notification : `sub` de JWT non UUID → 401 au lieu de 500 ; gestion de `Last-Event-ID` à la reconnexion SSE ; purge des anciennes notifications
+- [x] Notification : `sub` de JWT non UUID → 401 au lieu de 500 (exception dédiée, ProblemDetail, code `INVALID_SUBJECT`)
+- [ ] Notification : gestion de `Last-Event-ID` à la reconnexion SSE
+- [x] Notification : purge des anciennes notifications (`NotificationPurger`, rétention de 180 jours)
 - [ ] Gateway : quota d'ouvertures de `/api/notifications/stream` par IP
 - [ ] Front : `location` nginx dédiée au flux SSE (`proxy_buffering off` explicite) ; supprimer l'entrée redondante de `proxy.conf.json`
 - [ ] Image Spring : vérifier `-Xss512k` et `MaxMetaspaceSize=192m` sous charge

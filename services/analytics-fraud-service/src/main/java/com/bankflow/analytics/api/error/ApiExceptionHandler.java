@@ -6,6 +6,7 @@ import com.bankflow.analytics.application.fraud.exception.InvalidDecisionExcepti
 import com.bankflow.analytics.application.fraud.exception.ReviewAlreadyDecidedException;
 import com.bankflow.analytics.application.fraud.exception.ReviewNotFoundException;
 import com.bankflow.analytics.application.global.exception.InvalidGlobalWindowException;
+import com.bankflow.analytics.application.global.exception.StatsStoreNotReadyException;
 import com.bankflow.analytics.application.statistics.exception.InvalidStatisticsRangeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -29,6 +30,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> handleInvalidGlobalWindow(
             InvalidGlobalWindowException exception) {
         return buildProblem(HttpStatus.BAD_REQUEST, "INVALID_GLOBAL_WINDOW", exception);
+    }
+
+    @ExceptionHandler(StatsStoreNotReadyException.class)
+    ResponseEntity<ProblemDetail> handleStatsStoreNotReady(StatsStoreNotReadyException exception) {
+        return buildProblem(HttpStatus.SERVICE_UNAVAILABLE, "STATS_NOT_READY", exception);
     }
 
     @ExceptionHandler(InvalidDecisionException.class)

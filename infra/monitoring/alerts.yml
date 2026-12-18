@@ -1,0 +1,75 @@
+# Alertes Prometheus de l'environnement local BankFlow (BF-020-10).
+# Règles d'alerte uniquement : pas d'Alertmanager, les règles sont visibles
+# dans l'interface Prometheus (http://127.0.0.1:9090/alerts).
+# Seules des métriques réellement exposées sont utilisées (voir
+# docs/runbooks/monitoring.md) : up, kafka_consumer_fetch_manager_records_lag,
+# bankflow_outbox_pending, bankflow_outbox_failed,
+# bankflow_dlt_messages_total, bankflow_notifications_failed_total.
+groups:
+  # Services Spring Boot scrapés par Prometheus : alerte si un service ne
+  # répond plus pendant une minute (quatre scrapes consécutifs).
+  - name: services
+    rules:
+      - alert: ServiceInjoignable
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service injoignable"
+          description: "Le service {{ $labels.job }} ne répond pas au scrape Prometheus depuis au moins une minute."
+
+  # Retard de consommation Kafka : lag élevé sur un groupe de consommateurs.
+  # La métrique est par job, client_id, topic et partition : on regarde le
+  # maximum par service.
+  - name: kafka
+    rules:
+      - alert: RetardConsommateurKafkaEleve
+        expr: max by (job, topic) (kafka_consumer_fetch_manager_records_lag) > 500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Retard de consommateur Kafka élevé"
+          description: "Le service {{ $labels.job }} accumule plus de 500 messages de retard sur le topic {{ $labels.topic }} depuis au moins cinq minutes."
+
+      - alert: MessagesEnvoyesEnDLT
+        expr: increase(bankflow_dlt_messages_total[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Message envoyé en Dead Letter Topic"
+          description: "Au moins un message a été envoyé en DLT dans les 15 dernières minutes (topic {{ $labels.topic }})."
+
+  # Outbox : accumulation de messages en attente d'envoi, ou événements en
+  # échec définitif. Aucun détail client dans ces métriques.
+  - name: outbox
+    rules:
+      - alert: OutboxQuiSAccumule
+        expr: bankflow_outbox_pending > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox qui s'accumule"
+          description: "Le service {{ $labels.job }} a plus de 100 événements PENDING dans l'outbox depuis au moins dix minutes."
+
+      - alert: EvenementsOutboxFailed
+        expr: bankflow_outbox_failed > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Événements en échec dans l'outbox"
+          description: "Le service {{ $labels.job }} a des événements FAILED dans l'outbox depuis au moins cinq minutes."
+
+  # Notifications : e-mails abandonnés après épuisement des tentatives.
+  - name: notifications
+    rules:
+      - alert: NotificationsEnEchec
+        expr: increase(bankflow_notifications_failed_total[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Notifications en échec"
+          description: "Au moins un e-mail a été abandonné après épuisement des tentatives dans les 15 dernières minutes."

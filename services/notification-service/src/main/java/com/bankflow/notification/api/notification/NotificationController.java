@@ -2,6 +2,7 @@ package com.bankflow.notification.api.notification;
 
 import com.bankflow.notification.api.notification.dto.NotificationResponse;
 import com.bankflow.notification.api.notification.dto.UnreadCountResponse;
+import com.bankflow.notification.api.notification.exception.InvalidSubjectException;
 import com.bankflow.notification.api.page.PageResponse;
 import com.bankflow.notification.application.notification.NotificationQueryService;
 import com.bankflow.notification.domain.notification.AdminInbox;
@@ -94,6 +95,10 @@ class NotificationController {
                     ? AdminInbox.DEMO
                     : AdminInbox.ALL;
         }
-        return UUID.fromString(jwt.getSubject());
+        try {
+            return UUID.fromString(jwt.getSubject());
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            throw new InvalidSubjectException();
+        }
     }
 }
