@@ -2,8 +2,10 @@ package com.bankflow.notification.api.notification;
 
 import com.bankflow.notification.api.notification.dto.NotificationResponse;
 import com.bankflow.notification.api.notification.dto.UnreadCountResponse;
+import com.bankflow.notification.api.notification.exception.InvalidSubjectException;
 import com.bankflow.notification.api.page.PageResponse;
 import com.bankflow.notification.application.notification.NotificationQueryService;
+import com.bankflow.notification.domain.notification.AdminInbox;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.UUID;
@@ -24,10 +26,14 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-/** Notifications du client connecté : un administrateur n'a pas de fiche client. */
+/**
+ * Notifications de la boîte de réception du lecteur connecté : client ou administrateur. Un
+ * administrateur lit la boîte commune, ou la boîte de démonstration si son jeton porte {@code demo
+ * = true}.
+ */
 @RestController
 @RequestMapping("/notifications")
-@PreAuthorize("hasAuthority('ROLE_CLIENT')")
+@PreAuthorize("hasAnyAuthority('ROLE_CLIENT','ROLE_ADMIN')")
 class NotificationController {
 
     private final NotificationQueryService service;
@@ -49,37 +55,50 @@ class NotificationController {
                     @Max(value = 50, message = "La taille doit être comprise entre 1 et 50.")
                     int size) {
         return PageResponse.createFrom(
-                service.list(userId(jwt), page, size), NotificationResponse::from);
+                service.list(readerKey(jwt), page, size), NotificationResponse::from);
     }
 
     @GetMapping("/unread-count")
     UnreadCountResponse countUnread(@AuthenticationPrincipal Jwt jwt) {
-        return new UnreadCountResponse(service.countUnread(userId(jwt)));
+        return new UnreadCountResponse(service.countUnread(readerKey(jwt)));
     }
 
     @PatchMapping("/{id}/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markRead(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        service.markRead(userId(jwt), id);
+        service.markRead(readerKey(jwt), id);
     }
 
     @PostMapping("/read-all")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markAllRead(@AuthenticationPrincipal Jwt jwt) {
-        service.markAllRead(userId(jwt));
+        service.markAllRead(readerKey(jwt));
     }
 
-    /** Flux temps réel ; fermé à l'expiration du jeton, le client se reconnecte avec un neuf. */
+    /** Flux temps réel ; fermé à l'expiration du jeton, le lecteur se reconnecte avec un neuf. */
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     ResponseEntity<SseEmitter> openStream(@AuthenticationPrincipal Jwt jwt) {
-        var emitter = streams.open(userId(jwt), jwt.getExpiresAt());
+        var emitter = streams.open(readerKey(jwt), jwt.getExpiresAt());
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache())
                 .header("X-Accel-Buffering", "no")
                 .body(emitter);
     }
 
-    private static UUID userId(Jwt jwt) {
-        return UUID.fromString(jwt.getSubject());
+    /**
+     * Clé de lecture du jeton : l'identifiant du client, ou la boîte de réception de
+     * l'administrateur (commune, ou de démonstration si le jeton porte {@code demo = true}).
+     */
+    private static UUID readerKey(Jwt jwt) {
+        if ("ROLE_ADMIN".equals(jwt.getClaimAsString("role"))) {
+            return Boolean.TRUE.equals(jwt.getClaimAsBoolean("demo"))
+                    ? AdminInbox.DEMO
+                    : AdminInbox.ALL;
+        }
+        try {
+            return UUID.fromString(jwt.getSubject());
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            throw new InvalidSubjectException();
+        }
     }
 }

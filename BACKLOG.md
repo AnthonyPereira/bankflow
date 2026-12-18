@@ -448,8 +448,8 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-014-09 — Ajouter Swagger et l'ajout au Docker Compose
 
 ### Tests
-- [ ] Tests unitaires des agrégations
-- [ ] Test d'intégration : une série d'événements produit les statistiques attendues, et un rejeu ne crée aucun doublon
+- [x] Tests unitaires des agrégations
+- [x] Test d'intégration : une série d'événements produit les statistiques attendues, et un rejeu ne crée aucun doublon
 
 ### Critères de validation
 - [ ] Statistiques financières correctes et cohérentes avec le Banking Service
@@ -475,8 +475,8 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-015-09 — Ajouter le contrat `FraudAlertDetected.v1.json`
 
 ### Tests
-- [ ] Tests unitaires de chaque règle (cas aux limites des seuils et des fenêtres)
-- [ ] Test d'intégration : un virement de 6 000 EUR crée une alerte, publie l'événement et produit un email d'alerte
+- [x] Tests unitaires de chaque règle (cas aux limites des seuils et des fenêtres)
+- [x] Test d'intégration : un virement de 6 000 EUR crée une alerte, publie l'événement et produit un email d'alerte
 
 ### Critères de validation
 - [ ] Les transactions suspectes sont détectées et consultables par l'administrateur
@@ -587,7 +587,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 ### Tâches
 - [x] BF-020-01 — Actuator et Micrometer : exposer `/actuator/prometheus` (accès restreint)
 - [x] BF-020-02 — Ajouter les health indicators PostgreSQL et Kafka
-- [~] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs ; restent les montants et les refus à la création), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
+- [x] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
 - [x] BF-020-04 — Exposer le lag des consumer groups (kafka-exporter ou métriques client)
 - [x] BF-020-05 — Ajouter Prometheus au Docker Compose (scrape config)
 - [x] BF-020-06 — Ajouter Grafana avec provisioning : dashboards « Santé des services », « Activité Kafka », « Transactions », « Erreurs et DLQ »
@@ -595,7 +595,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-020-07 — Mettre en place des logs structurés JSON (date, niveau, service, `correlationId`, `transactionId`)
 - [x] BF-020-08 — Propager le `correlationId` en HTTP et dans les en-têtes Kafka (MDC)
 - [x] BF-020-09 — Masquer les données sensibles dans les logs (tokens, mots de passe, données bancaires)
-- [ ] BF-020-10 — (Optionnel) Ajouter des règles d'alerte Prometheus (lag élevé, DLQ non vide, outbox bloquée)
+- [x] BF-020-10 — (Optionnel) Ajouter des règles d'alerte Prometheus (lag élevé, DLQ non vide, outbox bloquée) : `infra/monitoring/alerts.yml`, service injoignable, lag Kafka, DLT, outbox, notifications ; sans Alertmanager
 
 ### Critères de validation
 - [ ] Les dashboards Grafana affichent la santé, l'activité Kafka, les transactions et les erreurs
@@ -631,7 +631,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-022-01 — Introduire Kafka Streams dans l'Analytics & Fraud Service
 - [x] BF-022-02 — Réécrire la règle `RAPID_SUCCESSION` (elle remplace la version classique ; `HIGH_AMOUNT` reste une règle classique) avec des fenêtres temporelles (windowed count par client)
 - [x] BF-022-03 — Réécrire la règle `CUMULATIVE_AMOUNT` avec une agrégation fenêtrée
-- [ ] BF-022-04 — (Optionnel) Calculer des statistiques temps réel via KTable et state stores
+- [x] BF-022-04 — (Optionnel) Calculer des statistiques temps réel via KTable et state stores : topologie séparée `analytics-stats-streams`, agrégats du jour par devise, `GET /analytics/global/live`
 - [x] BF-022-05 — Utiliser `TopologyTestDriver` pour les tests
 - [x] BF-022-06 — Comparer avec l'approche consumer classique (documentation)
 
@@ -652,14 +652,14 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-023-07 — Rapports de couverture (JaCoCo, Vitest), cache Maven/npm et analyse SonarQube Cloud → `docs/runbooks/sonarqube.md`
 
 ### Tâches — Documentation
-- [ ] BF-023-08 — Swagger/OpenAPI de chaque service, avec agrégation éventuelle via la Gateway
-- [ ] BF-023-09 — Documentation d'architecture : schémas (C4 ou équivalent), flux d'événements, séquences (virement, Outbox, saga)
-- [ ] BF-023-10 — Catalogue des événements (`contracts/`) et des topics
-- [ ] BF-023-11 — ADR consolidés
-- [ ] BF-023-12 — Guide de démarrage et runbooks (DLQ, outbox bloquée, reset d'offsets)
-- [ ] BF-023-13 — Environnement « production simulée » : secrets externalisés, Kafka multi-broker et répliqué (étude, ADR seulement), sauvegardes PostgreSQL
-- [ ] BF-023-14 — (Étude, ADR seulement) Sécurité Kafka renforcée : TLS, SASL, ACL, comptes techniques distincts
-- [ ] BF-023-15 — (Étude, ADR seulement) Avro et Schema Registry
+- [x] BF-023-08 — Swagger/OpenAPI de chaque service, avec agrégation éventuelle via la Gateway
+- [x] BF-023-09 — Documentation d'architecture : schémas (C4 ou équivalent), flux d'événements, séquences (virement, Outbox, saga)
+- [x] BF-023-10 — Catalogue des événements (`contracts/`) et des topics
+- [x] BF-023-11 — ADR consolidés
+- [x] BF-023-12 — Guide de démarrage et runbooks (DLQ, outbox bloquée, reset d'offsets)
+- [x] BF-023-13 — Environnement « production simulée » : secrets externalisés, Kafka multi-broker et répliqué (étude, ADR seulement), sauvegardes PostgreSQL
+- [x] BF-023-14 — (Étude, ADR seulement) Sécurité Kafka renforcée : TLS, SASL, ACL, comptes techniques distincts
+- [x] BF-023-15 — (Étude, ADR seulement) Avro et Schema Registry
 
 ### Tâches — Déploiement sur le serveur maison (à avancer au jalon MVP 1)
 - [x] BF-023-16 — Déployer `main` sur le serveur maison (`https://bankflow.anthonypereira.dpdns.org`) :
@@ -698,7 +698,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-024-01 — Bénéficiaires (`0.4.0`) : carnet de bénéficiaires par client (libellé, IBAN fictif de la banque), CRUD avec contrôle d'appartenance, et choix d'un bénéficiaire dans le formulaire de virement
 - [x] BF-024-02 — Relevés (`0.4.0`) : export de l'historique d'un compte sur une période, en CSV et en PDF, avec contrôle d'appartenance et période bornée
 - [x] BF-024-03 — Tests E2E Playwright (`0.3.0`, enrichis à chaque release) : connexion, virement, virement suspect validé par l'administrateur, notifications ; lancés en CI sur la pile Docker Compose. Connexion, virement et notifications faits en 0.3.0 ; virement suspect avec la 0.4.0
-- [ ] BF-024-04 — Visite guidée (`1.0.0`) : page « Comment ça marche » qui présente l'architecture et permet de déclencher en direct une notification et une alerte de fraude avec les comptes de démonstration
+- [x] BF-024-04 — Visite guidée (`1.0.0`) : page « Comment ça marche » qui présente l'architecture et permet de déclencher en direct une notification et une alerte de fraude avec les comptes de démonstration
 
 ### Critères de validation
 - [ ] Les parcours E2E passent en CI
@@ -711,13 +711,15 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 Points non bloquants, à traiter avec la `0.4.0` ou plus tard :
 
 - [ ] Outbox : colonne `seq BIGSERIAL` pour trier dans l'ordre d'écriture plutôt que par `created_at`, et verrou consultatif par clé si un service tourne un jour en plusieurs instances
-- [ ] Outbox : compteur ou indicateur de santé des événements `FAILED` (aujourd'hui seulement un log)
+- [x] Outbox : compteur ou indicateur de santé des événements `FAILED` (aujourd'hui seulement un log) : jauge `bankflow_outbox_failed` dans auth, customer, banking et analytics-fraud, dashboard « Erreurs et DLQ » et alerte `EvenementsOutboxFailed`
 - [ ] Outbox : envoi du lot hors transaction (réservation courte, envoi, marquage) pour ne pas tenir de verrou pendant un envoi Kafka
 - [ ] Rejeu de `UserRegistered` au démarrage : `eventId` déterministe, pour que `processed_events` dédoublonne les rejeux
 - [ ] Notification : heartbeat et diffusion SSE en parallèle, pour qu'un client lent ne retarde pas les autres ni le consumer Kafka
 - [ ] Notification : garder `processed_events` plus longtemps que la rétention des topics (35 jours), ou rendre l'insertion des notifications tolérante au conflit
 - [ ] Notification : valider le format de `amount`, `currency` et `balanceAfter` (erreur permanente plutôt que SQL), et une exception dédiée à la place de `IllegalArgumentException`
-- [ ] Notification : `sub` de JWT non UUID → 401 au lieu de 500 ; gestion de `Last-Event-ID` à la reconnexion SSE ; purge des anciennes notifications
+- [x] Notification : `sub` de JWT non UUID → 401 au lieu de 500 (exception dédiée, ProblemDetail, code `INVALID_SUBJECT`)
+- [ ] Notification : gestion de `Last-Event-ID` à la reconnexion SSE
+- [x] Notification : purge des anciennes notifications (`NotificationPurger`, rétention de 180 jours)
 - [ ] Gateway : quota d'ouvertures de `/api/notifications/stream` par IP
 - [ ] Front : `location` nginx dédiée au flux SSE (`proxy_buffering off` explicite) ; supprimer l'entrée redondante de `proxy.conf.json`
 - [ ] Image Spring : vérifier `-Xss512k` et `MaxMetaspaceSize=192m` sous charge

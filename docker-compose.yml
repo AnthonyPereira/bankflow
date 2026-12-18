@@ -250,6 +250,8 @@ services:
       DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?à définir dans .env}
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
+      # Boîte commune des administrateurs, comme l'ADMIN_EMAIL du compte racine d'auth-service
+      NOTIFICATIONS_ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@bankflow.local}
 
   analytics-fraud-service:
     <<: *spring-service
@@ -281,6 +283,7 @@ services:
       - --query.max-concurrency=4
     volumes:
       - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     networks:
       - bankflow
@@ -290,7 +293,7 @@ services:
       - "127.0.0.1:9090:9090"
 
   grafana:
-    image: grafana/grafana:12.1.0@sha256:6ac590e7cabc2fbe8d7b8fc1ce9c9f0582177b334e0df9c927ebd9670469440f
+    image: grafana/grafana:12.4.17@sha256:dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b
     # Contrôle ici et non par ${...:?} : Compose interpole tout le fichier, même hors du profil
     entrypoint:
       - /bin/sh

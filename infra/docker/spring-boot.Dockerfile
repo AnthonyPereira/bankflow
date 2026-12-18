@@ -36,5 +36,5 @@ USER bankflow
 # Empreinte réduite pour le serveur maison (8 Go partagés) : GC série, pile et cache de code
 # plus petits ; le tas reste proportionnel à la limite mémoire du conteneur
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError"
-HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 CMD ["bash", "/app/healthcheck.sh"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=240s --retries=6 CMD ["bash", "/app/healthcheck.sh"]
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

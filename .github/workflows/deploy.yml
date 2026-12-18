@@ -94,6 +94,15 @@ jobs:
           - name: kafka-init
             context: infra/kafka
             dockerfile: infra/kafka/Dockerfile
+          - name: prometheus
+            context: infra/monitoring
+            dockerfile: infra/monitoring/prometheus.Dockerfile
+          - name: grafana
+            context: infra/monitoring
+            dockerfile: infra/monitoring/grafana.Dockerfile
+          - name: backup
+            context: infra/backup
+            dockerfile: infra/backup/Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

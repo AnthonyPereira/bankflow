@@ -3,6 +3,7 @@ package com.bankflow.analytics.application.fraud;
 import com.bankflow.analytics.application.fraud.model.FraudDetection;
 import com.bankflow.analytics.application.outbox.FraudEvents;
 import java.sql.Timestamp;
+import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +61,16 @@ public class FraudDetectionRecorder {
                 detection.ruleCode(),
                 detection.severity(),
                 detection.description(),
+                isDemoAlert(alertId),
                 detection.detectedAt());
+    }
+
+    /** Le drapeau démo vient de la copie locale du client, relue sur l'alerte insérée. */
+    private boolean isDemoAlert(UUID alertId) {
+        var demo =
+                jdbc.queryForObject(
+                        "SELECT demo FROM fraud_alerts WHERE id = ?", Boolean.class, alertId);
+        return Boolean.TRUE.equals(demo);
     }
 
     private boolean hasNearbyAlert(FraudDetection detection) {

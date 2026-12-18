@@ -26,6 +26,8 @@ Noms produits par Micrometer et la bibliothèque cliente Kafka ; consommés par 
 | Métrique Prometheus | Type | Tags | Signification | Service(s) |
 |---|---|---|---|---|
 | `bankflow_transfers_total` | compteur | `outcome` = `completed` \| `pending_review` \| `rejected` | Virements : à la création (`completed` immédiat ou `pending_review`), puis à la décision du conseiller (`completed` ou `rejected` pour un virement en revue) | banking |
+| `bankflow_transfers_amount_sum` / `_count` | résumé (distribution) | `currency` | Montants des virements exécutés (à la création ou à l'approbation du conseiller) ; montant `BigDecimal` converti en double uniquement pour la mesure, compté après le commit | banking |
+| `bankflow_transfers_rejected_total` | compteur | `reason` = `ACCOUNT_NOT_FOUND` \| `CUSTOMER_SUSPENDED` \| `ACCOUNT_CLOSED` \| `DESTINATION_ACCOUNT_NOT_FOUND` \| `SAME_ACCOUNT` \| `CURRENCY_MISMATCH` \| `INSUFFICIENT_FUNDS` | Refus d'un virement à la création (code d'erreur métier, ensemble fermé ; aucun identifiant ni donnée client) | banking |
 | `bankflow_outbox_pending` | jauge | — | Lignes `PENDING` de l'outbox, valeur recalculée au plus toutes les 15 s | auth, customer, banking, analytics-fraud |
 | `bankflow_outbox_failed` | jauge | — | Lignes `FAILED` de l'outbox (échec définitif), même cache de 15 s | auth, customer, banking, analytics-fraud |
 | `bankflow_dlt_messages_total` | compteur | `topic` (topic DLT de destination, ex. `bank.users.DLT`) | Chaque message envoyé en Dead Letter Topic par le gestionnaire d'erreurs Kafka | auth, customer, banking, notification, analytics-fraud |
@@ -109,7 +111,7 @@ Quatre dashboards provisionnés dans le dossier `BankFlow`, en lecture seule
 |---|---|
 | Santé des services | `up`, mémoire JVM (`jvm_memory_used_bytes`), latence et erreurs HTTP (`http_server_requests_seconds_*`) |
 | Activité Kafka | lag de consommation par groupe et par topic (`kafka_consumer_fetch_manager_records_lag`) |
-| Transactions | virements par issue (`bankflow_transfers_total{outcome}`), alertes de fraude par règle (`bankflow_fraud_alerts_total{rule}`) |
+| Transactions | virements par issue (`bankflow_transfers_total{outcome}`), montants des virements exécutés (`bankflow_transfers_amount_sum{currency}`), refus à la création (`bankflow_transfers_rejected_total{reason}`), alertes de fraude par règle (`bankflow_fraud_alerts_total{rule}`) |
 | Erreurs et DLQ | messages en DLT (`bankflow_dlt_messages_total{topic}`), outbox en attente et en échec (`bankflow_outbox_pending`, `bankflow_outbox_failed`), notifications en échec (`bankflow_notifications_failed_total`) |
 
 Uniquement des métriques techniques agrégées : aucune donnée par client.
@@ -147,9 +149,30 @@ Uniquement des métriques techniques agrégées : aucune donnée par client.
 - Un thread en échec est remplacé automatiquement (`REPLACE_THREAD`). L'état local n'est pas persistant : un nouveau conteneur le reconstruit depuis les topics changelog, ce qui allonge le démarrage.
 - Mémoire : RocksDB est borné (cache 16 Mo, 2 write buffers de 4 Mo) ; le conteneur Analytics passe à 768 Mo en production (compose de `deploy-platform`). Voir l'ADR-011.
 
+## Alertes (BF-020-10)
+
+`infra/monitoring/alerts.yml` définit des règles d'alerte Prometheus, chargées par
+`rule_files` dans `infra/monitoring/prometheus.yml` et montées en lecture seule dans le
+conteneur (`docker-compose.yml`). Elles utilisent exclusivement les métriques listées
+ci-dessus ; il n'y a pas d'Alertmanager : les alertes se consultent dans l'interface
+Prometheus (`http://127.0.0.1:9090/alerts`).
+
+| Alerte | Expression | Seuil / durée | Gravité |
+|---|---|---|---|
+| `ServiceInjoignable` | `up == 0` | 1 minute | critical |
+| `RetardConsommateurKafkaEleve` | `max by (job, topic) (kafka_consumer_fetch_manager_records_lag) > 500` | 5 minutes | warning |
+| `MessagesEnvoyesEnDLT` | `increase(bankflow_dlt_messages_total[15m]) > 0` | immédiate | warning |
+| `OutboxQuiSAccumule` | `bankflow_outbox_pending > 100` | 10 minutes | warning |
+| `EvenementsOutboxFailed` | `bankflow_outbox_failed > 0` | 5 minutes | critical |
+| `NotificationsEnEchec` | `increase(bankflow_notifications_failed_total[15m]) > 0` | immédiate | warning |
+
+Conduite à tenir : voir le runbook correspondant (`outbox-bloquee.md`, `rejeu-dlq.md`,
+`reset-offsets.md`) et les journaux du service en faute via le `correlationId`.
+
 ## Fichiers
 
 - `infra/monitoring/prometheus.yml` : configuration de scrape.
+- `infra/monitoring/alerts.yml` : règles d'alerte Prometheus (BF-020-10).
 - `infra/monitoring/grafana/provisioning/` : datasource Prometheus et
   déclaration des dashboards.
 - `infra/monitoring/grafana/dashboards/` : les 4 dashboards JSON.

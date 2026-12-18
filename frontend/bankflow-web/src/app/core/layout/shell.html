@@ -20,9 +20,7 @@
     BankFlow
   </a>
   <span class="spacer"></span>
-  @if (!isAdmin()) {
-    <app-notification-bell />
-  }
+  <app-notification-bell />
   <button matButton type="button" (click)="logout()">
     <mat-icon aria-hidden="true" svgIcon="logout" />
     Se déconnecter
@@ -108,17 +106,6 @@
         </a>
         <a
           mat-list-item
-          routerLink="/notifications"
-          routerLinkActive
-          #notificationsLink="routerLinkActive"
-          [activated]="notificationsLink.isActive"
-          (click)="closeMenu()"
-        >
-          <mat-icon matListItemIcon aria-hidden="true" svgIcon="notifications" />
-          <span matListItemTitle>Notifications</span>
-        </a>
-        <a
-          mat-list-item
           routerLink="/profil"
           routerLinkActive
           #profileLink="routerLinkActive"
@@ -186,6 +173,28 @@
           <span matListItemTitle>Alertes de fraude</span>
         </a>
       }
+      <a
+        mat-list-item
+        routerLink="/notifications"
+        routerLinkActive
+        #notificationsLink="routerLinkActive"
+        [activated]="notificationsLink.isActive"
+        (click)="closeMenu()"
+      >
+        <mat-icon matListItemIcon aria-hidden="true" svgIcon="notifications" />
+        <span matListItemTitle>Notifications</span>
+      </a>
+      <a
+        mat-list-item
+        routerLink="/comment-ca-marche"
+        routerLinkActive
+        #guidedTourLink="routerLinkActive"
+        [activated]="guidedTourLink.isActive"
+        (click)="closeMenu()"
+      >
+        <mat-icon matListItemIcon aria-hidden="true" svgIcon="help_outline" />
+        <span matListItemTitle>Comment ça marche</span>
+      </a>
     </mat-nav-list>
   </mat-sidenav>
 

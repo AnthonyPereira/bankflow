@@ -11,3 +11,8 @@
 | [ADR-007](ADR-007-garde-fous-vitrine.md) | Garde-fous de la vitrine publique | Accepté | 2026-11-23 |
 | [ADR-008](ADR-008-fraude-bloquante-sagas.md) | Fraude bloquante et sagas | Accepté | 2026-12-08 |
 | [ADR-009](ADR-009-evenements-outbox-consommation.md) | Événements bancaires, Outbox et consommation fiable | Accepté | 2026-12-08 |
+| [ADR-010](ADR-010-saga-initialisation-client.md) | Orchestration de la saga d'initialisation client | Accepté | 2026-12-17 |
+| [ADR-011](ADR-011-kafka-streams-regles-fenetrees.md) | Règles fenêtrées par Kafka Streams | Accepté | 2026-12-18 |
+| [ADR-012](ADR-012-kafka-multi-broker.md) | Kafka multi-broker et répliqué | Proposé (étude, non mise en œuvre) | 2026-12-18 |
+| [ADR-013](ADR-013-securite-kafka.md) | Sécurité Kafka (TLS, SASL, ACL, comptes techniques) | Proposé (étude, non mise en œuvre) | 2026-12-18 |
+| [ADR-014](ADR-014-avro-schema-registry.md) | Avro et Schema Registry | Proposé (étude, non mise en œuvre) | 2026-12-18 |

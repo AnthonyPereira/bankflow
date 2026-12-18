@@ -26,6 +26,17 @@ groupe est exclu du `verify` par défaut et son échec ne bloque pas la fusion
 | BF-019-04 — Événement invalide | `NotificationInvalidEventResilienceIntegrationTests` | Le message illisible part en DLT et l'événement suivant, valide, est traité | Réussi en local le 2026-12-18 |
 | BF-019-08 — SMTP suspendu (Mailpit en pause) | `NotificationSmtpPauseResilienceIntegrationTests` | La notification est gardée en attente (essai compté, aucun email) ; à la reprise, elle est envoyée et marquée `SENT` | Réussi en local le 2026-12-18 |
 
+## Concurrence et intégrité (BF-019-09 à 11)
+
+Ces scénarios ne simulent pas de panne d'infrastructure : ils prouvent l'intégrité comptable sous
+charge simultanée. Ils font partie du `verify` par défaut et sont vérifiés par la CI.
+
+| Scénario | Test | Résultat attendu | Résultat obtenu |
+|---|---|---|---|
+| BF-019-09 — Équilibre du ledger, pas de double débit ni crédit | `MoneyConcurrencyIntegrationTests.desDepotsEtRetraitsSimultanesEquilibrentLeLedgerGlobal` ; `TransferConcurrencyIntegrationTests.desVirementsCroisesSimultanesNeSInterbloquentPasEtConserventLaSomme` | Après des opérations simultanées, les soldes restent exacts et les invariants du ledger (somme des écritures égale à la variation des soldes, aucune écriture orpheline) sont respectés | Vérifié par la CI |
+| BF-019-10 — Virements simultanés et clés d'idempotence concurrentes | `TransferConcurrencyIntegrationTests.desVirementsCroisesSimultanesNeSInterbloquentPasEtConserventLaSomme` ; `MoneyConcurrencyIntegrationTests.quaranteVirementsSimultanesEntreQuatreComptesConserventLeTotal` ; `MoneyConcurrencyIntegrationTests.vingtRequetesAvecLaMemeCleDidempotenceNeCreeQuUnVirement` | Des virements croisés ne s'interbloquent pas (verrous de comptes pris par identifiant croissant) et 20 requêtes partageant la même clé d'idempotence ne créent qu'un seul virement, toutes réponses identiques | Vérifié par la CI |
+| BF-019-11 — Pas de solde négatif | `MoneyConcurrencyIntegrationTests.trenteRetraitsSimultanesSurUnCompteDeCentEnAcceptentExactementDix` ; `TransferConcurrencyIntegrationTests.trenteVirementsSimultanesDeDixDepuisUnCompteDeCentEnAcceptentExactementDix` | Sur 30 opérations de 10 sur un compte de 100, exactement 10 sont acceptées (201) et les autres refusées 409 `INSUFFICIENT_FUNDS` ; le solde final tombe à 0, jamais en dessous | Vérifié par la CI |
+
 ## Délais bornés
 
 Une base suspendue ne ferme pas les connexions : sans `socketTimeout` JDBC, une requête reste

@@ -6,6 +6,7 @@ import com.bankflow.notification.api.notification.exception.TooManyUserStreamsEx
 import com.bankflow.notification.application.notification.event.NotificationCreated;
 import com.bankflow.notification.domain.contact.CustomerContact;
 import com.bankflow.notification.domain.contact.CustomerContactRepository;
+import com.bankflow.notification.domain.notification.AdminInbox;
 import com.bankflow.notification.domain.notification.NotificationRepository;
 import java.io.IOException;
 import java.time.Clock;
@@ -116,10 +117,13 @@ class NotificationStreams {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onNotificationCreated(NotificationCreated event) {
         try {
+            // Les boîtes admin n'ont pas de contact : la clé des flux est leur identifiant
             var userId =
-                    contacts.findById(event.customerId())
-                            .map(CustomerContact::getUserId)
-                            .orElse(null);
+                    AdminInbox.isInbox(event.customerId())
+                            ? event.customerId()
+                            : contacts.findById(event.customerId())
+                                    .map(CustomerContact::getUserId)
+                                    .orElse(null);
             var emitters = userId == null ? null : streams.get(userId);
             if (emitters == null || emitters.isEmpty()) {
                 return;

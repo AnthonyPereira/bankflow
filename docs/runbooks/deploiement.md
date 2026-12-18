@@ -164,6 +164,15 @@ docker compose -p bankflow exec -T postgres psql -U analytics_user -d analytics_
 
 La table repart vide : elle est alimentée par la consommation des événements Kafka (`bank.transactions`, `bank.transfers`), et Flyway de la `0.4.0` la trouve existante sans réexécuter `V4`. Ne pas recréer la colonne `demo` de `customer_contacts` (ligne finale de `V4`) : elle n'a jamais été supprimée. Une fois la table recréée, suivre la [procédure générale de retour arrière](#retour-arrière).
 
+## Retour arrière de la 1.0.0
+
+La `0.5.0` ne connaît pas les notifications de fraude : avant d'y revenir, les supprimer, sinon la liste des notifications des clients concernés répond en erreur 500.
+
+```bash
+docker compose -p bankflow exec -T postgres psql -U bankflow_admin -d notification_db \
+  -c "DELETE FROM notifications WHERE type IN ('FRAUD_ALERT','ADMIN_FRAUD_ALERT');"
+```
+
 ## Retour arrière
 
 Dans `deploy-platform` → Actions → Déploiement → Run workflow, indiquer `bankflow` et le SHA complet de la dernière version saine. Cette version reste en ligne jusqu'à la prochaine publication réussie de `main` : corrigez ensuite le problème avec un hotfix selon `CONTRIBUTING.md`, dont la fusion remettra la mise en ligne automatique en route. Pour revenir tout de suite à la dernière version publiée, relancer le même workflow avec `version` vide.
@@ -182,6 +191,8 @@ docker compose -p bankflow exec -T postgres pg_dump -U bankflow_admin auth_db > 
 
 | Symptôme | Cause probable |
 |---|---|
+| `TLS handshake timeout` ou `lookup … i/o timeout` au téléchargement des images | Réseau du serveur instable : relancer le workflow avec `bankflow` |
+| `auth-service is unhealthy`, site en 404 | La Gateway et le front n'ont pas démarré : lire `docker compose -p bankflow logs auth-service`, puis relancer le workflow (suffisant le 2026-12-18) |
 | Le job `mise en ligne` reste en attente | Runner arrêté ou serveur éteint |
 | `à définir dans ~/apps/bankflow/.env` | Secret manquant, voir l'étape 4 |
 | `denied` sur `ghcr.io` | Secret `GHCR_PULL_TOKEN` absent ou expiré |

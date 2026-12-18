@@ -58,6 +58,12 @@ server:
   port: 8085
 
 bankflow:
+  stats:
+    streams:
+      # Agrégats du jour sur disque (RocksDB), comme les fenêtres de fraude ;
+      # le profil test passe en mémoire
+      in-memory-state: false
+      state-dir: ${STATS_STREAMS_STATE_DIR:${java.io.tmpdir}/analytics-stats-streams}
   fraud:
     streams:
       # État des fenêtres sur disque (RocksDB) ; le profil test passe en mémoire

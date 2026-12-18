@@ -1,5 +1,6 @@
 package com.bankflow.notification.api.error;
 
+import com.bankflow.notification.api.notification.exception.InvalidSubjectException;
 import com.bankflow.notification.api.notification.exception.TooManyStreamsException;
 import com.bankflow.notification.api.notification.exception.TooManyUserStreamsException;
 import com.bankflow.notification.application.notification.exception.NotificationNotFoundException;
@@ -19,6 +20,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> handleNotificationNotFound(
             NotificationNotFoundException exception) {
         return buildProblem(HttpStatus.NOT_FOUND, "NOTIFICATION_NOT_FOUND", exception);
+    }
+
+    @ExceptionHandler(InvalidSubjectException.class)
+    ResponseEntity<ProblemDetail> handleInvalidSubject(InvalidSubjectException exception) {
+        return buildProblem(HttpStatus.UNAUTHORIZED, "INVALID_SUBJECT", exception);
     }
 
     @ExceptionHandler(TooManyStreamsException.class)

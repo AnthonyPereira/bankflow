@@ -28,6 +28,11 @@
               <p class="subject">{{ notification.subject }}</p>
               <p>{{ notification.content }}</p>
               <p class="date">{{ notification.createdAt | dateFr }}</p>
+              @if (notification.type === 'ADMIN_FRAUD_ALERT') {
+                <p>
+                  <a routerLink="/administration/alertes-de-fraude">Voir les alertes</a>
+                </p>
+              }
             </div>
             @if (!notification.read) {
               <button

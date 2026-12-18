@@ -15,7 +15,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 /**
  * Consommation de {@code bank.transfer-reviews} : la revue OPEN et l'alerte HIGH_AMOUNT
- * apparaissent, un rejeu ne duplique rien, un message invalide part en DLT.
+ * apparaissent, l'événement {@code FraudAlertDetected} part dans l'outbox, un rejeu ne duplique
+ * rien, un message invalide part en DLT.
  */
 @AutoConfigureMetrics
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -77,6 +78,19 @@ class TransferReviewsIntegrationTests extends AnalyticsTestSupport {
                                 String.class,
                                 transferId))
                 .isEqualTo("HIGH");
+        // L'événement FraudAlertDetected part dans l'outbox, lié à l'alerte du virement
+        assertThat(countOutboxFraudAlerts(transferId)).isEqualTo(1);
+        var row =
+                jdbc.queryForMap(
+                        "SELECT topic, payload::text AS payload FROM outbox_events"
+                                + " WHERE event_type = 'FraudAlertDetected' AND payload->>'alertId'"
+                                + " = (SELECT id::text FROM fraud_alerts WHERE transfer_id = ?)",
+                        transferId);
+        assertThat(row.get("topic")).isEqualTo("bank.fraud-alerts");
+        assertThat((String) row.get("payload"))
+                .contains("\"ruleCode\": \"HIGH_AMOUNT\"")
+                .contains("\"severity\": \"HIGH\"")
+                .contains(sourceCustomer.toString());
     }
 
     @Test
@@ -121,6 +135,8 @@ class TransferReviewsIntegrationTests extends AnalyticsTestSupport {
 
         awaitTrue(() -> countReviews(transferId) == 1);
         assertThat(countAlerts(transferId)).isEqualTo(1);
+        // Le rejeu ne duplique pas l'événement FraudAlertDetected dans l'outbox
+        assertThat(countOutboxFraudAlerts(transferId)).isEqualTo(1);
     }
 
     @Test
@@ -188,6 +204,17 @@ class TransferReviewsIntegrationTests extends AnalyticsTestSupport {
         var count =
                 jdbc.queryForObject(
                         "SELECT count(*) FROM fraud_alerts WHERE transfer_id = ?",
+                        Long.class,
+                        transferId);
+        return count != null ? count.intValue() : 0;
+    }
+
+    private int countOutboxFraudAlerts(UUID transferId) {
+        var count =
+                jdbc.queryForObject(
+                        "SELECT count(*) FROM outbox_events WHERE event_type ="
+                                + " 'FraudAlertDetected' AND payload->>'alertId' = (SELECT"
+                                + " id::text FROM fraud_alerts WHERE transfer_id = ?)",
                         Long.class,
                         transferId);
         return count != null ? count.intValue() : 0;

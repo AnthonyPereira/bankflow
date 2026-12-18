@@ -14,6 +14,7 @@ import com.bankflow.banking.application.transfer.model.TransferView;
 import com.bankflow.banking.domain.account.Account;
 import com.bankflow.banking.domain.account.AccountRepository;
 import com.bankflow.banking.domain.account.exception.AccountClosedException;
+import com.bankflow.banking.domain.account.exception.InsufficientFundsException;
 import com.bankflow.banking.domain.customer.CustomerRef;
 import com.bankflow.banking.domain.customer.CustomerRefRepository;
 import com.bankflow.banking.domain.ledger.LedgerDirection;
@@ -58,6 +59,7 @@ public class TransferService {
     private final Clock clock;
     private final BankingEvents events;
     private final TransfersProperties properties;
+    private final TransferMetrics metrics;
     private final MeterRegistry meters;
 
     TransferService(
@@ -69,6 +71,7 @@ public class TransferService {
             Clock clock,
             BankingEvents events,
             TransfersProperties properties,
+            TransferMetrics metrics,
             MeterRegistry meters) {
         this.events = events;
         this.access = access;
@@ -78,6 +81,7 @@ public class TransferService {
         this.ledgerWriter = ledgerWriter;
         this.clock = clock;
         this.properties = properties;
+        this.metrics = metrics;
         this.meters = meters;
     }
 
@@ -95,9 +99,32 @@ public class TransferService {
         MDC.put(MDC_PROCESSING_ID, UUID.randomUUID().toString());
         try {
             return doCreateTransfer(actor, sourceAccountId, destinationIban, amount, description);
+        } catch (AccountNotFoundException
+                | CustomerSuspendedException
+                | AccountClosedException
+                | DestinationAccountNotFoundException
+                | SameAccountTransferException
+                | TransferCurrencyMismatchException
+                | InsufficientFundsException exception) {
+            // BF-020-03 : compteur des refus à la création, raison = code métier
+            metrics.recordRejected(resolveRejectionReason(exception));
+            throw exception;
         } finally {
             MDC.remove(MDC_PROCESSING_ID);
         }
+    }
+
+    private static String resolveRejectionReason(RuntimeException exception) {
+        return switch (exception) {
+            case AccountNotFoundException ignored -> "ACCOUNT_NOT_FOUND";
+            case CustomerSuspendedException ignored -> "CUSTOMER_SUSPENDED";
+            case AccountClosedException ignored -> "ACCOUNT_CLOSED";
+            case DestinationAccountNotFoundException ignored -> "DESTINATION_ACCOUNT_NOT_FOUND";
+            case SameAccountTransferException ignored -> "SAME_ACCOUNT";
+            case TransferCurrencyMismatchException ignored -> "CURRENCY_MISMATCH";
+            case InsufficientFundsException ignored -> "INSUFFICIENT_FUNDS";
+            default -> throw exception;
+        };
     }
 
     private TransferView doCreateTransfer(
@@ -191,6 +218,7 @@ public class TransferService {
                 now);
         events.transferCompleted(transfer, source, destination, false);
         recordTransferOutcome("completed");
+        metrics.recordExecuted(money);
         return new TransferView(
                 transfer, source.getAccountNumber(), destination.getAccountNumber(), true);
     }

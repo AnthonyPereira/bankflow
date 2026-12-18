@@ -72,16 +72,29 @@ public abstract class NotificationApiTestSupport extends NotificationTestSupport
         return createToken(userId, "ROLE_CLIENT", Duration.ofMinutes(5));
     }
 
+    /**
+     * Jeton d'administrateur ; {@code demo} porte le claim de l'administrateur de démonstration.
+     */
+    protected static String createAdminToken(UUID userId, boolean demo) {
+        return createToken(userId, "ROLE_ADMIN", Duration.ofMinutes(5), demo);
+    }
+
     protected static String createToken(UUID userId, String role, Duration lifetime) {
+        return createToken(userId, role, lifetime, false);
+    }
+
+    protected static String createToken(UUID userId, String role, Duration lifetime, boolean demo) {
         try {
-            var claims =
+            var builder =
                     new JWTClaimsSet.Builder()
                             .subject(userId.toString())
                             .issuer("https://bankflow.local/auth")
                             .audience("bankflow-api")
-                            .claim("role", role)
-                            .expirationTime(Date.from(Instant.now().plus(lifetime)))
-                            .build();
+                            .claim("role", role);
+            if (demo) {
+                builder.claim("demo", true);
+            }
+            var claims = builder.expirationTime(Date.from(Instant.now().plus(lifetime))).build();
             var jwt =
                     new SignedJWT(
                             new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KEY.getKeyID()).build(),

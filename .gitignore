@@ -53,3 +53,7 @@ desktop.ini
 
 # ===== Docker (données locales) =====
 infra/**/data/
+
+# Dumps PostgreSQL (infra/backup) : jamais dans ce dépôt public
+sauvegardes-postgres/
+*.dump

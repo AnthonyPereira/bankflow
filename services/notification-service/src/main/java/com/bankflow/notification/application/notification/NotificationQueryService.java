@@ -3,6 +3,7 @@ package com.bankflow.notification.application.notification;
 import com.bankflow.notification.application.notification.exception.NotificationNotFoundException;
 import com.bankflow.notification.domain.contact.CustomerContact;
 import com.bankflow.notification.domain.contact.CustomerContactRepository;
+import com.bankflow.notification.domain.notification.AdminInbox;
 import com.bankflow.notification.domain.notification.Notification;
 import com.bankflow.notification.domain.notification.NotificationRepository;
 import java.time.Clock;
@@ -31,8 +32,14 @@ public class NotificationQueryService {
         this.clock = clock;
     }
 
-    /** Retrouve le client d'un utilisateur ; absent tant que son contact n'est pas arrivé. */
+    /**
+     * Retrouve le client d'un utilisateur ; absent tant que son contact n'est pas arrivé. Les
+     * boîtes de réception des administrateurs sont prises telles quelles.
+     */
     public Optional<UUID> findCustomerId(UUID userId) {
+        if (AdminInbox.isInbox(userId)) {
+            return Optional.of(userId);
+        }
         return contacts.findByUserId(userId).map(CustomerContact::getCustomerId);
     }
 

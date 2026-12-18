@@ -1,6 +1,6 @@
 # Déroulé d'un virement
 
-État au 2026-11-24, version `0.2.0`. Un virement est **une seule requête HTTP**, traitée par le Banking Service **dans une seule transaction PostgreSQL**. Il ne passe ni par Kafka, ni par une saga, ni par un autre service. Les règles comptables sont dans l'[ADR-006](../adr/ADR-006-comptabilite-coherence.md), le rôle de l'administrateur dans l'[ADR-005](../adr/ADR-005-role-administrateur.md) et les plafonds dans l'[ADR-007](../adr/ADR-007-garde-fous-vitrine.md).
+Mise à jour du 2026-12-18, version `0.5.0`. Un virement est **une seule requête HTTP**, traitée par le Banking Service **dans une seule transaction PostgreSQL**. Il ne passe ni par un appel HTTP vers un autre service, ni par une base partagée. En revanche, depuis la `0.4.0` ([ADR-008](../adr/ADR-008-fraude-bloquante-sagas.md)), un virement au-dessus du seuil de revue (5 000,00, `bankflow.transfers.review-threshold`) part en **saga de revue** par Kafka (section ci-dessous) ; les autres sont publiés dans `bank.transfers` par l'outbox après le commit. Les règles comptables sont dans l'[ADR-006](../adr/ADR-006-comptabilite-coherence.md), le rôle de l'administrateur dans l'[ADR-005](../adr/ADR-005-role-administrateur.md) et les plafonds dans l'[ADR-007](../adr/ADR-007-garde-fous-vitrine.md).
 
 ## Diagramme de séquence
 
@@ -130,7 +130,16 @@ La base refuse aussi les incohérences par elle-même, grâce aux contraintes de
 
 `GET /transfers/{id}` est permis au titulaire de la source, au titulaire de la destination et à l'administrateur. Les autres reçoivent une 404.
 
+## Virement en attente de revue (ADR-008)
+
+Si le montant dépasse le seuil, `TransferService.createTransfer` ne débite rien : il réserve les fonds sur le compte source (`hold`), enregistre le virement en `PENDING_REVIEW` et écrit `TransferReviewRequested` dans l'outbox, dans la même transaction. La réponse est `202 Accepted`. L'Analytics & Fraud Service crée l'alerte `HIGH_AMOUNT` et une revue `OPEN`, puis l'administrateur décide :
+
+- **APPROVED** (et contrôles d'exécution encore valables) : le Banking Service lève la réservation, débite la source, crédite la destination, écrit les deux transactions et le ledger, passe le virement en `COMPLETED` et publie `TransferCompleted` (outbox).
+- **REJECTED**, ou contrôles d'exécution en échec (destination clôturée, client suspendu) : la réservation est levée, le virement passe en `REJECTED` avec un `reasonCode`, et `TransferRejected` est publié sur `bank.transfer-outcomes` (outbox).
+
+La première décision traitée pour un virement gagne : une décision contradictoire suivante est acquittée sans effet. Le diagramme complet est dans [flux-evenements.md](../kafka/flux-evenements.md#saga-de-virement-contrôlé-adr-008).
+
 ## Limites connues
 
-- **Aucun événement Kafka** : `bank.transfers` reste vide.
-- **Pas de saga** : un virement est `COMPLETED` dès sa création. Les statuts `PENDING` et `REJECTED` sont prévus pour une étape asynchrone, comme un contrôle de fraude.
+- **`bank.accounts` n'a pas de consommateur** : le topic est publié et gardé, mais rien ne le lit encore.
+- Les règles fenêtrées (`RAPID_SUCCESSION`, `CUMULATIVE_AMOUNT`) observent après coup : elles ne bloquent jamais un virement ([ADR-011](../adr/ADR-011-kafka-streams-regles-fenetrees.md)).

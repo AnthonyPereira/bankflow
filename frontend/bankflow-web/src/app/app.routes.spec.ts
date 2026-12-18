@@ -25,6 +25,22 @@ describe('routes', () => {
     expect(statistics?.loadComponent).toBeTypeOf('function');
   });
 
+  it('expose les notifications derrière la seule authentification du parent', () => {
+    const notifications = findChild(shell, 'notifications');
+
+    expect(notifications?.title).toBe('Notifications · BankFlow');
+    expect(notifications?.canActivate).toBeUndefined();
+    expect(notifications?.loadComponent).toBeTypeOf('function');
+  });
+
+  it('expose la visite guidée aux deux rôles, derrière la seule authentification du parent', () => {
+    const guidedTour = findChild(shell, 'comment-ca-marche');
+
+    expect(guidedTour?.title).toBe('Comment ça marche · BankFlow');
+    expect(guidedTour?.canActivate).toBeUndefined();
+    expect(guidedTour?.loadComponent).toBeTypeOf('function');
+  });
+
   it("réserve toute l'administration à l'administrateur", () => {
     expect(administration?.canActivate).toEqual([adminGuard]);
   });

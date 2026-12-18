@@ -138,10 +138,13 @@ describe('NotificationStreamService', () => {
     expect(ui.showInfo).toHaveBeenCalledTimes(1);
   });
 
-  it("n'ouvre pas de flux pour un administrateur", async () => {
+  it('ouvre le flux aussi pour un administrateur', async () => {
     isAdmin.set(true);
     await setup();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toMatchObject({
+      Authorization: 'Bearer jeton-1',
+    });
   });
 
   it("n'ouvre pas de flux sans jeton", async () => {

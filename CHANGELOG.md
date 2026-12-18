@@ -4,6 +4,30 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 
 ## [Non publié]
 
+## [1.0.0] — 2026-12-18
+
+### Ajouté
+
+- **Visite guidée** (BF-024-04) : page « Comment ça marche » avec déclenchement d'une notification et d'une alerte de fraude.
+- **Alertes de fraude notifiées** (BF-012, BF-015) : cloche et email pour le client et l'administrateur ; `demo.admin` ne voit que les clients de démonstration.
+- **Statistiques en temps réel** (BF-022-04) : `GET /analytics/global/live`, agrégé avec une KTable Kafka Streams.
+- **Alertes Prometheus** (BF-020-10) et métriques des montants et des refus de virement (BF-020-03).
+- **Sauvegardes PostgreSQL** : scripts et [runbook](docs/runbooks/sauvegardes.md).
+- **Documentation** (BF-023) : schémas d'architecture, runbooks outbox et offsets, ADR-012 à 014.
+- Tests des statistiques, des bornes de fraude et parcours E2E d'inscription et d'historique.
+
+### Corrigé
+
+- Aucun événement `FraudAlertDetected` n'était publié pour les virements de montant élevé.
+- Un jeton dont le `sub` n'est pas un UUID renvoie 401 et non 500.
+- Contrôle de santé des services Java : délai de grâce porté de 60 à 240 s. Sur le serveur maison, un démarrage de 176 s faisait déclarer `auth-service` en panne.
+
+### Déploiement
+
+- `analytics-fraud-service` exécute une seconde application Kafka Streams : mémoire à mesurer après mise en ligne.
+- Trois nouvelles images pour le serveur : `prometheus`, `grafana` (12.4.17) et `backup` (sauvegarde nocturne des bases).
+- Nouvelle variable `NOTIFICATIONS_ADMIN_EMAIL` pour le Notification Service.
+
 ## [0.5.0] — 2026-12-18
 
 ### Ajouté
