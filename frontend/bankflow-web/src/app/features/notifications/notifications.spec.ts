@@ -21,6 +21,14 @@ const UNREAD: AppNotification = {
   read: false,
 };
 const READ: AppNotification = { ...UNREAD, id: 'n2', subject: 'Retrait effectué', read: true };
+const ADMIN_FRAUD_ALERT: AppNotification = {
+  id: 'n3',
+  type: 'ADMIN_FRAUD_ALERT',
+  subject: 'Alerte de fraude',
+  content: 'Un virement suspect a été signalé.',
+  createdAt: '2026-12-08T11:00:00Z',
+  read: false,
+};
 
 function page(
   content: AppNotification[],
@@ -78,6 +86,20 @@ describe('Notifications', () => {
   it('affiche un état vide', async () => {
     await setup([]);
     expect(await screen.findByText('Aucune notification pour le moment.')).toBeTruthy();
+  });
+
+  it('propose « Voir les alertes » sur une alerte de fraude admin, vers l’écran dédié', async () => {
+    await setup([ADMIN_FRAUD_ALERT]);
+
+    expect(
+      (await screen.findByRole('link', { name: 'Voir les alertes' })).getAttribute('href'),
+    ).toBe('/administration/alertes-de-fraude');
+  });
+
+  it("n'affiche pas « Voir les alertes » sur une notification ordinaire", async () => {
+    await setup([UNREAD]);
+    expect(await screen.findByText('Dépôt reçu')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Voir les alertes' })).toBeNull();
   });
 
   it('propose de réessayer après une erreur de chargement', async () => {

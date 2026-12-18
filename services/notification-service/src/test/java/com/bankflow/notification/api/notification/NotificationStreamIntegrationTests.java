@@ -95,10 +95,10 @@ class NotificationStreamIntegrationTests extends NotificationApiTestSupport {
     }
 
     @Test
-    void unAdministrateurNePeutPasOuvrirLeFlux() throws Exception {
-        var admin = createToken(UUID.randomUUID(), "ROLE_ADMIN", Duration.ofMinutes(5));
+    void unAdministrateurOuvreSonFluxEtUneRequeteSansJetonEstRefusee() throws Exception {
+        var admin = adminToken(UUID.randomUUID(), false);
 
-        assertThat(call("GET", "/notifications/stream", admin).statusCode()).isEqualTo(403);
+        assertThat(call("GET", "/notifications/stream", admin).statusCode()).isEqualTo(200);
         assertThat(call("GET", "/notifications/stream", null).statusCode()).isEqualTo(401);
     }
 }

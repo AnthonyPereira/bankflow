@@ -16,6 +16,13 @@ Ces contrats sont la seule source de vérité : aucune classe Java n'est partag�
 | `bank.accounts` | banking-service (outbox) | `accountId` | `AccountCreated` v1, `AccountClosed` v1 | analytics-fraud-service (0.4.0) |
 | `bank.transactions` | banking-service (outbox) | `accountId` | `DepositCompleted` v1, `WithdrawalCompleted` v1, `OperationCompensated` v1 | notification-service (`notification-service`), analytics-fraud-service (0.4.0) |
 | `bank.transfers` | banking-service (outbox) | `sourceAccountId` | `TransferCompleted` v1 | notification-service (`notification-service`), analytics-fraud-service (0.4.0) |
+| `bank.transfer-reviews` | banking-service (outbox) | `sourceAccountId` | `TransferReviewRequested` v1 | analytics-fraud-service (`analytics-fraud-service`), notification-service (`notification-service`) |
+| `bank.transfer-decisions` | analytics-fraud-service (outbox) | `transferId` | `TransferReviewDecided` v1 | banking-service (`banking-service`) |
+| `bank.transfer-outcomes` | banking-service (outbox) | `sourceAccountId` | `TransferRejected` v1 | analytics-fraud-service (`analytics-fraud-service`), notification-service (`notification-service`) |
+| `bank.fraud-alerts` | analytics-fraud-service (outbox) | `customerId` | `FraudAlertDetected` v1 | notification-service (`notification-service`) |
+| `bank.onboarding-commands` | customer-service | `customerId` | `OpenWelcomeAccount` v1, `GrantWelcomeBonus` v1, `CancelWelcome` v1 | banking-service (`banking-service`) |
+| `bank.onboarding-replies` | banking-service (outbox) | `customerId` | `WelcomeAccountOpened` v1, `WelcomeBonusGranted` v1, `WelcomeStepFailed` v1, `WelcomeCancelled` v1, `WelcomeSkipped` v1, `WelcomeCancellationRefused` v1 | customer-service (`customer-service`) |
+| `bank.onboarding-failures` | customer-service | `userId` | `OnboardingFailed` v1 | auth-service (`auth-service`) |
 
 Chaque topic consommé a son Dead Letter Topic `<topic>.DLT` (BF-013), avec le même nombre de partitions.
 

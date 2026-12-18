@@ -3,8 +3,9 @@ package com.bankflow.notification.api.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.notification.NotificationApiTestSupport;
-import java.time.Duration;
+import com.bankflow.notification.domain.notification.AdminInbox;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class NotificationControllerIntegrationTests extends NotificationApiTestSupport {
@@ -12,6 +13,15 @@ class NotificationControllerIntegrationTests extends NotificationApiTestSupport 
     private UUID userId;
     private UUID customerId;
     private String token;
+
+    @BeforeEach
+    void viderLesBoitesAdmin() {
+        // Les boîtes admin sont partagées : elles sont vidées avant chaque test
+        jdbc.update(
+                "DELETE FROM notifications WHERE customer_id IN (?, ?)",
+                AdminInbox.ALL,
+                AdminInbox.DEMO);
+    }
 
     private void givenKnownClient() {
         userId = UUID.randomUUID();
@@ -79,13 +89,63 @@ class NotificationControllerIntegrationTests extends NotificationApiTestSupport 
     }
 
     @Test
-    void unAdministrateurEstRefuseEtUneRequeteSansJetonAussi() throws Exception {
-        var admin = createToken(UUID.randomUUID(), "ROLE_ADMIN", Duration.ofMinutes(5));
-
-        assertThat(call("GET", "/notifications", admin).statusCode()).isEqualTo(403);
-        assertThat(call("GET", "/notifications/unread-count", admin).statusCode()).isEqualTo(403);
-        assertThat(call("POST", "/notifications/read-all", admin).statusCode()).isEqualTo(403);
+    void uneRequeteSansJetonEstRefusee() throws Exception {
         assertThat(call("GET", "/notifications", null).statusCode()).isEqualTo(401);
+        assertThat(call("GET", "/notifications/unread-count", null).statusCode()).isEqualTo(401);
+        assertThat(call("POST", "/notifications/read-all", null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void unAdministrateurNeVoitQueSaBoite() throws Exception {
+        var allId = insertNotification(AdminInbox.ALL, T1, false);
+        var demoId = insertNotification(AdminInbox.DEMO, T1, false);
+        var clientId = insertNotification(UUID.randomUUID(), T1, false);
+        var admin = adminToken(UUID.randomUUID(), false);
+
+        var page = json(call("GET", "/notifications", admin));
+        assertThat(page.path("totalElements").asInt()).isEqualTo(1);
+        assertThat(page.path("content").get(0).path("id").asString()).isEqualTo(allId.toString());
+
+        assertThat(json(call("GET", "/notifications/unread-count", admin)).path("unread").asInt())
+                .isEqualTo(1);
+        assertThat(call("PATCH", "/notifications/" + allId + "/read", admin).statusCode())
+                .isEqualTo(204);
+        assertThat(call("PATCH", "/notifications/" + clientId + "/read", admin).statusCode())
+                .isEqualTo(404);
+
+        assertThat(call("POST", "/notifications/read-all", admin).statusCode()).isEqualTo(204);
+        assertThat(json(call("GET", "/notifications/unread-count", admin)).path("unread").asInt())
+                .isZero();
+        assertThat(
+                        json(call(
+                                        "GET",
+                                        "/notifications/unread-count",
+                                        adminToken(UUID.randomUUID(), true)))
+                                .path("unread")
+                                .asInt())
+                .isEqualTo(1);
+        assertThat(
+                        json(call("GET", "/notifications", adminToken(UUID.randomUUID(), true)))
+                                .path("content")
+                                .get(0)
+                                .path("id")
+                                .asString())
+                .isEqualTo(demoId.toString());
+    }
+
+    @Test
+    void lAdministrateurDeDemoNeVoitPasLesAlertesNonDemo() throws Exception {
+        insertNotification(AdminInbox.ALL, T1, false);
+        insertNotification(AdminInbox.DEMO, T1, false);
+        var demoAdmin = adminToken(UUID.randomUUID(), true);
+
+        var page = json(call("GET", "/notifications", demoAdmin));
+        assertThat(page.path("totalElements").asInt()).isEqualTo(1);
+        assertThat(
+                        json(call("GET", "/notifications/unread-count", demoAdmin))
+                                .path("unread")
+                                .asInt())
+                .isEqualTo(1);
     }
 
     @Test

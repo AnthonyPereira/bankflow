@@ -5,7 +5,9 @@ export type NotificationType =
   | 'TRANSFER_RECEIVED'
   | 'TRANSFER_PENDING_REVIEW'
   | 'TRANSFER_REJECTED'
-  | 'TRANSFER_VALIDATED';
+  | 'TRANSFER_VALIDATED'
+  | 'FRAUD_ALERT'
+  | 'ADMIN_FRAUD_ALERT';
 
 export interface AppNotification {
   id: string;

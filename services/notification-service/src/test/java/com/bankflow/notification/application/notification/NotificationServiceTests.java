@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.bankflow.notification.application.event.ProcessedEventRecorder;
 import com.bankflow.notification.application.notification.event.NotificationCreated;
 import com.bankflow.notification.application.notification.model.BankingEvent;
+import com.bankflow.notification.domain.contact.CustomerContactRepository;
 import com.bankflow.notification.domain.notification.Notification;
 import com.bankflow.notification.domain.notification.NotificationRepository;
 import com.bankflow.notification.domain.notification.NotificationStatus;
@@ -31,6 +32,7 @@ class NotificationServiceTests {
 
     private final ProcessedEventRecorder processedEvents = mock(ProcessedEventRecorder.class);
     private final NotificationRepository repository = mock(NotificationRepository.class);
+    private final CustomerContactRepository contacts = mock(CustomerContactRepository.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private NotificationService service;
 
@@ -39,7 +41,11 @@ class NotificationServiceTests {
         when(processedEvents.markProcessed(any(), any())).thenReturn(true);
         service =
                 new NotificationService(
-                        processedEvents, repository, publisher, Clock.fixed(NOW, ZoneOffset.UTC));
+                        processedEvents,
+                        repository,
+                        contacts,
+                        publisher,
+                        Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test

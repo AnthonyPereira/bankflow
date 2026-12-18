@@ -60,6 +60,9 @@ bankflow:
     send-delay: ${NOTIFICATIONS_SEND_DELAY:5s}
     max-attempts: 8
     from: "BankFlow <no-reply@bankflow.local>"
+    # Boîtes admin : elles n'ont pas de contact client
+    admin-email: admin@bankflow.local
+    demo-admin-email: demo.admin@bankflow.local
     # Flux SSE : le battement reste sous le read-timeout de 30 s de la Gateway
     stream:
       heartbeat: 25s

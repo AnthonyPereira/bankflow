@@ -1,11 +1,13 @@
 package com.bankflow.notification.application.notification;
 
+import com.bankflow.notification.domain.notification.AdminInbox;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.mail.MessagingException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +39,7 @@ public class NotificationMailer {
 
     private static final String SELECT_PENDING =
             """
-            SELECT n.id, n.subject, n.content, n.attempts, c.email
+            SELECT n.id, n.subject, n.content, n.attempts, n.customer_id, c.email
             FROM notifications n
             LEFT JOIN customer_contacts c ON c.customer_id = n.customer_id
             WHERE n.status = 'PENDING' AND n.next_attempt_at <= ?
@@ -52,6 +54,8 @@ public class NotificationMailer {
     private final TemplateEngine templateEngine;
     private final Clock clock;
     private final String from;
+    private final String adminEmail;
+    private final String demoAdminEmail;
     private final int maxAttempts;
     private final MeterRegistry meters;
 
@@ -62,6 +66,9 @@ public class NotificationMailer {
             TemplateEngine templateEngine,
             Clock clock,
             @Value("${bankflow.notifications.from}") String from,
+            @Value("${bankflow.notifications.admin-email:admin@bankflow.local}") String adminEmail,
+            @Value("${bankflow.notifications.demo-admin-email:demo.admin@bankflow.local}")
+                    String demoAdminEmail,
             @Value("${bankflow.notifications.max-attempts}") int maxAttempts,
             MeterRegistry meters) {
         this.jdbc = jdbc;
@@ -70,6 +77,8 @@ public class NotificationMailer {
         this.templateEngine = templateEngine;
         this.clock = clock;
         this.from = from;
+        this.adminEmail = adminEmail;
+        this.demoAdminEmail = demoAdminEmail;
         this.maxAttempts = maxAttempts;
         this.meters = meters;
     }
@@ -108,6 +117,7 @@ public class NotificationMailer {
                                         rs.getString("subject"),
                                         rs.getString("content"),
                                         rs.getInt("attempts"),
+                                        rs.getObject("customer_id", UUID.class),
                                         rs.getString("email")),
                         Timestamp.from(now));
         if (pending.isEmpty()) {
@@ -118,8 +128,12 @@ public class NotificationMailer {
             recordFailure(notification, now, "contact inconnu");
             return Outcome.SKIPPED;
         }
+        var email =
+                recipient(notification.customerId())
+                        // Les boîtes admin n'ont pas de contact : adresse dédiée
+                        .orElse(notification.email());
         try {
-            send(notification);
+            send(notification, email);
         } catch (RuntimeException | MessagingException exception) {
             recordFailure(notification, now, exception.getClass().getName());
             return Outcome.SMTP_FAILURE;
@@ -131,7 +145,7 @@ public class NotificationMailer {
         return Outcome.SENT;
     }
 
-    private void send(PendingNotification notification) throws MessagingException {
+    private void send(PendingNotification notification, String email) throws MessagingException {
         var context = new Context();
         context.setVariable("subject", notification.subject());
         context.setVariable("content", notification.content());
@@ -139,7 +153,7 @@ public class NotificationMailer {
         var message = mailSender.createMimeMessage();
         var helper = new MimeMessageHelper(message, "UTF-8");
         helper.setFrom(from);
-        helper.setTo(notification.email());
+        helper.setTo(email);
         helper.setSubject(notification.subject());
         helper.setText(html, true);
         mailSender.send(message);
@@ -176,6 +190,17 @@ public class NotificationMailer {
         }
     }
 
+    /** Adresse d'une boîte admin, ou vide pour une notification client (contact joint). */
+    private Optional<String> recipient(UUID customerId) {
+        if (AdminInbox.ALL.equals(customerId)) {
+            return Optional.of(adminEmail);
+        }
+        if (AdminInbox.DEMO.equals(customerId)) {
+            return Optional.of(demoAdminEmail);
+        }
+        return Optional.empty();
+    }
+
     private record PendingNotification(
-            UUID id, String subject, String content, int attempts, String email) {}
+            UUID id, String subject, String content, int attempts, UUID customerId, String email) {}
 }

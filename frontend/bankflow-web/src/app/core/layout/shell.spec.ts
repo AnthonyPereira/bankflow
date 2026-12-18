@@ -126,9 +126,9 @@ describe('Shell', () => {
     expect(screen.getAllByRole('link', { name: /^Notifications/ })).toHaveLength(2);
   });
 
-  it("ne propose pas les notifications à l'administrateur", async () => {
+  it("propose les notifications à l'administrateur aussi : cloche et menu", async () => {
     await setup({ isAdmin: true });
-    expect(screen.queryByRole('link', { name: /^Notifications/ })).toBeNull();
+    expect(screen.getAllByRole('link', { name: /^Notifications/ })).toHaveLength(2);
   });
 
   it('déconnecte puis renvoie vers la connexion', async () => {

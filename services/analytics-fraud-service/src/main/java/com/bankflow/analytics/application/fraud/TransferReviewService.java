@@ -28,6 +28,8 @@ public class TransferReviewService {
 
     static final String RULE_HIGH_AMOUNT = "HIGH_AMOUNT";
     static final String SEVERITY_HIGH = "HIGH";
+    static final String DESCRIPTION_HIGH_AMOUNT =
+            "Virement en attente de validation : montant supérieur au seuil de revue.";
     private static final String SELECT_COLUMNS =
             "id, transfer_id, source_account_id, source_customer_id, destination_account_id,"
                     + " destination_customer_id, amount, currency, demo, status, reason,"
@@ -77,18 +79,26 @@ public class TransferReviewService {
                 requested.currency(),
                 requested.demo(),
                 Timestamp.from(requested.requestedAt()));
+        var alertId = UUID.randomUUID();
         jdbc.update(
                 "INSERT INTO fraud_alerts (id, transfer_id, customer_id, rule_code, severity,"
                         + " description, status, demo, created_at)"
                         + " VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?)",
-                UUID.randomUUID(),
+                alertId,
                 requested.transferId(),
                 requested.sourceCustomerId(),
                 RULE_HIGH_AMOUNT,
                 SEVERITY_HIGH,
-                "Virement en attente de validation : montant supérieur au seuil de revue.",
+                DESCRIPTION_HIGH_AMOUNT,
                 requested.demo(),
                 Timestamp.from(requested.requestedAt()));
+        events.fraudAlertDetected(
+                alertId,
+                requested.sourceCustomerId(),
+                RULE_HIGH_AMOUNT,
+                SEVERITY_HIGH,
+                DESCRIPTION_HIGH_AMOUNT,
+                requested.requestedAt());
         alerts.countAfterCommit(RULE_HIGH_AMOUNT);
     }
 

@@ -12,9 +12,9 @@ const INITIAL_RECONNECT_DELAY_MS = 2000;
 const MAX_RECONNECT_DELAY_MS = 30000;
 
 /**
- * Magasin temps réel des notifications du client. Un flux SSE est ouvert tant qu'un client est
- * connecté ; il est relu avec le jeton neuf après chaque refresh. `fetch` remplace `EventSource`,
- * qui ne sait pas envoyer l'en-tête `Authorization`.
+ * Magasin temps réel des notifications, pour le client comme pour l'administrateur. Un flux SSE
+ * est ouvert tant qu'un utilisateur est connecté ; il est relu avec le jeton neuf après chaque
+ * refresh. `fetch` remplace `EventSource`, qui ne sait pas envoyer l'en-tête `Authorization`.
  */
 @Service()
 export class NotificationStreamService {
@@ -38,9 +38,8 @@ export class NotificationStreamService {
   constructor() {
     effect(() => {
       const token = this.auth.getAccessToken();
-      const isAdmin = this.auth.isAdmin();
       untracked(() => {
-        if (token && !isAdmin) {
+        if (token) {
           this.open(token);
         } else {
           this.close();

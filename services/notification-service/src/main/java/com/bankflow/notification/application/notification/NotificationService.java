@@ -3,6 +3,10 @@ package com.bankflow.notification.application.notification;
 import com.bankflow.notification.application.event.ProcessedEventRecorder;
 import com.bankflow.notification.application.notification.event.NotificationCreated;
 import com.bankflow.notification.application.notification.model.BankingEvent;
+import com.bankflow.notification.application.notification.model.FraudAlert;
+import com.bankflow.notification.domain.contact.CustomerContact;
+import com.bankflow.notification.domain.contact.CustomerContactRepository;
+import com.bankflow.notification.domain.notification.AdminInbox;
 import com.bankflow.notification.domain.notification.Notification;
 import com.bankflow.notification.domain.notification.NotificationRepository;
 import com.bankflow.notification.domain.notification.NotificationType;
@@ -24,16 +28,19 @@ public class NotificationService {
 
     private final ProcessedEventRecorder processedEvents;
     private final NotificationRepository notifications;
+    private final CustomerContactRepository contacts;
     private final ApplicationEventPublisher publisher;
     private final Clock clock;
 
     NotificationService(
             ProcessedEventRecorder processedEvents,
             NotificationRepository notifications,
+            CustomerContactRepository contacts,
             ApplicationEventPublisher publisher,
             Clock clock) {
         this.processedEvents = processedEvents;
         this.notifications = notifications;
+        this.contacts = contacts;
         this.publisher = publisher;
         this.clock = clock;
     }
@@ -97,6 +104,67 @@ public class NotificationService {
         }
     }
 
+    /** Contenus du client pour chaque règle de fraude, suivis du conseil de contacter l'agent. */
+    private static String fraudClientContent(String ruleCode) {
+        var content =
+                switch (ruleCode == null ? "" : ruleCode) {
+                    case "HIGH_AMOUNT" ->
+                            "Un virement d'un montant élevé a été signalé et attend la validation"
+                                    + " de votre conseiller.";
+                    case "RAPID_SUCCESSION" ->
+                            "Plusieurs opérations ont été effectuées en très peu de temps sur vos"
+                                    + " comptes.";
+                    case "CUMULATIVE_AMOUNT" ->
+                            "Le montant cumulé de vos opérations sur 24 heures est élevé.";
+                    default ->
+                            throw new IllegalArgumentException(
+                                    "Règle de fraude inconnue : " + ruleCode);
+                };
+        return content + " Si vous n'en êtes pas à l'origine, contactez votre conseiller.";
+    }
+
+    /**
+     * Enregistre les notifications d'une alerte de fraude, une seule fois par événement : une pour
+     * le client, une pour la boîte commune des administrateurs, et une pour l'administrateur de
+     * démonstration si le client en est un.
+     */
+    @Transactional
+    public void recordFraudAlert(FraudAlert alert) {
+        if (!processedEvents.markProcessed(alert.eventId(), CONSUMER_NAME)) {
+            return;
+        }
+        var now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        var created = new ArrayList<Notification>();
+        created.add(
+                Notification.createPending(
+                        alert.customerId(),
+                        alert.eventId(),
+                        NotificationType.FRAUD_ALERT,
+                        "Alerte de sécurité sur votre compte",
+                        fraudClientContent(alert.ruleCode()),
+                        now));
+        created.add(adminFraudAlert(AdminInbox.ALL, alert, now));
+        // L'administrateur de démonstration ne voit que les clients de démonstration
+        if (contacts.findById(alert.customerId()).map(CustomerContact::isDemo).orElse(false)) {
+            created.add(adminFraudAlert(AdminInbox.DEMO, alert, now));
+        }
+        notifications.saveAll(created);
+        for (var notification : created) {
+            publisher.publishEvent(
+                    new NotificationCreated(notification.getId(), notification.getCustomerId()));
+        }
+    }
+
+    private static Notification adminFraudAlert(UUID inbox, FraudAlert alert, Instant now) {
+        return Notification.createPending(
+                inbox,
+                alert.eventId(),
+                NotificationType.ADMIN_FRAUD_ALERT,
+                "Alerte de fraude à examiner",
+                alert.description(),
+                now);
+    }
+
     private static Notification build(
             BankingEvent event, UUID customerId, NotificationType type, Instant now) {
         var amount = display(event.amount(), event.currency());
@@ -112,6 +180,8 @@ public class NotificationService {
                     // Le motif peut atteindre 280 caractères : il ne tient pas dans le sujet
                     case TRANSFER_REJECTED -> "Virement de " + amount + " refusé";
                     case TRANSFER_VALIDATED -> "Virement de " + amount + " validé et envoyé";
+                    case FRAUD_ALERT -> "Alerte de sécurité sur votre compte";
+                    case ADMIN_FRAUD_ALERT -> "Alerte de fraude à examiner";
                 };
         var content =
                 switch (type) {
@@ -138,6 +208,9 @@ public class NotificationService {
                             "Votre virement de "
                                     + amount
                                     + " a été validé par votre conseiller et envoyé.";
+                    case FRAUD_ALERT -> fraudClientContent(event.reasonCode());
+                    // La description de l'alerte est portée par le motif du fait bancaire
+                    case ADMIN_FRAUD_ALERT -> event.reason() == null ? "" : event.reason();
                 };
         if ("ADMIN".equals(event.performedByRole()) && mentionAllowed(type)) {
             content += ADVISOR_MENTION;
