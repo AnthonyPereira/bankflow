@@ -71,6 +71,12 @@ Profils Spring : `dev` (défaut), `prod-sim` (serveur maison) et `test` (tests a
 - Les statistiques antérieures à la rétention Kafka (30 jours) ne sont pas reconstituées.
 - Poste local : lancer les agents un par un et laisser les tests Java à la CI quand la mémoire est basse.
 
+**`0.5.0` prête sur `release/0.5.0`, pas en ligne** (2026-12-18) : Prometheus et Grafana en local, logs JSON avec `correlationId`, tests de résilience, règles de fraude en Kafka Streams ([ADR-011](docs/adr/ADR-011-kafka-streams-regles-fenetrees.md)). Revue faite et corrections poussées, CI et E2E verts.
+- Fusion dans `main` : **accord explicite de l'utilisateur requis**.
+- Grafana en production (BF-023-21) : limiter le débit au proxy, mettre Grafana à jour, mesurer la mémoire du serveur (RocksDB, Prometheus, Grafana) ; modification de `deploy-platform` sur accord explicite.
+- Retour arrière vers la `0.4.0` : voir le runbook de déploiement.
+- Restent ouverts : BF-020-03 (montants et refus à la création), `socketTimeout` JDBC absent des services autres que Banking.
+
 ### Prochaines étapes
 
 1. Feuille de route jusqu'à la `1.0.0` décidée le 2026-12-08 : jalons et décisions dans le [BACKLOG](BACKLOG.md) (`0.3.0` événements et notifications, `0.4.0` fraude, sagas et statistiques, `0.5.0` observabilité et flux, `1.0.0` finalisation), fraude bloquante et sagas dans l'[ADR-008](docs/adr/ADR-008-fraude-bloquante-sagas.md), ajouts hors cahier des charges dans BF-024. Mémoire du serveur mesurée le 2026-12-08 (3,3 Go disponibles sur 7,6 Go) : JVM allégées dans `infra/docker/spring-boot.Dockerfile`, Kafka à passer à 768 Mo dans deploy-platform avec la `0.3.0` (accord explicite de l'utilisateur requis).

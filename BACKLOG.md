@@ -587,7 +587,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 ### Tâches
 - [x] BF-020-01 — Actuator et Micrometer : exposer `/actuator/prometheus` (accès restreint)
 - [x] BF-020-02 — Ajouter les health indicators PostgreSQL et Kafka
-- [x] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
+- [~] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs ; restent les montants et les refus à la création), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
 - [x] BF-020-04 — Exposer le lag des consumer groups (kafka-exporter ou métriques client)
 - [x] BF-020-05 — Ajouter Prometheus au Docker Compose (scrape config)
 - [x] BF-020-06 — Ajouter Grafana avec provisioning : dashboards « Santé des services », « Activité Kafka », « Transactions », « Erreurs et DLQ »
