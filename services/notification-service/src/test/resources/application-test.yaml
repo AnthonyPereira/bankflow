@@ -2,6 +2,12 @@
 spring:
   main:
     banner-mode: "off"
+  datasource:
+    hikari:
+      # Aucune attente JDBC sans fin : un test échoue vite au lieu de rester bloqué
+      connection-timeout: 10000
+      data-source-properties:
+        socketTimeout: 15
 
 bankflow:
   processed-events:

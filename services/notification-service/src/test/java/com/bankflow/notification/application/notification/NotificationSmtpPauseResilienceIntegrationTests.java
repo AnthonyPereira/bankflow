@@ -8,12 +8,15 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -31,6 +34,7 @@ import org.testcontainers.utility.DockerImageName;
  * cette classe, jamais ceux partagés.
  */
 @Tag("resilience")
+@Timeout(value = 3, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @Testcontainers
 class NotificationSmtpPauseResilienceIntegrationTests extends ResilienceTestSupport {
 
@@ -80,7 +84,9 @@ class NotificationSmtpPauseResilienceIntegrationTests extends ResilienceTestSupp
             var response =
                     HttpClient.newHttpClient()
                             .send(
-                                    HttpRequest.newBuilder(URI.create(url)).build(),
+                                    HttpRequest.newBuilder(URI.create(url))
+                                            .timeout(Duration.ofSeconds(5))
+                                            .build(),
                                     HttpResponse.BodyHandlers.ofString());
             var sujets = new ArrayList<String>();
             for (var message :
@@ -118,10 +124,13 @@ class NotificationSmtpPauseResilienceIntegrationTests extends ResilienceTestSupp
                                     id)
                             >= 1);
             assertThat(statutNotification(id)).isEqualTo("PENDING");
-            assertThat(sujetsRecus(adresseEmail(customerId))).doesNotContain(subject);
         } finally {
             relancerConteneur(MAILPIT.getContainerId());
         }
+
+        // Aucun email parti pendant la panne. L'API de Mailpit ne répond qu'après la reprise, et le
+        // prochain essai n'est prévu que dans 30 s
+        assertThat(sujetsRecus(adresseEmail(customerId))).doesNotContain(subject);
 
         // Le serveur est de retour : la notification peut repartir tout de suite
         jdbc.update("UPDATE notifications SET next_attempt_at = now() WHERE id = ?", id);

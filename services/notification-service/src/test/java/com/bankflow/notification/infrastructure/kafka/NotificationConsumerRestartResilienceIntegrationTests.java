@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.notification.ResilienceTestSupport;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
@@ -22,6 +24,7 @@ import org.testcontainers.utility.DockerImageName;
  * Conteneurs propres à cette classe, jamais ceux partagés.
  */
 @Tag("resilience")
+@Timeout(value = 3, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @Testcontainers
 class NotificationConsumerRestartResilienceIntegrationTests extends ResilienceTestSupport {
 
