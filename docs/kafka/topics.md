@@ -26,7 +26,7 @@ Les topics sont créés par le conteneur `kafka-init`, qui exécute [`infra/kafk
 
 - **Partitions :** les topics bancaires ont 6 partitions, car ils portent le plus de trafic. Le nombre de partitions fixe le parallélisme maximal d'un consumer group.
 - **Clé de message :** tous les messages d'une même clé vont dans la même partition. L'ordre est donc garanti par compte ou par client, et seulement à ce niveau.
-- **Réplication à 1 :** l'environnement n'a qu'un seul broker. Un cluster répliqué est étudié dans BF-023-13.
+- **Réplication à 1 :** l'environnement n'a qu'un seul broker. Un cluster répliqué est étudié dans l'[ADR-012](../adr/ADR-012-kafka-multi-broker.md).
 - **`min.insync.replicas=1` :** cette valeur est imposée par la réplication à 1. Avec `acks=all`, le broker confirme l'écriture dès que son unique réplique l'a enregistrée.
 - **`cleanup.policy=delete` :** les événements décrivent des faits passés. Ils ne sont pas compactés, pour que chaque événement reste consultable pendant la rétention.
 - **Dead Letter Topics :** un message que le consommateur ne peut pas traiter (illisible, invalide, ou en échec après les tentatives) y est republié avec des en-têtes de diagnostic, dans la partition de même numéro. Ils ont donc autant de partitions que le topic d'origine. Le rejeu est décrit dans le runbook de la DLQ.

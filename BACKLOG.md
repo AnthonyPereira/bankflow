@@ -652,14 +652,14 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-023-07 — Rapports de couverture (JaCoCo, Vitest), cache Maven/npm et analyse SonarQube Cloud → `docs/runbooks/sonarqube.md`
 
 ### Tâches — Documentation
-- [ ] BF-023-08 — Swagger/OpenAPI de chaque service, avec agrégation éventuelle via la Gateway
-- [ ] BF-023-09 — Documentation d'architecture : schémas (C4 ou équivalent), flux d'événements, séquences (virement, Outbox, saga)
-- [ ] BF-023-10 — Catalogue des événements (`contracts/`) et des topics
-- [ ] BF-023-11 — ADR consolidés
-- [ ] BF-023-12 — Guide de démarrage et runbooks (DLQ, outbox bloquée, reset d'offsets)
-- [ ] BF-023-13 — Environnement « production simulée » : secrets externalisés, Kafka multi-broker et répliqué (étude, ADR seulement), sauvegardes PostgreSQL
-- [ ] BF-023-14 — (Étude, ADR seulement) Sécurité Kafka renforcée : TLS, SASL, ACL, comptes techniques distincts
-- [ ] BF-023-15 — (Étude, ADR seulement) Avro et Schema Registry
+- [x] BF-023-08 — Swagger/OpenAPI de chaque service, avec agrégation éventuelle via la Gateway
+- [x] BF-023-09 — Documentation d'architecture : schémas (C4 ou équivalent), flux d'événements, séquences (virement, Outbox, saga)
+- [x] BF-023-10 — Catalogue des événements (`contracts/`) et des topics
+- [x] BF-023-11 — ADR consolidés
+- [x] BF-023-12 — Guide de démarrage et runbooks (DLQ, outbox bloquée, reset d'offsets)
+- [x] BF-023-13 — Environnement « production simulée » : secrets externalisés, Kafka multi-broker et répliqué (étude, ADR seulement), sauvegardes PostgreSQL
+- [x] BF-023-14 — (Étude, ADR seulement) Sécurité Kafka renforcée : TLS, SASL, ACL, comptes techniques distincts
+- [x] BF-023-15 — (Étude, ADR seulement) Avro et Schema Registry
 
 ### Tâches — Déploiement sur le serveur maison (à avancer au jalon MVP 1)
 - [x] BF-023-16 — Déployer `main` sur le serveur maison (`https://bankflow.anthonypereira.dpdns.org`) :

@@ -51,6 +51,22 @@ cd services/auth-service
 
 La CI GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) lance `./mvnw verify` sur les six services, puis le lint, les tests et le build du frontend, à chaque push et Pull Request vers `develop` ou `main`.
 
+## Documentation des API (Swagger)
+
+Chaque service applicatif (tous sauf `api-gateway`) a sa classe `OpenApiConfig` (package `infrastructure/openapi`) et embarque `springdoc-openapi-starter-webmvc-ui`. Swagger UI est activé hors du profil `prod-sim` (il est désactivé en production simulée par `application-prod-sim.yaml`).
+
+URLs locales, sur les ports des services (profils `dev` et compose) :
+
+| Service | Swagger UI | Port |
+|---|---|---|
+| auth-service | <http://localhost:8081/swagger-ui.html> | 8081 |
+| customer-service | <http://localhost:8082/swagger-ui.html> | 8082 |
+| banking-service | <http://localhost:8083/swagger-ui.html> | 8083 |
+| notification-service | <http://localhost:8084/swagger-ui.html> | 8084 |
+| analytics-fraud-service | <http://localhost:8085/swagger-ui.html> | 8085 |
+
+Le descriptif JSON est sur `/v3/api-docs` du même port. La Gateway ne route ni Swagger ni `/actuator` : ces URLs ne répondent que si le service est joignable directement. Avec le compose (profil `apps`), les ports des services ne sont pas publiés (seuls 8080 et 8088 le sont) : lancer les services localement (`./mvnw spring-boot:run`) pour les consulter.
+
 ## Démarrage
 
 ```bash

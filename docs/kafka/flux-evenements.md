@@ -1,6 +1,6 @@
 # Flux d'événements Kafka
 
-État au 2026-12-08, version `0.3.0` en cours. Tous les producteurs (Auth, Customer et Banking Service) publient leurs topics par une Transactional Outbox (section ci-dessous). Aucun service ne consomme encore ces trois topics ([topics.md](topics.md)). Le format des messages est décrit dans [contracts/events](../../contracts/events/envelope.md).
+État au 2026-12-18, version `0.5.0` en ligne. Tous les producteurs (Auth, Customer, Banking et Analytics & Fraud Service) publient leurs topics par une Transactional Outbox (section ci-dessous). Le format des messages est décrit dans [contracts/events](../../contracts/events/envelope.md).
 
 ## Vue d'ensemble
 
@@ -84,7 +84,6 @@ flowchart LR
 - **CUMULATIVE_AMOUNT** (sévérité HIGH) : somme des retraits et virements émis en EUR du même client supérieure à 10 000 sur 24 h.
 - Les seuils sont réglés dans `application.yaml` sous `bankflow.fraud`. Une alerte de même règle pour le même client dans la fenêtre de la règle n'est pas recréée, et le virement n'est jamais annulé : les règles observent, elles ne bloquent pas.
 - Chaque alerte publie `FraudAlertDetected` v1 sur `bank.fraud-alerts` par l'outbox, avec `customerId` comme clé de message (contrat [FraudAlertDetected.v1.json](../../contracts/events/FraudAlertDetected.v1.json)).
-```
 
 ## Annulation d'une opération (0.4.0)
 
@@ -167,7 +166,7 @@ sequenceDiagram
 
 ## Banking Service : outbox
 
-Le Banking Service publie ses faits métier (comptes, dépôts, retraits, virements) par une Transactional Outbox ([ADR-009](../adr/ADR-009-evenements-outbox-consommation.md)). Le service métier écrit l'événement dans `outbox_events` dans la même transaction que l'opération : si elle est annulée, l'événement l'est aussi. `OutboxPublisher` lit chaque seconde un lot d'événements `PENDING` (`FOR UPDATE SKIP LOCKED`), les envoie en attendant l'accusé de Kafka, puis les marque `PUBLISHED`. En cas d'échec, la tentative suivante est repoussée de `min(2^n, 300)` secondes, et l'événement passe en `FAILED` après 10 tentatives. Le lot s'arrête au premier échec, car Kafka est alors probablement indisponible. Tant qu'un événement attend sa reprise ou reste `FAILED`, les suivants de la même clé ne partent pas, même d'un lot à l'autre : l'ordre par compte est garanti, avec une seule instance du service. Un événement `FAILED` se reprend à la main ([runbook](../runbooks/rejeu-dlq.md#événement-doutbox-en-échec-définitif)). `eventId` est l'identifiant de la ligne d'outbox, stable en cas de republication. Les événements publiés depuis plus de 7 jours sont purgés chaque nuit.
+Le Banking Service publie ses faits métier (comptes, dépôts, retraits, virements) par une Transactional Outbox ([ADR-009](../adr/ADR-009-evenements-outbox-consommation.md)). Le service métier écrit l'événement dans `outbox_events` dans la même transaction que l'opération : si elle est annulée, l'événement l'est aussi. `OutboxPublisher` lit chaque seconde un lot d'événements `PENDING` (`FOR UPDATE SKIP LOCKED`), les envoie en attendant l'accusé de Kafka, puis les marque `PUBLISHED`. En cas d'échec, la tentative suivante est repoussée de `min(2^n, 300)` secondes, sans limite (`ERROR` dans les logs à partir de 10 tentatives). Le statut `FAILED` est réservé aux erreurs permanentes (contenu illisible, message trop volumineux, sérialisation impossible). Le lot s'arrête au premier échec, car Kafka est alors probablement indisponible. Tant qu'un événement attend sa reprise ou reste `FAILED`, les suivants de la même clé ne partent pas, même d'un lot à l'autre : l'ordre par compte est garanti, avec une seule instance du service. Un événement `FAILED` se reprend à la main ([runbook](../runbooks/rejeu-dlq.md#événement-doutbox-en-échec-définitif)). `eventId` est l'identifiant de la ligne d'outbox, stable en cas de republication. Les événements publiés depuis plus de 7 jours sont purgés chaque nuit.
 
 ```mermaid
 flowchart LR
@@ -202,7 +201,7 @@ sequenceDiagram
         alt Kafka indisponible
             K--xP: erreur ou délai dépassé
             P->>DB: attempts + 1, next_attempt_at = maintenant + min(2^n, 300) s
-            Note over P,DB: FAILED après 10 tentatives ; les événements de même clé attendent
+            Note over P,DB: Reste PENDING ; les événements de même clé attendent
         else Accusé reçu
             K-->>P: ack (acks=all)
             P->>DB: status = 'PUBLISHED', published_at
