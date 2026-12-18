@@ -3,6 +3,8 @@ package com.bankflow.analytics.infrastructure.kafka;
 import com.bankflow.analytics.application.fraud.config.FraudProperties;
 import com.bankflow.analytics.application.fraud.model.FraudDetection;
 import com.bankflow.analytics.infrastructure.kafka.exception.InvalidEventException;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,7 +52,7 @@ class FraudStreamsTopology {
 
     private static final String RAPID_STORE = "fraud-rapid-succession-store";
     private static final String CUMULATIVE_STORE = "fraud-cumulative-amount-store";
-    static final Duration DEFAULT_GRACE = Duration.ofSeconds(30);
+    static final Duration DEFAULT_GRACE = Duration.ofMinutes(10);
 
     /** Types d'événements comptés et nature de l'opération pour le client concerné. */
     private static final Map<String, String> KINDS =
@@ -66,6 +68,7 @@ class FraudStreamsTopology {
     private final Consumer<FraudDetection> sink;
     private final boolean inMemoryState;
     private final Duration grace;
+    private final MeterRegistry registry;
 
     FraudStreamsTopology(
             FraudProperties properties,
@@ -85,6 +88,17 @@ class FraudStreamsTopology {
             Consumer<FraudDetection> sink,
             boolean inMemoryState,
             Duration grace) {
+        this(properties, objectMapper, sink, inMemoryState, grace, new SimpleMeterRegistry());
+    }
+
+    FraudStreamsTopology(
+            FraudProperties properties,
+            ObjectMapper objectMapper,
+            Consumer<FraudDetection> sink,
+            boolean inMemoryState,
+            Duration grace,
+            MeterRegistry registry) {
+        this.registry = registry;
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.sink = sink;
@@ -168,6 +182,7 @@ class FraudStreamsTopology {
                         .toEpochMilli();
             }
         } catch (InvalidEventException | JacksonException | IllegalArgumentException exception) {
+            invalid("occurred_at");
             log.debug("Date d'événement illisible, heure du message conservée");
         }
         return record.timestamp();
@@ -181,9 +196,14 @@ class FraudStreamsTopology {
         try {
             return operationsOf(objectMapper.readTree(message));
         } catch (InvalidEventException | JacksonException | IllegalArgumentException exception) {
+            invalid("parse");
             log.warn("Message ignoré par les règles de fraude : format invalide");
             return List.of();
         }
+    }
+
+    private void invalid(String reason) {
+        registry.counter("bankflow.streams.invalid.records", "reason", reason).increment();
     }
 
     private List<Operation> operationsOf(JsonNode envelope) {

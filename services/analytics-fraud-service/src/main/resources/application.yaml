@@ -25,6 +25,8 @@ spring:
       state-dir: ${FRAUD_STREAMS_STATE_DIR:${java.io.tmpdir}/analytics-fraud-streams}
       properties:
         commit.interval.ms: 1000
+        # Mémoire de RocksDB bornée pour le conteneur de 512 Mo (ADR-011)
+        rocksdb.config.setter: com.bankflow.analytics.infrastructure.kafka.BoundedRocksDbConfig
     producer:
       # Le broker confirme l'écriture et les renvois ne créent pas de doublon
       acks: all
@@ -60,8 +62,11 @@ bankflow:
     streams:
       # État des fenêtres sur disque (RocksDB) ; le profil test passe en mémoire
       in-memory-state: false
-      # Retard toléré sur le temps de flux : une opération plus ancienne est ignorée
-      grace: 30s
+      # Retard toléré sur le temps de flux : une opération plus ancienne est ignorée ;
+      # 10 minutes pour absorber une panne de Kafka ou de la base (ADR-011)
+      grace: 10m
+      # Détections plus anciennes ignorées sans alerte (rejeu de l'historique par un nouveau groupe)
+      max-detection-age: 1h
     rapid-succession:
       # Au moins 5 opérations du même client dans les 2 minutes (BF-015-02)
       count: 5

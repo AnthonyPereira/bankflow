@@ -23,7 +23,7 @@ Les deux règles passent dans une topologie Kafka Streams (`analytics-fraud-stre
 - les seuils restent dans `FraudProperties` (`bankflow.fraud`) ; le drapeau démo se lit toujours dans `customer_contacts` ;
 - HIGH_AMOUNT, qui porte sur les virements en revue, reste inchangé.
 
-Les anciennes règles, `CustomerOperationHistory`, `CustomerOperationsPurger` et la table `customer_operations` sont retirées (migration Flyway `V6`).
+Les anciennes règles, `CustomerOperationHistory`, `CustomerOperationsPurger` et la table `customer_operations` sont retirées (migration Flyway `V7__suppression_customer_operations.sql`).
 
 Le state store est persistant (RocksDB, répertoire `FRAUD_STREAMS_STATE_DIR`) ; le profil `test` le met en mémoire. Les tests unitaires utilisent `TopologyTestDriver`.
 
@@ -37,7 +37,16 @@ Le state store est persistant (RocksDB, répertoire `FRAUD_STREAMS_STATE_DIR`) ;
 
 ## 4. Mémoire du serveur
 
-Le serveur maison dispose de 7,6 Go de RAM, déjà partagés entre les services Spring Boot, Kafka et PostgreSQL (voir [ADR-001](ADR-001-stack-backend.md) et le BACKLOG). Kafka Streams ajoute un thread par topologie et un état local dont la taille dépend du volume dans les fenêtres : 24 h de retraits et virements par client, avec un tampon de tolérance. L'état est persistant et borné par la rétention des fenêtres (fenêtre + 30 s). Le coût mémoire réel reste à mesurer en production ; il s'ajoute à la limite de 512 Mo de l'Analytics & Fraud Service dans le compose de production, qui doit être revue avant la mise en ligne de la `0.4.0` (BF-023-20).
+Le serveur maison dispose de 7,6 Go de RAM, déjà partagés entre les services Spring Boot, Kafka et PostgreSQL (voir [ADR-001](ADR-001-stack-backend.md) et le BACKLOG). Kafka Streams ajoute un thread par topologie et un état local dont la taille dépend du volume dans les fenêtres : 24 h de retraits et virements par client, avec un tampon de tolérance. L'état est persistant et borné par la rétention des fenêtres (fenêtre + délai de grâce de 10 minutes). Le coût mémoire réel reste à mesurer en production ; il s'ajoute à la limite de 512 Mo de l'Analytics & Fraud Service dans le compose de production, qui doit être revue avant la mise en ligne de la `0.4.0` (BF-023-20).
+
+## 4 bis. Décisions de la revue de la 0.5.0
+
+- **Délai de grâce de 10 minutes** (`bankflow.fraud.streams.grace`, 30 s auparavant) : un événement en retard à cause d'une panne de Kafka ou de la base (2 minutes par exemple) ne doit pas être ignoré. Le profil `test` garde 30 jours.
+- **Filtre d'âge** (`bankflow.fraud.streams.max-detection-age`, 1 h par défaut, 3650 jours en test) : un nouveau groupe Streams relit les 30 jours de topics. Avant `FraudDetectionRecorder`, toute détection dont `detectedAt` est plus ancien que `maintenant - max-detection-age` est ignorée, sans alerte ni événement ; elle est comptée par `bankflow.fraud.detections.skipped{reason="too_old"}` et journalisée en INFO de façon agrégée.
+- **Limite acceptée** : l'alerte est dédupliquée par tranche fixe de la fenêtre ; une rafale qui chevauche deux tranches peut produire deux alertes.
+- **Panne du thread Streams** : le gestionnaire d'exception non gérée renvoie `REPLACE_THREAD` (le thread est remplacé, l'application continue). Un `StateListener` journalise les transitions et alimente la jauge `bankflow.streams.state` (1 si RUNNING ou REBALANCING, 0 sinon). L'indicateur `streams` renvoie UNKNOWN, jamais DOWN, hors du groupe readiness, comme l'indicateur Kafka. Les messages illisibles incrémentent `bankflow.streams.invalid.records{reason}`.
+- **Mémoire** : RocksDB est borné par `BoundedRocksDbConfig` (cache de blocs partagé de 16 Mo, index et filtres inclus, 2 write buffers de 4 Mo, fichiers ouverts limités). L'Analytics & Fraud Service passe à 768 Mo en production : à faire dans le compose de `deploy-platform`.
+- **État local non persistant** : la restauration repose sur les topics changelog ; un nouveau conteneur reconstruit son état depuis eux (démarrage plus long, pas de volume obligatoire).
 
 ## 5. Conséquences
 
@@ -47,7 +56,7 @@ Le serveur maison dispose de 7,6 Go de RAM, déjà partagés entre les services 
 - Les détections se testent sans Kafka réel (`TopologyTestDriver`).
 
 **Négatives et risques**
-- L'état local doit survivre aux redémarrages : `FRAUD_STREAMS_STATE_DIR` doit pointer vers un volume persistant en production.
+- L'état local n'a pas à survivre aux redémarrages : il est reconstruit depuis les topics changelog (voir 4 bis).
 - Une panne de l'écriture en base arrête l'application Streams (comportement par défaut) : elle redémarre et rejoue, sans doublon grâce à l'identifiant déterministe.
 - Au premier démarrage avec `auto.offset.reset` par défaut (`latest`), les opérations antérieures ne sont pas rejouées : les alertes ne portent que sur les opérations postérieures au déploiement. Les statistiques antérieures ne sont pas reconstituées non plus.
 - La déduplication des alertes est alignée sur des tranches fixes (2 minutes, 24 heures) : une rafale qui chevauche deux tranches peut donner deux alertes.

@@ -128,6 +128,14 @@ Uniquement des métriques techniques agrégées : aucune donnée par client.
   distribué.
 - Aucun port n'est publié au-delà de `127.0.0.1`.
 
+## Kafka Streams (règles de fraude, BF-022)
+
+- Jauge `bankflow.streams.state` : 1 si RUNNING ou REBALANCING, 0 sinon (alerter si 0 durablement). Indicateur `/actuator/health/streams` : UNKNOWN (jamais DOWN) hors de ces états, absent du groupe readiness.
+- `bankflow.streams.invalid.records{reason=parse|occurred_at}` : messages illisibles ignorés.
+- `bankflow.fraud.detections.skipped{reason=too_old}` : détections plus anciennes que `max-detection-age` (1 h), normal lors du premier démarrage d'un nouveau groupe qui relit l'historique.
+- Un thread en échec est remplacé automatiquement (`REPLACE_THREAD`). L'état local n'est pas persistant : un nouveau conteneur le reconstruit depuis les topics changelog, ce qui allonge le démarrage.
+- Mémoire : RocksDB est borné (cache 16 Mo, 2 write buffers de 4 Mo) ; le conteneur Analytics passe à 768 Mo en production (compose de `deploy-platform`). Voir l'ADR-011.
+
 ## Fichiers
 
 - `infra/monitoring/prometheus.yml` : configuration de scrape.
