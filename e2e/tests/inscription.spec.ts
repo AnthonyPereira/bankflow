@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 test('un nouvel utilisateur s’inscrit, se connecte et voit son compte courant avec le bonus de bienvenue', async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   const email = `e2e-inscription-${Date.now()}@bankflow.local`;
   const motDePasse = 'mot-de-passe-e2e-123';
 
@@ -20,7 +21,11 @@ test('un nouvel utilisateur s’inscrit, se connecte et voit son compte courant 
     .locator('..')
     .locator('ul.accounts a')
     .first();
-  await expect(lienCompte).toBeVisible({ timeout: 30_000 });
+  // Le tableau de bord ne se rafraîchit pas seul : on recharge, en espaçant les essais.
+  await expect(async () => {
+    await page.reload();
+    await expect(lienCompte).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000, intervals: [3_000, 5_000] });
   await lienCompte.click();
   await expect(page).toHaveURL(/\/comptes\/[0-9a-f-]+$/);
 

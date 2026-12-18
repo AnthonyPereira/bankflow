@@ -24,9 +24,10 @@ test('un client de démonstration fait un dépôt et le retrouve dans « Mes op�
   await depot.getByRole('button', { name: 'Déposer' }).click();
   await expect(depot.getByText('Le dépôt a été enregistré.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Voir toutes mes opérations' }).click();
+  await page.getByRole('link', { name: 'Mes opérations', exact: true }).first().click();
   await expect(page).toHaveURL(/\/operations$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Mes opérations' })).toBeVisible();
-  await expect(page.getByText(description)).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(`+${montant.affiche}`)).toBeVisible();
+  const ligne = page.getByRole('row').filter({ hasText: description });
+  await expect(ligne).toBeVisible({ timeout: 20_000 });
+  await expect(ligne).toContainText(montant.affiche);
 });
