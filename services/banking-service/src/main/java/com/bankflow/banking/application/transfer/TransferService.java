@@ -36,6 +36,8 @@ import org.slf4j.MDC;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Virements entre comptes. Les deux comptes sont verrouillés par identifiant croissant, quel que
@@ -220,7 +222,19 @@ public class TransferService {
      * TransferDecisionService}.
      */
     private void recordTransferOutcome(String outcome) {
-        meters.counter("bankflow.transfers", "outcome", outcome).increment();
+        Runnable increment =
+                () -> meters.counter("bankflow.transfers", "outcome", outcome).increment();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            increment.run();
+                        }
+                    });
+        } else {
+            increment.run();
+        }
     }
 
     /**

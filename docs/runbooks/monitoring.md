@@ -117,15 +117,17 @@ Uniquement des métriques techniques agrégées : aucune donnée par client.
 ## Politique de sécurité
 
 - **Lecture seule publique** : la connexion anonyme est activée avec le rôle
-  `Viewer`, le formulaire de connexion est désactivé et l'édition est
-  interdite. Explore et l'alerting sont désactivés.
+  `Viewer`, le formulaire de connexion et l'authentification basic de l'API
+  sont désactivés, et l'édition est interdite. Explore et l'alerting sont désactivés.
 - Le contenu exposé se limite aux métriques techniques agrégées listées
   ci-dessus : **rien de sensible**. Si une métrique métier nominative venait à
   être ajoutée, elle ne doit pas être exposée sur ce Grafana public.
 - Le mot de passe admin sert uniquement pour les tâches d'administration ; il
   vient du `.env` (`GRAFANA_ADMIN_PASSWORD`, valeur d'exemple dans
-  `.env.example`, défaut dans le compose). Le compte admin n'est jamais
-  distribué.
+  `.env.example`). Le compose n'a **aucune valeur par défaut** : sans
+  variable, `docker compose` refuse de démarrer. En production, le mot de
+  passe vient du `.env` du serveur, jamais d'une valeur par défaut ni du
+  dépôt (public). Le compte admin n'est jamais distribué.
 - Aucun port n'est publié au-delà de `127.0.0.1`.
 
 ## Fichiers
