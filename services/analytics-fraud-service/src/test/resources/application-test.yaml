@@ -19,6 +19,8 @@ bankflow:
       # Les tests partagent le temps de flux avec des dates d'événements très différentes :
       # aucune opération ne doit être ignorée comme tardive
       grace: 30d
+      # Les dates d'événements des tests sont arbitraires : aucune détection n'est trop ancienne
+      max-detection-age: 3650d
 
 logging:
   level:

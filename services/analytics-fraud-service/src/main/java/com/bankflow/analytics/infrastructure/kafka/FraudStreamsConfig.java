@@ -2,11 +2,16 @@ package com.bankflow.analytics.infrastructure.kafka;
 
 import com.bankflow.analytics.application.fraud.FraudDetectionRecorder;
 import com.bankflow.analytics.application.fraud.config.FraudProperties;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
+import java.time.Duration;
 import org.apache.kafka.streams.StreamsBuilder;
+import org.apache.kafka.streams.errors.StreamsUncaughtExceptionHandler.StreamThreadExceptionResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.annotation.EnableKafkaStreams;
+import org.springframework.kafka.config.StreamsBuilderFactoryBeanConfigurer;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -26,11 +31,33 @@ class FraudStreamsConfig {
             ObjectMapper objectMapper,
             FraudDetectionRecorder recorder,
             @Value("${bankflow.fraud.streams.in-memory-state:false}") boolean inMemoryState,
-            @Value("${bankflow.fraud.streams.grace:30s}") java.time.Duration grace) {
+            @Value("${bankflow.fraud.streams.grace:10m}") Duration grace,
+            @Value("${bankflow.fraud.streams.max-detection-age:1h}") Duration maxDetectionAge,
+            Clock clock,
+            MeterRegistry registry) {
+        var sink = new DetectionAgeFilter(recorder::record, maxDetectionAge, clock, registry);
         var topology =
                 new FraudStreamsTopology(
-                        properties, objectMapper, recorder::record, inMemoryState, grace);
+                        properties, objectMapper, sink, inMemoryState, grace, registry);
         topology.build(builder);
         return topology;
+    }
+
+    @Bean
+    StreamsStateMonitor streamsStateMonitor(MeterRegistry registry) {
+        return new StreamsStateMonitor(registry);
+    }
+
+    /**
+     * Un thread Streams en échec est remplacé au lieu d'arrêter l'application ; les transitions
+     * d'état sont journalisées et suivies par la jauge et l'indicateur de santé.
+     */
+    @Bean
+    StreamsBuilderFactoryBeanConfigurer streamsFailureConfigurer(StreamsStateMonitor monitor) {
+        return factory -> {
+            factory.setStreamsUncaughtExceptionHandler(
+                    exception -> StreamThreadExceptionResponse.REPLACE_THREAD);
+            factory.setStateListener(monitor);
+        };
     }
 }
