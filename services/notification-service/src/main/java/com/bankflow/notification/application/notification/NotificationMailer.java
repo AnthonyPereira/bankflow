@@ -124,14 +124,12 @@ public class NotificationMailer {
             return Outcome.NONE;
         }
         var notification = pending.getFirst();
-        if (notification.email() == null) {
+        // Les boîtes admin n'ont pas de contact : adresse dédiée, avant le test du contact
+        var email = findInboxAddress(notification.customerId()).orElse(notification.email());
+        if (email == null) {
             recordFailure(notification, now, "contact inconnu");
             return Outcome.SKIPPED;
         }
-        var email =
-                recipient(notification.customerId())
-                        // Les boîtes admin n'ont pas de contact : adresse dédiée
-                        .orElse(notification.email());
         try {
             send(notification, email);
         } catch (RuntimeException | MessagingException exception) {
@@ -191,7 +189,7 @@ public class NotificationMailer {
     }
 
     /** Adresse d'une boîte admin, ou vide pour une notification client (contact joint). */
-    private Optional<String> recipient(UUID customerId) {
+    private Optional<String> findInboxAddress(UUID customerId) {
         if (AdminInbox.ALL.equals(customerId)) {
             return Optional.of(adminEmail);
         }

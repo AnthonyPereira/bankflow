@@ -61,8 +61,11 @@ bankflow:
     max-attempts: 8
     from: "BankFlow <no-reply@bankflow.local>"
     # Boîtes admin : elles n'ont pas de contact client
-    admin-email: admin@bankflow.local
+    admin-email: ${NOTIFICATIONS_ADMIN_EMAIL:admin@bankflow.local}
     demo-admin-email: demo.admin@bankflow.local
+    # Au déploiement, le consommateur relirait toute la rétention du topic (30 jours) :
+    # les alertes plus vieilles que ce délai sont ignorées
+    fraud-alert-max-age: 7d
     # Flux SSE : le battement reste sous le read-timeout de 30 s de la Gateway
     stream:
       heartbeat: 25s

@@ -100,7 +100,7 @@ class NotificationControllerIntegrationTests extends NotificationApiTestSupport 
         var allId = insertNotification(AdminInbox.ALL, T1, false);
         var demoId = insertNotification(AdminInbox.DEMO, T1, false);
         var clientId = insertNotification(UUID.randomUUID(), T1, false);
-        var admin = adminToken(UUID.randomUUID(), false);
+        var admin = createAdminToken(UUID.randomUUID(), false);
 
         var page = json(call("GET", "/notifications", admin));
         assertThat(page.path("totalElements").asInt()).isEqualTo(1);
@@ -120,12 +120,15 @@ class NotificationControllerIntegrationTests extends NotificationApiTestSupport 
                         json(call(
                                         "GET",
                                         "/notifications/unread-count",
-                                        adminToken(UUID.randomUUID(), true)))
+                                        createAdminToken(UUID.randomUUID(), true)))
                                 .path("unread")
                                 .asInt())
                 .isEqualTo(1);
         assertThat(
-                        json(call("GET", "/notifications", adminToken(UUID.randomUUID(), true)))
+                        json(call(
+                                        "GET",
+                                        "/notifications",
+                                        createAdminToken(UUID.randomUUID(), true)))
                                 .path("content")
                                 .get(0)
                                 .path("id")
@@ -137,7 +140,7 @@ class NotificationControllerIntegrationTests extends NotificationApiTestSupport 
     void lAdministrateurDeDemoNeVoitPasLesAlertesNonDemo() throws Exception {
         insertNotification(AdminInbox.ALL, T1, false);
         insertNotification(AdminInbox.DEMO, T1, false);
-        var demoAdmin = adminToken(UUID.randomUUID(), true);
+        var demoAdmin = createAdminToken(UUID.randomUUID(), true);
 
         var page = json(call("GET", "/notifications", demoAdmin));
         assertThat(page.path("totalElements").asInt()).isEqualTo(1);

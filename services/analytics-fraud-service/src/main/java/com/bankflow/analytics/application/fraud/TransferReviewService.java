@@ -98,6 +98,7 @@ public class TransferReviewService {
                 RULE_HIGH_AMOUNT,
                 SEVERITY_HIGH,
                 DESCRIPTION_HIGH_AMOUNT,
+                requested.demo(),
                 requested.requestedAt());
         alerts.countAfterCommit(RULE_HIGH_AMOUNT);
     }

@@ -3,7 +3,11 @@ package com.bankflow.notification.infrastructure.kafka;
 import com.bankflow.notification.application.notification.NotificationService;
 import com.bankflow.notification.application.notification.model.FraudAlert;
 import com.bankflow.notification.infrastructure.kafka.exception.InvalidEventException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -12,7 +16,9 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Transforme les alertes de fraude ({@code bank.fraud-alerts}) en notifications pour le client et
- * les administrateurs. Un message invalide part en Dead Letter Topic.
+ * les administrateurs. Un message invalide part en Dead Letter Topic. Une alerte trop ancienne est
+ * ignorée sans erreur : au déploiement, le consommateur repartirait autrement du début de la
+ * rétention du topic.
  */
 @Component
 class FraudAlertsConsumer {
@@ -22,15 +28,28 @@ class FraudAlertsConsumer {
 
     private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
+    private final Duration maxAge;
 
-    FraudAlertsConsumer(NotificationService notificationService, ObjectMapper objectMapper) {
+    FraudAlertsConsumer(
+            NotificationService notificationService,
+            ObjectMapper objectMapper,
+            Clock clock,
+            @Value("${bankflow.notifications.fraud-alert-max-age}") Duration maxAge) {
         this.notificationService = notificationService;
         this.objectMapper = objectMapper;
+        this.clock = clock;
+        this.maxAge = maxAge;
     }
 
     @KafkaListener(topics = "bank.fraud-alerts", groupId = "notification-service")
     void consumeFraudAlert(String message) {
-        notificationService.recordFraudAlert(parse(message));
+        var alert = parse(message);
+        // Anciennes alertes relues après le déploiement : ignorées sans erreur ni notification
+        if (alert.occurredAt().isBefore(Instant.now(clock).minus(maxAge))) {
+            return;
+        }
+        notificationService.recordFraudAlert(alert);
     }
 
     private FraudAlert parse(String message) {
@@ -63,6 +82,9 @@ class FraudAlertsConsumer {
                 EventEnvelopes.requireUuid(envelope, "eventId"),
                 EventEnvelopes.requireUuid(payload, "customerId"),
                 ruleCode,
-                EventEnvelopes.requireText(payload, "description"));
+                EventEnvelopes.requireText(payload, "description"),
+                // Booléen facultatif : absent des premiers messages = false
+                payload.path("demo").asBoolean(false),
+                EventEnvelopes.requireInstant(envelope, "occurredAt"));
     }
 }

@@ -3,8 +3,10 @@ package com.bankflow.notification.api.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.notification.NotificationApiTestSupport;
+import com.bankflow.notification.domain.notification.AdminInbox;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -96,9 +98,55 @@ class NotificationStreamIntegrationTests extends NotificationApiTestSupport {
 
     @Test
     void unAdministrateurOuvreSonFluxEtUneRequeteSansJetonEstRefusee() throws Exception {
-        var admin = adminToken(UUID.randomUUID(), false);
-
-        assertThat(call("GET", "/notifications/stream", admin).statusCode()).isEqualTo(200);
+        try (var admin = new OpenStream(createAdminToken(UUID.randomUUID(), false))) {
+            assertThat(admin.response.statusCode()).isEqualTo(200);
+            assertThat(admin.response.headers().firstValue("Content-Type").orElseThrow())
+                    .startsWith("text/event-stream");
+            admin.awaitLine("event:ready");
+        }
         assertThat(call("GET", "/notifications/stream", null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void uneAlerteNonDemoArriveAuClientEtAAdminReelMaisPasAAdminDemo() throws Exception {
+        var customerId = UUID.randomUUID();
+        var userId = UUID.randomUUID();
+        insertContact(customerId, userId);
+
+        // Les boîtes admin sont indexées par leur identifiant : le sujet du jeton est l'inbox
+        try (var realAdmin = new OpenStream(createAdminToken(AdminInbox.ALL, false));
+                var demoAdmin = new OpenStream(createAdminToken(AdminInbox.DEMO, true));
+                var client = new OpenStream(clientToken(userId))) {
+            realAdmin.awaitLine("event:ready");
+            demoAdmin.awaitLine("event:ready");
+            client.awaitLine("event:ready");
+
+            send(
+                    "bank.fraud-alerts",
+                    customerId.toString(),
+                    fraudMessage(UUID.randomUUID(), customerId, "HIGH_AMOUNT"));
+
+            client.awaitLine("event:notification");
+            realAdmin.awaitLine("event:notification");
+            // Laisser un délai de diffusion avant de conclure à l'absence
+            Awaitility.await().alias("délai de diffusion").atLeast(Duration.ofSeconds(2));
+            assertThat(demoAdmin.lines).noneMatch(line -> line.startsWith("event:notification"));
+        }
+    }
+
+    private static String fraudMessage(UUID eventId, UUID customerId, String ruleCode) {
+        return """
+        {"eventId":"%s","eventType":"FraudAlertDetected","eventVersion":1,\
+        "occurredAt":"%s","producer":"analytics-fraud-service","payload":{\
+        "alertId":"%s","customerId":"%s","ruleCode":"%s","severity":"HIGH",\
+        "description":"Virement de 6000,00 EUR signalé par la règle %s"}}\
+        """
+                .formatted(
+                        eventId,
+                        Instant.now().minusSeconds(60),
+                        UUID.randomUUID(),
+                        customerId,
+                        ruleCode,
+                        ruleCode);
     }
 }

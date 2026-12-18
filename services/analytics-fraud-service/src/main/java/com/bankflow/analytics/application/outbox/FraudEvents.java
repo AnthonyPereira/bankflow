@@ -57,6 +57,7 @@ public class FraudEvents {
             String ruleCode,
             String severity,
             String description,
+            boolean demo,
             Instant occurredAt) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("alertId", alertId.toString());
@@ -64,6 +65,7 @@ public class FraudEvents {
         payload.put("ruleCode", ruleCode);
         payload.put("severity", severity);
         payload.put("description", description);
+        payload.put("demo", demo);
         outbox.append(
                 "FRAUD_ALERT",
                 alertId,

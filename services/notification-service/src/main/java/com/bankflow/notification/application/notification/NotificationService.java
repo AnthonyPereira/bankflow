@@ -4,8 +4,6 @@ import com.bankflow.notification.application.event.ProcessedEventRecorder;
 import com.bankflow.notification.application.notification.event.NotificationCreated;
 import com.bankflow.notification.application.notification.model.BankingEvent;
 import com.bankflow.notification.application.notification.model.FraudAlert;
-import com.bankflow.notification.domain.contact.CustomerContact;
-import com.bankflow.notification.domain.contact.CustomerContactRepository;
 import com.bankflow.notification.domain.notification.AdminInbox;
 import com.bankflow.notification.domain.notification.Notification;
 import com.bankflow.notification.domain.notification.NotificationRepository;
@@ -28,19 +26,16 @@ public class NotificationService {
 
     private final ProcessedEventRecorder processedEvents;
     private final NotificationRepository notifications;
-    private final CustomerContactRepository contacts;
     private final ApplicationEventPublisher publisher;
     private final Clock clock;
 
     NotificationService(
             ProcessedEventRecorder processedEvents,
             NotificationRepository notifications,
-            CustomerContactRepository contacts,
             ApplicationEventPublisher publisher,
             Clock clock) {
         this.processedEvents = processedEvents;
         this.notifications = notifications;
-        this.contacts = contacts;
         this.publisher = publisher;
         this.clock = clock;
     }
@@ -105,7 +100,7 @@ public class NotificationService {
     }
 
     /** Contenus du client pour chaque règle de fraude, suivis du conseil de contacter l'agent. */
-    private static String fraudClientContent(String ruleCode) {
+    private static String buildFraudClientContent(String ruleCode) {
         var content =
                 switch (ruleCode == null ? "" : ruleCode) {
                     case "HIGH_AMOUNT" ->
@@ -141,12 +136,12 @@ public class NotificationService {
                         alert.eventId(),
                         NotificationType.FRAUD_ALERT,
                         "Alerte de sécurité sur votre compte",
-                        fraudClientContent(alert.ruleCode()),
+                        buildFraudClientContent(alert.ruleCode()),
                         now));
-        created.add(adminFraudAlert(AdminInbox.ALL, alert, now));
+        created.add(createAdminFraudAlert(AdminInbox.ALL, alert, now));
         // L'administrateur de démonstration ne voit que les clients de démonstration
-        if (contacts.findById(alert.customerId()).map(CustomerContact::isDemo).orElse(false)) {
-            created.add(adminFraudAlert(AdminInbox.DEMO, alert, now));
+        if (alert.demo()) {
+            created.add(createAdminFraudAlert(AdminInbox.DEMO, alert, now));
         }
         notifications.saveAll(created);
         for (var notification : created) {
@@ -155,7 +150,7 @@ public class NotificationService {
         }
     }
 
-    private static Notification adminFraudAlert(UUID inbox, FraudAlert alert, Instant now) {
+    private static Notification createAdminFraudAlert(UUID inbox, FraudAlert alert, Instant now) {
         return Notification.createPending(
                 inbox,
                 alert.eventId(),
@@ -180,8 +175,9 @@ public class NotificationService {
                     // Le motif peut atteindre 280 caractères : il ne tient pas dans le sujet
                     case TRANSFER_REJECTED -> "Virement de " + amount + " refusé";
                     case TRANSFER_VALIDATED -> "Virement de " + amount + " validé et envoyé";
-                    case FRAUD_ALERT -> "Alerte de sécurité sur votre compte";
-                    case ADMIN_FRAUD_ALERT -> "Alerte de fraude à examiner";
+                    // Construits dans recordFraudAlert, jamais par build
+                    case FRAUD_ALERT, ADMIN_FRAUD_ALERT ->
+                            throw new IllegalStateException("Type construit ailleurs");
                 };
         var content =
                 switch (type) {
@@ -208,9 +204,9 @@ public class NotificationService {
                             "Votre virement de "
                                     + amount
                                     + " a été validé par votre conseiller et envoyé.";
-                    case FRAUD_ALERT -> fraudClientContent(event.reasonCode());
-                    // La description de l'alerte est portée par le motif du fait bancaire
-                    case ADMIN_FRAUD_ALERT -> event.reason() == null ? "" : event.reason();
+                    // Construits dans recordFraudAlert, jamais par build
+                    case FRAUD_ALERT, ADMIN_FRAUD_ALERT ->
+                            throw new IllegalStateException("Type construit ailleurs");
                 };
         if ("ADMIN".equals(event.performedByRole()) && mentionAllowed(type)) {
             content += ADVISOR_MENTION;

@@ -75,7 +75,7 @@ public abstract class NotificationApiTestSupport extends NotificationTestSupport
     /**
      * Jeton d'administrateur ; {@code demo} porte le claim de l'administrateur de démonstration.
      */
-    protected static String adminToken(UUID userId, boolean demo) {
+    protected static String createAdminToken(UUID userId, boolean demo) {
         return createToken(userId, "ROLE_ADMIN", Duration.ofMinutes(5), demo);
     }
 
