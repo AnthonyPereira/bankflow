@@ -4,6 +4,10 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 
 ## [Non publié]
 
+### Corrigé
+
+- Contrôle de santé des services Java : délai de grâce porté de 60 à 240 s. Sur le serveur maison, un démarrage de 176 s faisait déclarer `auth-service` en panne, et la Gateway et le front n'étaient pas lancés.
+
 ## [0.5.0] — 2026-12-18
 
 ### Ajouté
