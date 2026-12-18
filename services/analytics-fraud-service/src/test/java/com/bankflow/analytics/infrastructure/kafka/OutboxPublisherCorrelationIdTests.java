@@ -11,23 +11,25 @@ class OutboxPublisherCorrelationIdTests {
     private static final UUID EVENT_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
 
     @Test
-    void leMdcDEstPrioritaireSurLIdConserve() throws Exception {
+    void lIdConserveEstPrioritaireSurLeMdc() throws Exception {
         var header =
                 uniqueEnTete(
-                        OutboxPublisher.correlationHeaders("corr-du-mdc", "corr-stocke", EVENT_ID));
-        assertThat(header).isEqualTo("corr-du-mdc");
+                        OutboxPublisher.buildCorrelationHeaders(
+                                "corr-du-mdc", "corr-stocke", EVENT_ID));
+        assertThat(header).isEqualTo("corr-stocke");
     }
 
     @Test
     void sansMdcLEnTetePorteLeCorrelationIdConserveALecriture() throws Exception {
         var header =
-                uniqueEnTete(OutboxPublisher.correlationHeaders(null, "corr-stocke", EVENT_ID));
+                uniqueEnTete(
+                        OutboxPublisher.buildCorrelationHeaders(null, "corr-stocke", EVENT_ID));
         assertThat(header).isEqualTo("corr-stocke");
     }
 
     @Test
     void sansAucuneTraceLEnTetePorteLIdentifiantDeLEvenement() throws Exception {
-        var header = uniqueEnTete(OutboxPublisher.correlationHeaders(null, null, EVENT_ID));
+        var header = uniqueEnTete(OutboxPublisher.buildCorrelationHeaders(null, null, EVENT_ID));
         assertThat(header).isEqualTo(EVENT_ID.toString());
     }
 

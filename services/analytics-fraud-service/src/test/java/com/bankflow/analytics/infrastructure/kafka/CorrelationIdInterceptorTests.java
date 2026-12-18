@@ -56,6 +56,18 @@ class CorrelationIdInterceptorTests {
     }
 
     @Test
+    void unEnteteInvalideEstIgnore() {
+        var record =
+                new ConsumerRecord<Object, Object>("bank.transactions", 0, 0L, "cle", "valeur");
+        record.headers()
+                .add(CorrelationIdInterceptor.HEADER, "faux\nlog".getBytes(StandardCharsets.UTF_8));
+
+        interceptor.intercept(record, null);
+
+        assertThat(MDC.get(CorrelationIdInterceptor.MDC_KEY)).isNull();
+    }
+
+    @Test
     void lEnteteDuMessageNEstPasReecrit() {
         var record =
                 new ConsumerRecord<Object, Object>("bank.transactions", 0, 0L, "cle", "valeur");

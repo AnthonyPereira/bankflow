@@ -1,5 +1,6 @@
 package com.bankflow.analytics.infrastructure.kafka;
 
+import com.bankflow.analytics.infrastructure.web.CorrelationIdFilter;
 import java.nio.charset.StandardCharsets;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -26,7 +27,7 @@ class CorrelationIdInterceptor implements RecordInterceptor<Object, Object> {
         var header = record.headers().lastHeader(HEADER);
         if (header != null) {
             var value = new String(header.value(), StandardCharsets.UTF_8);
-            if (!value.isBlank()) {
+            if (CorrelationIdFilter.VALID_ID.matcher(value).matches()) {
                 MDC.put(MDC_KEY, value);
             }
         }

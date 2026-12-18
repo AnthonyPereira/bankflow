@@ -8,8 +8,7 @@ import java.util.UUID;
 /**
  * Dépassement d'une règle fenêtrée détecté par la topologie Kafka Streams (BF-022). {@code
  * detectedAt} vient de l'événement, jamais de l'horloge. {@code dedupWindow} borne la déduplication
- * : une seule alerte par client, règle et tranche de cette durée, alignée sur l'heure de
- * l'événement.
+ * : une seule alerte par client et règle à moins de cette durée d'une autre.
  */
 public record FraudDetection(
         UUID customerId,
@@ -23,7 +22,7 @@ public record FraudDetection(
      * Identifiant déterministe de l'alerte : un rejeu de la même tranche produit le même
      * identifiant, donc aucun doublon en base.
      */
-    public UUID alertId() {
+    public UUID computeAlertId() {
         long bucket = detectedAt.toEpochMilli() / dedupWindow.toMillis();
         var key = customerId + "|" + ruleCode + "|" + bucket;
         return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));

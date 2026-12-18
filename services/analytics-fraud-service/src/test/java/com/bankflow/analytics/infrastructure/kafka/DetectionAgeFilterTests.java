@@ -34,7 +34,7 @@ class DetectionAgeFilterTests {
 
     @Test
     void recentDetectionIsRecorded() {
-        filter.accept(detectedAt(NOW.minus(Duration.ofMinutes(30))));
+        filter.test(detectedAt(NOW.minus(Duration.ofMinutes(30))));
 
         assertThat(recorded).hasSize(1);
         assertThat(registry.find("bankflow.fraud.detections.skipped").counter().count()).isZero();
@@ -42,8 +42,8 @@ class DetectionAgeFilterTests {
 
     @Test
     void oldDetectionIsSkippedAndCounted() {
-        filter.accept(detectedAt(NOW.minus(Duration.ofHours(2))));
-        filter.accept(detectedAt(NOW.minus(Duration.ofDays(20))));
+        filter.test(detectedAt(NOW.minus(Duration.ofHours(2))));
+        filter.test(detectedAt(NOW.minus(Duration.ofDays(20))));
 
         assertThat(recorded).isEmpty();
         assertThat(

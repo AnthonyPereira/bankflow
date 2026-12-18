@@ -16,6 +16,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
@@ -116,6 +117,7 @@ public abstract class ResilienceTestSupport {
             int port)
             throws Exception {
         var requete = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + chemin));
+        requete.timeout(Duration.ofSeconds(30));
         requete.header("Authorization", "Bearer " + jeton);
         if (corps != null && !entetes.containsKey("Content-Type")) {
             requete.header("Content-Type", "application/json");

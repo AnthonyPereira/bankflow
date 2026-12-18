@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.bankflow.banking.ResilienceTestSupport;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,6 +30,7 @@ import org.testcontainers.utility.DockerImageName;
  * marqué PUBLISHED. Conteneurs propres à cette classe, jamais ceux partagés.
  */
 @Tag("resilience")
+@Timeout(value = 3, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -101,7 +104,7 @@ class BankingKafkaPauseResilienceIntegrationTests extends ResilienceTestSupport 
     private UUID idEvenementDepot(UUID accountId) {
         return jdbc.queryForObject(
                 "SELECT id FROM outbox_events WHERE event_type = 'DepositCompleted'"
-                        + " AND aggregate_id = ?::uuid",
+                        + " AND message_key = ?",
                 UUID.class,
                 accountId.toString());
     }

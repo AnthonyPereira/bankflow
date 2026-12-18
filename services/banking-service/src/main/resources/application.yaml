@@ -8,6 +8,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/banking_db}
     username: ${DB_USERNAME:banking_user}
     password: ${DB_PASSWORD:change-me}
+    hikari:
+      data-source-properties:
+        # En secondes. Sans délai, une base qui ne répond plus bloque les requêtes indéfiniment
+        socketTimeout: 30
   mvc:
     problemdetails:
       enabled: true
@@ -56,6 +60,11 @@ server:
   forward-headers-strategy: framework
 
 management:
+  metrics:
+    distribution:
+      # Seaux nécessaires au panneau de latence p50/p95/p99 de Grafana
+      percentiles-histogram:
+        "[http.server.requests]": true
   endpoints:
     web:
       exposure:
@@ -63,6 +72,8 @@ management:
   endpoint:
     health:
       show-details: never
+      # Statut par composant, sans détail : sans cela /actuator/health/kafka répond 404
+      show-components: always
       probes:
         enabled: true
       group:

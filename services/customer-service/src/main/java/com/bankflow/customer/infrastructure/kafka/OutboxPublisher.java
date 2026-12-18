@@ -140,7 +140,7 @@ public class OutboxPublisher {
             }
             try {
                 var record = new ProducerRecord<>(event.topic(), event.key(), json);
-                correlationHeaders(event).forEach(record.headers()::add);
+                buildCorrelationHeaders(event).forEach(record.headers()::add);
                 kafkaTemplate.send(record).get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
             } catch (InterruptedException exception) {
                 // Arrêt du service : la tentative ne compte pas
@@ -162,11 +162,11 @@ public class OutboxPublisher {
     }
 
     /**
-     * En-tête {@code correlationId} du message : la valeur du MDC si présente, sinon celle
-     * conservée à l'écriture de l'outbox (requête d'origine), sinon l'identifiant de l'événement.
+     * En-tête {@code correlationId} du message : la valeur conservée à l'écriture de l'outbox
+     * (requête d'origine) si présente, sinon celle du MDC, sinon l'identifiant de l'événement.
      */
-    static List<Header> correlationHeaders(String mdcValue, String storedId, UUID eventId) {
-        var value = mdcValue != null && !mdcValue.isBlank() ? mdcValue : storedId;
+    static List<Header> buildCorrelationHeaders(String mdcValue, String storedId, UUID eventId) {
+        var value = storedId != null && !storedId.isBlank() ? storedId : mdcValue;
         if (value == null || value.isBlank()) {
             value = eventId.toString();
         }
@@ -174,8 +174,9 @@ public class OutboxPublisher {
                 new RecordHeader(CORRELATION_ID_HEADER, value.getBytes(StandardCharsets.UTF_8)));
     }
 
-    private List<Header> correlationHeaders(Pending event) {
-        return correlationHeaders(MDC.get(MDC_CORRELATION_ID), event.correlationId(), event.id());
+    private List<Header> buildCorrelationHeaders(Pending event) {
+        return buildCorrelationHeaders(
+                MDC.get(MDC_CORRELATION_ID), event.correlationId(), event.id());
     }
 
     private String buildEnvelope(Pending event) {

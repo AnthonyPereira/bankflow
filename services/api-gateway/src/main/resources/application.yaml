@@ -76,6 +76,11 @@ server:
   forward-headers-strategy: native
 
 management:
+  metrics:
+    distribution:
+      # Seaux nécessaires au panneau de latence p50/p95/p99 de Grafana
+      percentiles-histogram:
+        "[http.server.requests]": true
   endpoints:
     web:
       exposure:

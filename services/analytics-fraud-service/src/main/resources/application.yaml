@@ -65,8 +65,9 @@ bankflow:
       # Retard toléré sur le temps de flux : une opération plus ancienne est ignorée ;
       # 10 minutes pour absorber une panne de Kafka ou de la base (ADR-011)
       grace: 10m
-      # Détections plus anciennes ignorées sans alerte (rejeu de l'historique par un nouveau groupe)
-      max-detection-age: 1h
+      # Détections plus anciennes ignorées sans alerte (rejeu de l'historique par un nouveau groupe) ;
+      # 24 h pour ne pas perdre le retard accumulé pendant un arrêt du serveur
+      max-detection-age: 24h
     rapid-succession:
       # Au moins 5 opérations du même client dans les 2 minutes (BF-015-02)
       count: 5
@@ -94,6 +95,11 @@ bankflow:
     purge-cron: "0 45 3 * * *"
 
 management:
+  metrics:
+    distribution:
+      # Seaux nécessaires au panneau de latence p50/p95/p99 de Grafana
+      percentiles-histogram:
+        "[http.server.requests]": true
   endpoints:
     web:
       exposure:
@@ -101,6 +107,8 @@ management:
   endpoint:
     health:
       show-details: never
+      # Statut par composant, sans détail : sans cela /actuator/health/kafka répond 404
+      show-components: always
       probes:
         enabled: true
       group:

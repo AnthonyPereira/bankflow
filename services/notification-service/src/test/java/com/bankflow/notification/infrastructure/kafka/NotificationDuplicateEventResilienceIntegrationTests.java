@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.notification.ResilienceTestSupport;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -19,6 +21,7 @@ import org.testcontainers.utility.DockerImageName;
  * seule notification. Conteneurs propres à cette classe, jamais ceux partagés.
  */
 @Tag("resilience")
+@Timeout(value = 3, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @Testcontainers
 class NotificationDuplicateEventResilienceIntegrationTests extends ResilienceTestSupport {
 

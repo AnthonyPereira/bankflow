@@ -2,57 +2,45 @@ package com.bankflow.analytics.infrastructure.kafka;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
+import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
  * Jauges de l'outbox pour Prometheus : nombre de lignes en attente ({@code PENDING}) et en échec
- * définitif ({@code FAILED}). Les comptes sont recalculés en base au plus souvent toutes les quinze
- * secondes : la valeur est mise en cache pour ne pas interroger la base à chaque scrape.
+ * définitif ({@code FAILED}). Les comptes sont rafraîchis toutes les 10 secondes : un scrape
+ * n'interroge jamais la base.
  */
 @Component
 class OutboxMetrics {
 
-    private static final Duration CACHE_TTL = Duration.ofSeconds(15);
-
     private final JdbcTemplate jdbc;
-    private final Clock clock;
-    private volatile Instant refreshedAt;
-    private volatile long pending;
-    private volatile long failed;
+    private final AtomicLong pending = new AtomicLong();
+    private final AtomicLong failed = new AtomicLong();
 
-    OutboxMetrics(MeterRegistry registry, JdbcTemplate jdbc, Clock clock) {
+    OutboxMetrics(MeterRegistry registry, JdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.clock = clock;
-        Gauge.builder("bankflow.outbox.pending", this, OutboxMetrics::pendingValue)
+        Gauge.builder("bankflow.outbox.pending", this, OutboxMetrics::getPendingCount)
                 .description("Événements de l'outbox en attente de publication")
                 .register(registry);
-        Gauge.builder("bankflow.outbox.failed", this, OutboxMetrics::failedValue)
+        Gauge.builder("bankflow.outbox.failed", this, OutboxMetrics::getFailedCount)
                 .description("Événements de l'outbox en échec définitif")
                 .register(registry);
     }
 
-    private double pendingValue() {
-        refreshIfNeeded();
-        return pending;
+    @Scheduled(fixedDelayString = "10s")
+    void refreshCounts() {
+        pending.set(count("PENDING"));
+        failed.set(count("FAILED"));
     }
 
-    private double failedValue() {
-        refreshIfNeeded();
-        return failed;
+    long getPendingCount() {
+        return pending.get();
     }
 
-    private synchronized void refreshIfNeeded() {
-        var now = Instant.now(clock);
-        if (refreshedAt != null && refreshedAt.plus(CACHE_TTL).isAfter(now)) {
-            return;
-        }
-        pending = count("PENDING");
-        failed = count("FAILED");
-        refreshedAt = now;
+    long getFailedCount() {
+        return failed.get();
     }
 
     private long count(String status) {

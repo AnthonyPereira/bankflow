@@ -6,9 +6,11 @@ import com.bankflow.banking.ResilienceTestSupport;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,10 +31,14 @@ import org.testcontainers.utility.DockerImageName;
  * corrompue. Conteneurs propres à cette classe, jamais ceux partagés.
  */
 @Tag("resilience")
+@Timeout(value = 3, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @Testcontainers
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.datasource.hikari.connection-timeout=5000")
+        properties = {
+            "spring.datasource.hikari.connection-timeout=5000",
+            "spring.datasource.hikari.data-source-properties.socketTimeout=5"
+        })
 @ActiveProfiles("test")
 class BankingPostgresPauseResilienceIntegrationTests extends ResilienceTestSupport {
 
@@ -147,7 +153,7 @@ class BankingPostgresPauseResilienceIntegrationTests extends ResilienceTestSuppo
         var statuts =
                 jdbc.queryForList(
                         "SELECT status FROM outbox_events WHERE event_type = 'DepositCompleted'"
-                                + " AND aggregate_id = ?::uuid",
+                                + " AND message_key = ?",
                         String.class,
                         accountId.toString());
         return !statuts.isEmpty() && "PUBLISHED".equals(statuts.getFirst());
