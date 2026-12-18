@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,7 +17,7 @@ import org.slf4j.LoggerFactory;
  * sans ce filtre, de vieilles opérations créeraient des alertes. Les rejets sont comptés et
  * journalisés de façon agrégée (une ligne par minute au plus).
  */
-class DetectionAgeFilter implements Consumer<FraudDetection> {
+class DetectionAgeFilter implements Predicate<FraudDetection> {
 
     private static final Logger log = LoggerFactory.getLogger(DetectionAgeFilter.class);
     private static final long LOG_INTERVAL_MILLIS = 60_000L;
@@ -44,7 +45,7 @@ class DetectionAgeFilter implements Consumer<FraudDetection> {
     }
 
     @Override
-    public void accept(FraudDetection detection) {
+    public boolean test(FraudDetection detection) {
         var now = clock.millis();
         if (detection.detectedAt().toEpochMilli() < now - maxAge.toMillis()) {
             skipped.increment();
@@ -56,8 +57,9 @@ class DetectionAgeFilter implements Consumer<FraudDetection> {
                         pending.getAndSet(0),
                         maxAge);
             }
-            return;
+            return false;
         }
         delegate.accept(detection);
+        return true;
     }
 }

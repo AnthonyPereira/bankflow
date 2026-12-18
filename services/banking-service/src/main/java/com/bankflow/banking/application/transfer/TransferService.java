@@ -49,7 +49,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @EnableConfigurationProperties(TransfersProperties.class)
 public class TransferService {
 
-    static final String MDC_TRANSACTION_ID = "transactionId";
+    static final String MDC_PROCESSING_ID = "processingId";
     private final AccountAccess access;
     private final AccountRepository accounts;
     private final CustomerRefRepository customerRefs;
@@ -92,11 +92,11 @@ public class TransferService {
             BigDecimal amount,
             String description) {
         // Identifiant de corrélation du traitement, indépendant de l'identifiant du virement
-        MDC.put(MDC_TRANSACTION_ID, UUID.randomUUID().toString());
+        MDC.put(MDC_PROCESSING_ID, UUID.randomUUID().toString());
         try {
             return doCreateTransfer(actor, sourceAccountId, destinationIban, amount, description);
         } finally {
-            MDC.remove(MDC_TRANSACTION_ID);
+            MDC.remove(MDC_PROCESSING_ID);
         }
     }
 

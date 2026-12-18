@@ -17,13 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Dépôts et retraits. Le compte est verrouillé, son solde et les écritures sont écrits dans la même
- * transaction : le solde ne devient jamais négatif, même sous charge. Le {@code transactionId} est
+ * transaction : le solde ne devient jamais négatif, même sous charge. Le {@code processingId} est
  * placé dans le MDC pendant le traitement pour suivre l'opération dans les logs (BF-020-07).
  */
 @Service
 public class OperationService {
 
-    static final String MDC_TRANSACTION_ID = "transactionId";
+    static final String MDC_PROCESSING_ID = "processingId";
     private final OperationGuard guard;
     private final AccountRepository accounts;
     private final LedgerWriter ledgerWriter;
@@ -62,11 +62,11 @@ public class OperationService {
             String description,
             TransactionType type) {
         // Identifiant de corrélation du traitement, indépendant de l'identifiant de l'écriture
-        MDC.put(MDC_TRANSACTION_ID, UUID.randomUUID().toString());
+        MDC.put(MDC_PROCESSING_ID, UUID.randomUUID().toString());
         try {
             return doApply(actor, accountId, amount, description, type);
         } finally {
-            MDC.remove(MDC_TRANSACTION_ID);
+            MDC.remove(MDC_PROCESSING_ID);
         }
     }
 

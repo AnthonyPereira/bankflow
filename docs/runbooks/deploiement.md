@@ -138,6 +138,32 @@ La matrice de `deploy.yml` publie aussi l'image `analytics-fraud-service` : l'im
 
 Ne modifiez pas `~/apps/bankflow/docker-compose.yml` sur le serveur : il est remplacé à chaque déploiement. Seul `.env` y est conservé.
 
+## Retour arrière de la 0.5.0
+
+La migration `V7__suppression_customer_operations.sql` de l'Analytics Service supprime la table `customer_operations`, encore utilisée par la `0.4.0` (règles de fraude fenêtrées). Un retour arrière simple vers la `0.4.0` ferait donc échouer le service, et les statistiques partiraient en DLT. Avant de revenir à la `0.4.0`, recréer d'abord la table sur le serveur avec le SQL de sa migration d'origine (`services/analytics-fraud-service/src/main/resources/db/migration/V4__customer_operations.sql`) :
+
+```sql
+CREATE TABLE customer_operations (
+    operation_id  UUID           PRIMARY KEY,
+    customer_id   UUID           NOT NULL,
+    kind          VARCHAR(16)    NOT NULL,
+    amount        NUMERIC(19,4)  NOT NULL,
+    currency      VARCHAR(3)     NOT NULL,
+    occurred_at   TIMESTAMPTZ    NOT NULL,
+    CONSTRAINT ck_customer_operations_kind CHECK (kind IN ('DEPOSIT', 'WITHDRAWAL', 'TRANSFER_OUT'))
+);
+CREATE INDEX ix_customer_operations_customer ON customer_operations (customer_id, occurred_at);
+```
+
+Enregistrer ce SQL dans `customer_operations.sql`, puis l'exécuter dans `analytics_db` avec le compte du service, pour qu'il soit propriétaire de la table :
+
+```bash
+cd ~/apps/bankflow
+docker compose -p bankflow exec -T postgres psql -U analytics_user -d analytics_db < customer_operations.sql
+```
+
+La table repart vide : elle est alimentée par la consommation des événements Kafka (`bank.transactions`, `bank.transfers`), et Flyway de la `0.4.0` la trouve existante sans réexécuter `V4`. Ne pas recréer la colonne `demo` de `customer_contacts` (ligne finale de `V4`) : elle n'a jamais été supprimée. Une fois la table recréée, suivre la [procédure générale de retour arrière](#retour-arrière).
+
 ## Retour arrière
 
 Dans `deploy-platform` → Actions → Déploiement → Run workflow, indiquer `bankflow` et le SHA complet de la dernière version saine. Cette version reste en ligne jusqu'à la prochaine publication réussie de `main` : corrigez ensuite le problème avec un hotfix selon `CONTRIBUTING.md`, dont la fusion remettra la mise en ligne automatique en route. Pour revenir tout de suite à la dernière version publiée, relancer le même workflow avec `version` vide.

@@ -25,6 +25,7 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 
 - L'image `analytics-fraud-service` utilise désormais un état local Kafka Streams ; sa consommation mémoire est à mesurer après mise en ligne.
 - Prometheus et Grafana ne sont pas encore au compose de production (BF-023-21).
+- Le retour à la `0.4.0` demande de recréer d'abord la table `customer_operations`, supprimée par la migration `V7` de l'Analytics Service : voir la section « Retour arrière de la 0.5.0 » du [runbook de déploiement](docs/runbooks/deploiement.md).
 
 ## [0.4.0] — 2026-12-17
 

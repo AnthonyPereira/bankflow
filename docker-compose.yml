@@ -266,7 +266,7 @@ services:
       DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?à définir dans .env}
 
   prometheus:
-    image: prom/prometheus:v3.5.0
+    image: prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
     container_name: bankflow-prometheus
     restart: unless-stopped
     profiles: ["monitoring"]
@@ -276,6 +276,9 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=3d
+      - --query.timeout=10s
+      - --query.max-samples=5000000
+      - --query.max-concurrency=4
     volumes:
       - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -287,7 +290,7 @@ services:
       - "127.0.0.1:9090:9090"
 
   grafana:
-    image: grafana/grafana:12.1.0
+    image: grafana/grafana:12.1.0@sha256:6ac590e7cabc2fbe8d7b8fc1ce9c9f0582177b334e0df9c927ebd9670469440f
     # Contrôle ici et non par ${...:?} : Compose interpole tout le fichier, même hors du profil
     entrypoint:
       - /bin/sh
@@ -311,6 +314,8 @@ services:
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_SNAPSHOTS_ENABLED: "false"
+      GF_SERVER_DOMAIN: ${GRAFANA_DOMAIN:-localhost}
       GF_USERS_DEFAULT_THEME: light
     volumes:
       - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro

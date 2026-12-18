@@ -57,7 +57,7 @@ même opération, d'un service à l'autre et jusqu'aux traitements Kafka :
 puis le chercher dans les logs JSON des six services :
 
 ```bash
-grep '"correlationId":"<id>"' services/<service>/logs/*.log
+docker compose logs <service> | grep <id>
 ```
 
 Une panne remontée par un client peut ainsi être suivie de la Gateway jusqu'au consommateur Kafka
@@ -119,15 +119,24 @@ Uniquement des métriques techniques agrégées : aucune donnée par client.
 - **Lecture seule publique** : la connexion anonyme est activée avec le rôle
   `Viewer`, le formulaire de connexion et l'authentification basic de l'API
   sont désactivés, et l'édition est interdite. Explore et l'alerting sont désactivés.
+- **Un rôle Viewer anonyme n'est pas une sandbox** : via l'API Grafana, un
+  visiteur anonyme peut envoyer n'importe quelle requête PromQL et interroger
+  toutes les métriques de Prometheus, pas seulement les dashboards. Avant
+  toute exposition publique, il faut limiter le débit au niveau du proxy
+  (rate limiting) et maintenir Grafana à jour.
 - Le contenu exposé se limite aux métriques techniques agrégées listées
   ci-dessus : **rien de sensible**. Si une métrique métier nominative venait à
   être ajoutée, elle ne doit pas être exposée sur ce Grafana public.
-- Le mot de passe admin sert uniquement pour les tâches d'administration ; il
-  vient du `.env` (`GRAFANA_ADMIN_PASSWORD`, valeur d'exemple dans
-  `.env.example`). Le compose n'a **aucune valeur par défaut** : sans
-  variable, `docker compose` refuse de démarrer. En production, le mot de
-  passe vient du `.env` du serveur, jamais d'une valeur par défaut ni du
-  dépôt (public). Le compte admin n'est jamais distribué.
+- Le mot de passe admin ne permet pas de se connecter : le formulaire de
+  connexion (`GF_AUTH_DISABLE_LOGIN_FORM: "true"`) et l'authentification basic
+  (`GF_AUTH_BASIC_ENABLED: "false"`) sont désactivés dans `docker-compose.yml`.
+  L'utilisateur admin ne peut donc pas ouvrir de session, même avec
+  `GRAFANA_ADMIN_PASSWORD`. La variable sert de mot de passe initial si ces
+  réglages sont un jour réactivés ; elle vient du `.env` (`GRAFANA_ADMIN_PASSWORD`,
+  valeur d'exemple dans `.env.example`). Le compose n'a **aucune valeur par
+  défaut** : sans variable, le script d'entrypoint refuse de démarrer le
+  conteneur. En production, le mot de passe vient du `.env` du serveur, jamais
+  d'une valeur par défaut ni du dépôt (public). Le compte admin n'est jamais distribué.
 - Aucun port n'est publié au-delà de `127.0.0.1`.
 
 ## Kafka Streams (règles de fraude, BF-022)

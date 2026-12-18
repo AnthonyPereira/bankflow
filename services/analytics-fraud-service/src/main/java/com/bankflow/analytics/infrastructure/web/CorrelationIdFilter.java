@@ -26,7 +26,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     static final String MDC_KEY = "correlationId";
 
     // Une valeur libre pourrait injecter de fausses lignes dans les logs
-    private static final Pattern VALID_ID = Pattern.compile("[A-Za-z0-9-]{1,64}");
+    public static final Pattern VALID_ID = Pattern.compile("[A-Za-z0-9-]{1,64}");
 
     @Override
     protected void doFilterInternal(

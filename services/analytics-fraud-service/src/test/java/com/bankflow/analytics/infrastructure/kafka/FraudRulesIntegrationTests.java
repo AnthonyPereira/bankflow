@@ -3,9 +3,13 @@ package com.bankflow.analytics.infrastructure.kafka;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.analytics.AnalyticsTestSupport;
+import com.bankflow.analytics.application.fraud.FraudDetectionRecorder;
+import com.bankflow.analytics.application.fraud.model.FraudDetection;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Règles de fraude fenêtrées (BF-022) de bout en bout : la topologie Kafka Streams crée une alerte
@@ -13,6 +17,8 @@ import org.junit.jupiter.api.Test;
  * ne duplique rien. Les cas de calcul détaillés sont dans {@code FraudStreamsTopologyTests}.
  */
 class FraudRulesIntegrationTests extends AnalyticsTestSupport {
+
+    @Autowired private FraudDetectionRecorder recorder;
 
     @Test
     void cinqOperationsEnDeuxMinutesDeclenchentUneSeuleAlerteRapidSuccession() throws Exception {
@@ -88,6 +94,35 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
 
         awaitTrue(() -> countAlerts(customerId, "RAPID_SUCCESSION") == 1);
         assertThat(countAlerts(customerId, "RAPID_SUCCESSION")).isEqualTo(1);
+    }
+
+    @Test
+    void uneAlerteExistanteAMoinsDUneFenetreNEstPasDoublee() {
+        var customerId = UUID.randomUUID();
+        // Alerte de la 0.4.0 : identifiant aléatoire
+        recorder.record(createDetection(customerId, T1));
+        jdbc.update(
+                "UPDATE fraud_alerts SET id = ? WHERE customer_id = ?",
+                UUID.randomUUID(),
+                customerId);
+
+        recorder.record(createDetection(customerId, T1.plusSeconds(3600)));
+
+        assertThat(countAlerts(customerId, "CUMULATIVE_AMOUNT")).isEqualTo(1);
+        assertThat(countOutboxFraudAlerts(customerId)).isEqualTo(1);
+
+        recorder.record(createDetection(customerId, T1.plus(Duration.ofHours(25))));
+        assertThat(countAlerts(customerId, "CUMULATIVE_AMOUNT")).isEqualTo(2);
+    }
+
+    private static FraudDetection createDetection(UUID customerId, Instant detectedAt) {
+        return new FraudDetection(
+                customerId,
+                "CUMULATIVE_AMOUNT",
+                "HIGH",
+                "Cumul supérieur au plafond",
+                detectedAt,
+                Duration.ofHours(24));
     }
 
     private int countAlerts(UUID customerId, String ruleCode) {

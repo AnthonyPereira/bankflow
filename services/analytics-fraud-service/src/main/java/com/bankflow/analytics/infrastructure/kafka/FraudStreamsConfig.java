@@ -25,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 class FraudStreamsConfig {
 
     @Bean
-    FraudStreamsTopology fraudStreamsTopology(
+    FraudStreamsTopology createFraudStreamsTopology(
             StreamsBuilder builder,
             FraudProperties properties,
             ObjectMapper objectMapper,
@@ -35,7 +35,12 @@ class FraudStreamsConfig {
             @Value("${bankflow.fraud.streams.max-detection-age:24h}") Duration maxDetectionAge,
             Clock clock,
             MeterRegistry registry) {
-        var sink = new DetectionAgeFilter(recorder::record, maxDetectionAge, clock, registry);
+        var sink =
+                new DetectionAgeFilter(
+                        new RetryingDetectionSink(recorder::record),
+                        maxDetectionAge,
+                        clock,
+                        registry);
         var topology =
                 new FraudStreamsTopology(
                         properties, objectMapper, sink, inMemoryState, grace, registry);
@@ -44,19 +49,26 @@ class FraudStreamsConfig {
     }
 
     @Bean
-    StreamsStateMonitor streamsStateMonitor(MeterRegistry registry) {
+    StreamsStateMonitor createStreamsStateMonitor(MeterRegistry registry) {
         return new StreamsStateMonitor(registry);
     }
 
     /**
      * Un thread Streams en échec est remplacé au lieu d'arrêter l'application ; les transitions
-     * d'état sont journalisées et suivies par la jauge et l'indicateur de santé.
+     * d'état sont journalisées et suivies par la jauge et l'indicateur de santé. Les remplacements
+     * sont comptés.
      */
     @Bean
-    StreamsBuilderFactoryBeanConfigurer streamsFailureConfigurer(StreamsStateMonitor monitor) {
+    StreamsBuilderFactoryBeanConfigurer configureStreamsFailureHandling(
+            StreamsStateMonitor monitor, MeterRegistry registry) {
+        var replacements = registry.counter("bankflow.streams.thread.replacements");
         return factory -> {
-            factory.setStreamsUncaughtExceptionHandler(
-                    exception -> StreamThreadExceptionResponse.REPLACE_THREAD);
+            factory.setStreamsUncaughtExceptionHandler(exception -> {
+                replacements.increment();
+                return StreamThreadExceptionResponse.REPLACE_THREAD;
+            });
+            // Sans départ explicite, un redémarrage attend l'expiration de l'ancien membre (45 s)
+            factory.setLeaveGroupOnClose(true);
             factory.setStateListener(monitor);
         };
     }
