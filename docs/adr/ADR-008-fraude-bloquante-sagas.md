@@ -82,3 +82,5 @@ Le virement ordinaire, sous le seuil, reste une transaction locale **sans saga**
 - La notion de solde disponible apparaît : l'API des comptes et l'écran doivent montrer le solde comptable et le montant retenu.
 - Sans délai limite, des fonds peuvent rester retenus longtemps chez un vrai client si personne ne décide.
 - Deux services de plus participent à un virement suspect : leur indisponibilité retarde la décision, sans perte grâce à l'outbox et à l'idempotence (BF-011, BF-013).
+
+> **Mise à jour (BF-022, 2026-12-18)** : les règles fenêtrées RAPID_SUCCESSION et CUMULATIVE_AMOUNT sont évaluées par une topologie Kafka Streams, voir [ADR-011](ADR-011-kafka-streams-regles-fenetrees.md).

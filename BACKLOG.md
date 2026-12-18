@@ -628,12 +628,12 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** traitement de flux en temps réel.
 
 ### Tâches
-- [ ] BF-022-01 — Introduire Kafka Streams dans l'Analytics & Fraud Service
-- [ ] BF-022-02 — Réécrire la règle `RAPID_SUCCESSION` (elle remplace la version classique ; `HIGH_AMOUNT` reste une règle classique) avec des fenêtres temporelles (windowed count par client)
-- [ ] BF-022-03 — Réécrire la règle `CUMULATIVE_AMOUNT` avec une agrégation fenêtrée
+- [x] BF-022-01 — Introduire Kafka Streams dans l'Analytics & Fraud Service
+- [x] BF-022-02 — Réécrire la règle `RAPID_SUCCESSION` (elle remplace la version classique ; `HIGH_AMOUNT` reste une règle classique) avec des fenêtres temporelles (windowed count par client)
+- [x] BF-022-03 — Réécrire la règle `CUMULATIVE_AMOUNT` avec une agrégation fenêtrée
 - [ ] BF-022-04 — (Optionnel) Calculer des statistiques temps réel via KTable et state stores
-- [ ] BF-022-05 — Utiliser `TopologyTestDriver` pour les tests
-- [ ] BF-022-06 — Comparer avec l'approche consumer classique (documentation)
+- [x] BF-022-05 — Utiliser `TopologyTestDriver` pour les tests
+- [x] BF-022-06 — Comparer avec l'approche consumer classique (documentation)
 
 ### Critères de validation
 - [ ] Au moins une règle de fraude fonctionne via Kafka Streams et est testée

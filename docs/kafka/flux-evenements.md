@@ -48,33 +48,37 @@ flowchart LR
         direction TB
         CONSB["BankingStatisticsConsumer<br/>group analytics-fraud-service"]
         STATS[("daily_statistics")]
-        OPS[("customer_operations")]
-        RULES["FraudRuleEngine<br/>RAPID_SUCCESSION, CUMULATIVE_AMOUNT"]
+        RULES["Topologie Kafka Streams<br/>analytics-fraud-streams<br/>RAPID_SUCCESSION, CUMULATIVE_AMOUNT"]
+        REC["FraudDetectionRecorder<br/>alerte + outbox, même transaction"]
         CONSB --> STATS
-        CONSB --> OPS
-        OPS --> RULES
+        RULES --> REC
     end
 
     PUBB[("bank.transactions · bank.transfers<br/>clés : accountId")]
     PUBB --> CONSB
-    RULES -- "FraudAlertDetected" --> TFA[("bank.fraud-alerts<br/>clé : customerId")]
+    PUBB --> RULES
+    REC -- "FraudAlertDetected" --> TFA[("bank.fraud-alerts<br/>clé : customerId")]
 
     UNUSED[("bank.accounts<br/>créé, pas encore utilisé")]
 ```
 
 ## Détection de fraude fenêtrée (BF-015)
 
-En plus de la revue des virements au-dessus du seuil (ci-dessus), l'Analytics &amp; Fraud Service applique des règles fenêtrées aux opérations déjà consommées sur `bank.transactions` et `bank.transfers`. Chaque événement décode une opération par client (dépôt, retrait ou virement émis) écrite dans `customer_operations` dans la même transaction que l'agrégation des statistiques : le consommateur et l'idempotence sur `eventId` restent uniques.
+En plus de la revue des virements au-dessus du seuil (ci-dessus), l'Analytics &amp; Fraud Service applique des règles fenêtrées aux opérations de `bank.transactions` et `bank.transfers`. Depuis BF-022 ([ADR-011](../adr/ADR-011-kafka-streams-regles-fenetrees.md)), une topologie Kafka Streams (`application.id` `analytics-fraud-streams`) les évalue en temps d'événement (`occurredAt`) ; l'historique `customer_operations` n'existe plus.
 
 ```mermaid
 flowchart LR
-    K1[("bank.transactions<br/>bank.transfers")] --> C["BankingStatisticsConsumer"]
-    C --> S["StatisticsService<br/>daily_statistics + customer_operations<br/>même transaction"]
-    S --> E["FraudRuleEngine"]
-    E --> A[("fraud_alerts<br/>au plus une alerte par<br/>client et règle par fenêtre")]
-    E --> O["OutboxPublisher"]
+    K1[("bank.transactions<br/>bank.transfers")] --> T["Topologie Kafka Streams<br/>fenêtres glissantes par client<br/>déduplication par eventId"]
+    K1 --> C["BankingStatisticsConsumer<br/>daily_statistics"]
+    T --> R["FraudDetectionRecorder<br/>alerte + outbox, même transaction"]
+    R --> A[("fraud_alerts<br/>une alerte par client,<br/>règle et tranche")]
+    R --> O["OutboxPublisher"]
     O --> K2[("bank.fraud-alerts")]
 ```
+
+- Les opérations comptées sont les dépôts, retraits et virements émis (`TRANSFER_OUT`) ; `OperationCompensated` n'est pas compté. Un message illisible est ignoré avec un journal sans valeur.
+- L'identifiant d'alerte est déterministe : un rejeu n'insère rien de plus (`ON CONFLICT DO NOTHING`).
+- Le state store est persistant (`FRAUD_STREAMS_STATE_DIR`), en mémoire dans le profil `test`.
 
 - **RAPID_SUCCESSION** (sévérité MEDIUM) : au moins 5 opérations du même client dans les 2 minutes.
 - **CUMULATIVE_AMOUNT** (sévérité HIGH) : somme des retraits et virements émis en EUR du même client supérieure à 10 000 sur 24 h.
@@ -86,7 +90,7 @@ flowchart LR
 
 Quand un conseiller annule un dépôt ou un retrait (écriture inverse), le Banking Service publie `OperationCompensated` v1 sur `bank.transactions` par l'outbox, dans la même transaction que l'écriture de compensation (contrat [OperationCompensated.v1.json](../../contracts/events/OperationCompensated.v1.json)). La clé de message est l'`accountId`, la même que `DepositCompleted` ou `WithdrawalCompleted` : l'ordre par compte est conservé. Le payload porte `originalOccurredAt`, le moment de l'opération annulée, car la déduction porte sur son jour et non sur celui de la compensation.
 
-- **Analytics & Fraud Service** : déduit le montant et une opération de `daily_statistics`, sur le jour de `originalOccurredAt` (même conversion Europe/Paris que l'existant), idempotent sur `eventId`, sans jamais passer sous zéro. La déduction n'écrit rien dans `customer_operations` : elle n'alimente pas l'historique des règles de fraude.
+- **Analytics & Fraud Service** : déduit le montant et une opération de `daily_statistics`, sur le jour de `originalOccurredAt` (même conversion Europe/Paris que l'existant), idempotent sur `eventId`, sans jamais passer sous zéro. La déduction n'alimente pas les règles de fraude fenêtrées, qui ne comptent que les opérations.
 - **Notification Service** : ignore le type sans créer de notification et sans le renvoyer en DLT.
 
 ## Saga de virement contrôlé (ADR-008)

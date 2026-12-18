@@ -2,18 +2,16 @@ package com.bankflow.analytics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bankflow.analytics.application.fraud.FraudRuleEngine;
+import com.bankflow.analytics.application.fraud.FraudDetectionRecorder;
 import com.bankflow.analytics.application.fraud.TransferReviewService;
-import com.bankflow.analytics.application.fraud.model.CustomerOperation;
+import com.bankflow.analytics.application.fraud.model.FraudDetection;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Le point Prometheus est public et expose les compteurs de fraude à noms figés, consommés par les
@@ -22,9 +20,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @AutoConfigureMetrics
 class MetricsIntegrationTests extends AnalyticsApiTestSupport {
 
-    @Autowired private FraudRuleEngine ruleEngine;
+    @Autowired private FraudDetectionRecorder recorder;
     @Autowired private TransferReviewService transferReviews;
-    @Autowired private PlatformTransactionManager transactionManager;
 
     @Test
     void prometheusEstPublicEtExposeLesMetriquesJvm() throws Exception {
@@ -61,17 +58,14 @@ class MetricsIntegrationTests extends AnalyticsApiTestSupport {
     void uneAlerteCumulativeAmountEstCompteeAvecSaRegle() throws Exception {
         var customerId = UUID.randomUUID();
 
-        new TransactionTemplate(transactionManager)
-                .executeWithoutResult(status ->
-                        ruleEngine.evaluate(
-                                List.of(
-                                        new CustomerOperation(
-                                                UUID.randomUUID(),
-                                                customerId,
-                                                "WITHDRAWAL",
-                                                new BigDecimal("10000.01"),
-                                                "EUR",
-                                                Instant.now()))));
+        recorder.record(
+                new FraudDetection(
+                        customerId,
+                        "CUMULATIVE_AMOUNT",
+                        "HIGH",
+                        "Cumul supérieur au plafond",
+                        Instant.now(),
+                        Duration.ofHours(24)));
 
         assertThat(prometheus())
                 .contains("bankflow_fraud_alerts_total{rule=\"CUMULATIVE_AMOUNT\"}");
