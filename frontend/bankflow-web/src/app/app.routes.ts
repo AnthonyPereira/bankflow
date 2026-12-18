@@ -69,6 +69,11 @@ export const routes: Routes = [
           import('./features/notifications/notifications').then((m) => m.Notifications),
       },
       {
+        path: 'comment-ca-marche',
+        title: 'Comment ça marche · BankFlow',
+        loadComponent: () => import('./features/guided-tour/guided-tour').then((m) => m.GuidedTour),
+      },
+      {
         path: 'profil',
         title: 'Mon profil · BankFlow',
         canActivate: [clientGuard],
