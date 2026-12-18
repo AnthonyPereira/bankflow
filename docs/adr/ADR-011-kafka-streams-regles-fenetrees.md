@@ -85,3 +85,24 @@ Le serveur maison dispose de 7,6 Go de RAM, partagés entre les services Spring 
 - Une détection écartée par le filtre d'âge ne marque pas la règle : pendant un rejeu d'historique, la règle est recalculée à chaque opération au-delà du seuil et `bankflow.fraud.detections.skipped` compte chacune de ces détections.
 - Au premier démarrage, Kafka Streams relit les topics depuis le début (`earliest`) : les détections plus anciennes que `max-detection-age` sont ignorées. Les statistiques antérieures à la rétention ne sont pas reconstituées.
 - Les messages illisibles sont ignorés avec un journal sans valeur, et non envoyés en Dead Letter Topic comme dans le consommateur classique.
+
+## 7. Statistiques du jour en temps réel (BF-022-04)
+
+Une deuxième topologie, séparée du calcul de fraude, tourne dans le même service avec son propre
+`application.id` (`analytics-stats-streams`) et son propre dossier d'état : une deuxième application
+Streams sur le même cluster, pas un changement de celle des règles fenêtrées.
+
+- Lecture de `bank.transactions` et `bank.transfers`, mêmes enveloppes ; seuls les types
+  `DepositCompleted`, `WithdrawalCompleted` et `TransferCompleted` comptent (un virement une seule
+  fois, comme `/analytics/global`).
+- **Aucune donnée client** n'est lue ni conservée : la clé d'agrégation est `jour UTC|devise`.
+- Déduplication par `eventId` dans un magasin dédié (`statistics-seen-events`, rétention de 7 jours
+  purgée par ponctuation), sur le modèle de la topologie de fraude.
+- Agrégation en KTable matérialisée dans `statistics-live-store` : nombre d'opérations et volume par
+  devise, montants additionnés en `BigDecimal` et sérialisés en texte, jamais en double.
+- Exposition : `GET /analytics/global/live`, réservée à `ROLE_ADMIN` comme `/analytics/global`.
+  Lecture par requête interactive ; si l'application Streams n'est pas encore prête, réponse 503
+  (ProblemDetail, code `STATS_NOT_READY`). Les agrégats couvrant toute la banque sans donnée client,
+  un administrateur restreint à la démonstration reçoit une réponse vide, conformément à la règle de
+  `/analytics/global` (les données hors démonstration ne sortent jamais pour son jeton).
+- Mémoire : RocksDB borné par le même `BoundedRocksDbConfig` (section 4).

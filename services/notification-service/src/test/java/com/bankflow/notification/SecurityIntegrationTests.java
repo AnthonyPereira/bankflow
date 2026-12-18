@@ -128,6 +128,17 @@ class SecurityIntegrationTests {
     }
 
     @Test
+    void unJwtAvecUnSujetQuiNEstPasUnUuidEstRefuseEnProblemDetail() throws Exception {
+        var token = createToken(ISSUER, AUDIENCE, "ROLE_CLIENT", "identifiant-pas-un-uuid");
+
+        var response = get("/notifications/unread-count", token);
+
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.headers().firstValue("Content-Type").orElseThrow())
+                .contains("application/problem+json");
+    }
+
+    @Test
     void laDocumentationOpenApiEstAccessibleSansJeton() throws Exception {
         assertThat(get("/v3/api-docs", null).statusCode()).isEqualTo(200);
     }
@@ -146,9 +157,14 @@ class SecurityIntegrationTests {
 
     private static String createToken(String issuer, String audience, String role)
             throws Exception {
+        return createToken(issuer, audience, role, "6f1c2d84-7a51-4e0b-9a36-0a7d5c1e9f22");
+    }
+
+    private static String createToken(String issuer, String audience, String role, String subject)
+            throws Exception {
         var claims =
                 new JWTClaimsSet.Builder()
-                        .subject("6f1c2d84-7a51-4e0b-9a36-0a7d5c1e9f22")
+                        .subject(subject)
                         .issuer(issuer)
                         .audience(audience)
                         .claim("role", role)
