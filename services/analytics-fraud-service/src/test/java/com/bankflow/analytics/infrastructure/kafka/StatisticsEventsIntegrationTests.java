@@ -65,6 +65,15 @@ class StatisticsEventsIntegrationTests extends AnalyticsTestSupport {
         send("bank.transactions", accountId.toString(), message);
         send("bank.transactions", accountId.toString(), message);
 
+        // Marqueur : un second événement distinct avec la même clé (même partition), publié après
+        // le rejeu ; on attend son effet pour être sûr que le rejeu a été consommé
+        var markerCustomer = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                depositMessage(UUID.randomUUID(), accountId, markerCustomer, "5.00"));
+        awaitTrue(() -> countStatisticsRows(markerCustomer) == 1);
+
         awaitTrue(() -> countStatisticsRows(customerId) == 1);
         var operations =
                 jdbc.queryForObject(
@@ -108,6 +117,15 @@ class StatisticsEventsIntegrationTests extends AnalyticsTestSupport {
         send("bank.transactions", accountId.toString(), message);
         // Rejeu du même eventId : la déduction reste idempotente
         send("bank.transactions", accountId.toString(), message);
+
+        // Marqueur : un second événement distinct avec la même clé (même partition), publié après
+        // le rejeu ; on attend son effet pour être sûr que le rejeu a été consommé
+        var markerCustomer = UUID.randomUUID();
+        send(
+                "bank.transactions",
+                accountId.toString(),
+                depositMessage(UUID.randomUUID(), accountId, markerCustomer, "5.00"));
+        awaitTrue(() -> countStatisticsRows(markerCustomer) == 1);
 
         awaitTrue(() -> statisticTotal(customerId, "DEPOSIT", false) == 0L);
         var operations =

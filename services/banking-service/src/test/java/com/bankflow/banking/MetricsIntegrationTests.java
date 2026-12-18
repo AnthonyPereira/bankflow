@@ -78,6 +78,44 @@ class MetricsIntegrationTests extends BankingApiTestSupport {
         assertThat(prometheus()).contains("bankflow_transfers_total{outcome=\"rejected\"}");
     }
 
+    @Test
+    void leMontantDuVirementExecuteEstExpose() throws Exception {
+        var source = createHolder("EUR", "100.00");
+        var destination = createHolder("EUR", "0.00");
+
+        var response = transfer(source, source.accountId(), destination.iban(), "10.00");
+
+        assertThat(response.statusCode()).isEqualTo(201);
+        var body = prometheus();
+        assertThat(body).contains("bankflow_transfers_amount_count{currency=\"EUR\"}");
+        assertThat(body).contains("bankflow_transfers_amount_sum{currency=\"EUR\"");
+    }
+
+    @Test
+    void unRefusALaCreationEstCompteAvecSaRaison() throws Exception {
+        var source = createHolder("EUR", "100.00");
+        var destination = createHolder("EUR", "0.00");
+
+        var response = transfer(source, source.accountId(), destination.iban(), "200.00");
+
+        assertThat(response.statusCode()).isEqualTo(409);
+        assertThat(prometheus())
+                .contains("bankflow_transfers_rejected_total{reason=\"INSUFFICIENT_FUNDS\"}");
+    }
+
+    @Test
+    void unRefusPourDestinationInconnueEstCompteAvecSaRaison() throws Exception {
+        var source = createHolder("EUR", "100.00");
+        var iban = "FR7630006000011234567890189";
+
+        var response = transfer(source, source.accountId(), iban, "10.00");
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(prometheus())
+                .contains(
+                        "bankflow_transfers_rejected_total{reason=\"DESTINATION_ACCOUNT_NOT_FOUND\"}");
+    }
+
     private record Holder(String token, String accountId, String iban) {}
 
     private Holder createHolder(String currency, String deposit) throws Exception {

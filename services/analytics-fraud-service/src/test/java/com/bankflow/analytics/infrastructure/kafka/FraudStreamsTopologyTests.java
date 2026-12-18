@@ -43,6 +43,131 @@ class FraudStreamsTopologyTests {
                             new BigDecimal("10000.00"), Duration.ofHours(24)));
 
     @Test
+    void cinqOperationsDontLaDerniereExactementALaBorneDeDeuxMinutesDeclenchent() {
+        var customer = UUID.randomUUID();
+        var account = UUID.randomUUID();
+        try (var harness = new Harness()) {
+            for (var seconds : new int[] {0, 30, 60, 90}) {
+                harness.transactions.pipeInput(
+                        withdrawal(
+                                UUID.randomUUID(), customer, account, "10.00", "EUR", T0, seconds));
+            }
+            // La fenêtre est fermée : 120 s après la première opération déclenche encore
+            harness.transactions.pipeInput(
+                    withdrawalAt(
+                            UUID.randomUUID(),
+                            customer,
+                            account,
+                            "10.00",
+                            "EUR",
+                            T0.plusSeconds(120)));
+            assertThat(harness.alertIds(RAPID, customer)).hasSize(1);
+        }
+    }
+
+    @Test
+    void cinqOperationsDontLaDerniereUneMillisecondeApresLaBorneNeDeclenchentPas() {
+        var customer = UUID.randomUUID();
+        var account = UUID.randomUUID();
+        try (var harness = new Harness()) {
+            for (var seconds : new int[] {0, 30, 60, 90}) {
+                harness.transactions.pipeInput(
+                        withdrawal(
+                                UUID.randomUUID(), customer, account, "10.00", "EUR", T0, seconds));
+            }
+            harness.transactions.pipeInput(
+                    withdrawalAt(
+                            UUID.randomUUID(),
+                            customer,
+                            account,
+                            "10.00",
+                            "EUR",
+                            T0.plusSeconds(120).plusMillis(1)));
+            assertThat(harness.alertIds(RAPID, customer)).isEmpty();
+        }
+    }
+
+    @Test
+    void unCumulAtteintExactementALaBorneDesVingtQuatreHeuresDeclenche() {
+        var customer = UUID.randomUUID();
+        var account = UUID.randomUUID();
+        try (var harness = new Harness()) {
+            for (var hours : new int[] {0, 1, 2, 3}) {
+                harness.transactions.pipeInput(
+                        withdrawal(
+                                UUID.randomUUID(),
+                                customer,
+                                account,
+                                "2500.00",
+                                "EUR",
+                                T0,
+                                hours * 3600));
+            }
+            // La cinquième opération tombe exactement 24 h après la première : la fenêtre fermée
+            // [T0, T0+24h] les contient toutes
+            harness.transactions.pipeInput(
+                    withdrawalAt(
+                            UUID.randomUUID(),
+                            customer,
+                            account,
+                            "2500.00",
+                            "EUR",
+                            T0.plus(Duration.ofHours(24))));
+            assertThat(harness.alertIds(CUMULATIVE, customer)).hasSize(1);
+        }
+    }
+
+    @Test
+    void unCumulUneMillisecondeApresVingtQuatreHeuresNeDeclenchePas() {
+        var customer = UUID.randomUUID();
+        var account = UUID.randomUUID();
+        try (var harness = new Harness()) {
+            for (var hours : new int[] {0, 1, 2, 3}) {
+                harness.transactions.pipeInput(
+                        withdrawal(
+                                UUID.randomUUID(),
+                                customer,
+                                account,
+                                "2500.00",
+                                "EUR",
+                                T0,
+                                hours * 3600));
+            }
+            // La fenêtre [T0+1ms, T0+24h+1ms] ne contient plus la première opération
+            harness.transactions.pipeInput(
+                    withdrawalAt(
+                            UUID.randomUUID(),
+                            customer,
+                            account,
+                            "2500.00",
+                            "EUR",
+                            T0.plus(Duration.ofHours(24)).plusMillis(1)));
+            assertThat(harness.alertIds(CUMULATIVE, customer)).isEmpty();
+        }
+    }
+
+    @Test
+    void unRetraitDe10000EurEtUnCentimeADeclencheLeCumulLuiSeul() {
+        var customer = UUID.randomUUID();
+        var account = UUID.randomUUID();
+        try (var harness = new Harness()) {
+            // Le plafond exact ne déclenche pas : il faut le dépasser
+            harness.transactions.pipeInput(
+                    withdrawalAt(UUID.randomUUID(), customer, account, "10000.00", "EUR", T0));
+            assertThat(harness.alertIds(CUMULATIVE, customer)).isEmpty();
+            harness.transactions.pipeInput(
+                    withdrawalAt(
+                            UUID.randomUUID(),
+                            customer,
+                            account,
+                            "10000.01",
+                            "EUR",
+                            T0.plusSeconds(30)));
+            assertThat(harness.alertIds(CUMULATIVE, customer)).hasSize(1);
+        }
+    }
+
+    @Test
     void cinqOperationsEnDeuxMinutesDeclenchentUneSeuleAlerte() {
         var customer = UUID.randomUUID();
         var account = UUID.randomUUID();
@@ -457,6 +582,17 @@ class FraudStreamsTopologyTests {
                 amount,
                 currency,
                 start.plusSeconds(seconds));
+    }
+
+    private static String withdrawalAt(
+            UUID eventId,
+            UUID customer,
+            UUID account,
+            String amount,
+            String currency,
+            Instant occurredAt) {
+        return banking(
+                eventId, "WithdrawalCompleted", customer, account, amount, currency, occurredAt);
     }
 
     private static String deposit(

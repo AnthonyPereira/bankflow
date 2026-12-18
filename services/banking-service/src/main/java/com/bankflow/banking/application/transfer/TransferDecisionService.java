@@ -46,6 +46,7 @@ public class TransferDecisionService {
     private final BankingEvents events;
     private final ProcessedEventRecorder processedEvents;
     private final Clock clock;
+    private final TransferMetrics metrics;
     private final MeterRegistry meters;
 
     TransferDecisionService(
@@ -56,6 +57,7 @@ public class TransferDecisionService {
             BankingEvents events,
             ProcessedEventRecorder processedEvents,
             Clock clock,
+            TransferMetrics metrics,
             MeterRegistry meters) {
         this.transfers = transfers;
         this.accounts = accounts;
@@ -64,6 +66,7 @@ public class TransferDecisionService {
         this.events = events;
         this.processedEvents = processedEvents;
         this.clock = clock;
+        this.metrics = metrics;
         this.meters = meters;
     }
 
@@ -127,6 +130,7 @@ public class TransferDecisionService {
         // Un virement approuvé par un conseiller est compté completed à sa décision : il n'a pas
         // été exécuté à la création, seulement compté pending_review.
         recordTransferOutcome("completed");
+        metrics.recordExecuted(transfer.getAmount());
         var actor =
                 new Actor(transfer.getPerformedByUserId(), transfer.getPerformedByRole(), false);
         saveLeg(transfer, source, TransactionType.TRANSFER_OUT, LedgerDirection.DEBIT, actor, now);

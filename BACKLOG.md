@@ -448,8 +448,8 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-014-09 — Ajouter Swagger et l'ajout au Docker Compose
 
 ### Tests
-- [ ] Tests unitaires des agrégations
-- [ ] Test d'intégration : une série d'événements produit les statistiques attendues, et un rejeu ne crée aucun doublon
+- [x] Tests unitaires des agrégations
+- [x] Test d'intégration : une série d'événements produit les statistiques attendues, et un rejeu ne crée aucun doublon
 
 ### Critères de validation
 - [ ] Statistiques financières correctes et cohérentes avec le Banking Service
@@ -475,7 +475,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-015-09 — Ajouter le contrat `FraudAlertDetected.v1.json`
 
 ### Tests
-- [ ] Tests unitaires de chaque règle (cas aux limites des seuils et des fenêtres)
+- [x] Tests unitaires de chaque règle (cas aux limites des seuils et des fenêtres)
 - [x] Test d'intégration : un virement de 6 000 EUR crée une alerte, publie l'événement et produit un email d'alerte
 
 ### Critères de validation
@@ -587,7 +587,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 ### Tâches
 - [x] BF-020-01 — Actuator et Micrometer : exposer `/actuator/prometheus` (accès restreint)
 - [x] BF-020-02 — Ajouter les health indicators PostgreSQL et Kafka
-- [~] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs ; restent les montants et les refus à la création), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
+- [x] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
 - [x] BF-020-04 — Exposer le lag des consumer groups (kafka-exporter ou métriques client)
 - [x] BF-020-05 — Ajouter Prometheus au Docker Compose (scrape config)
 - [x] BF-020-06 — Ajouter Grafana avec provisioning : dashboards « Santé des services », « Activité Kafka », « Transactions », « Erreurs et DLQ »

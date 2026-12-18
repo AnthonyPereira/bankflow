@@ -30,6 +30,30 @@
       ]
     },
     {
+      "title": "Montants des virements exécutés",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 14 },
+      "targets": [
+        {
+          "expr": "sum by (currency) (rate(bankflow_transfers_amount_sum[5m]))",
+          "legendFormat": "{{currency}}"
+        }
+      ]
+    },
+    {
+      "title": "Refus de virements à la création",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 14 },
+      "targets": [
+        {
+          "expr": "sum by (reason) (rate(bankflow_transfers_rejected_total[5m]))",
+          "legendFormat": "{{reason}}"
+        }
+      ]
+    },
+    {
       "title": "Total virements par issue",
       "type": "stat",
       "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
