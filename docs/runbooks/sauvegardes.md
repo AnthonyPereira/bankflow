@@ -48,3 +48,12 @@ infra/backup/restore-postgres.sh sauvegardes-postgres/banking_db-20261218-030000
 - La base doit exister (elle existe dès que le volume PostgreSQL a été initialisé) et aucun service ne doit écrire pendant la restauration : arrêter d'abord le service concerné (`docker compose stop banking-service`), restaurer, puis relancer.
 - `--clean` ne supprime que les objets présents dans le dump. Si le schéma a reçu des migrations Flyway depuis la sauvegarde, les tables ajoutées restent et la migration peut échouer au redémarrage : restaurer alors dans une base recréée vide.
 - Une restauration revient en arrière pour **une seule base**. Les autres services et Kafka ne reculent pas : ce qui a été écrit depuis la sauvegarde est perdu pour ce service, mais peut rester visible ailleurs. Les offsets déjà validés ne sont pas relus automatiquement ; pour rejouer les messages encore présents dans les topics, voir [reset-offsets.md](reset-offsets.md). Les événements `PENDING` contenus dans le dump seront republiés.
+
+## Sur le serveur
+
+En production, le conteneur `backup` sauvegarde les cinq bases à son démarrage puis toutes les 24 h dans le volume `postgres-backups` (14 jours conservés). Ce volume est sur le même disque que la base : il protège d'une erreur de manipulation, pas d'une panne du disque.
+
+```bash
+docker compose -p bankflow exec backup ls -lh /backups
+docker compose -p bankflow exec backup sh -c 'pg_restore --clean --if-exists --single-transaction -d auth_db /backups/<fichier>.dump'
+```

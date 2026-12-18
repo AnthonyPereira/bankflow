@@ -25,6 +25,7 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 ### Déploiement
 
 - `analytics-fraud-service` exécute une seconde application Kafka Streams : mémoire à mesurer après mise en ligne.
+- Trois nouvelles images pour le serveur : `prometheus`, `grafana` (12.4.17) et `backup` (sauvegarde nocturne des bases).
 - Nouvelle variable `NOTIFICATIONS_ADMIN_EMAIL` pour le Notification Service.
 
 ## [0.5.0] — 2026-12-18
