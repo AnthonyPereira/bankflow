@@ -10,7 +10,10 @@ test('un client de démonstration fait un dépôt et le retrouve dans « Mes op�
 
   await page.getByRole('link', { name: 'Mes comptes', exact: true }).first().click();
   await expect(page).toHaveURL(/\/comptes$/);
-  const lienCompte = page.locator('tbody tr').filter({ has: page.locator('td.iban') }).first();
+  const lienCompte = page
+    .locator('tbody tr')
+    .filter({ has: page.locator('td.iban') })
+    .first();
   await expect(lienCompte).toBeVisible();
   await lienCompte.locator('th[scope="row"] a').click();
   await expect(page).toHaveURL(/\/comptes\/[0-9a-f-]+$/);

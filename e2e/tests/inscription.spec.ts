@@ -15,7 +15,11 @@ test('un nouvel utilisateur s’inscrit, se connecte et voit son compte courant 
   await expect(page.getByRole('heading', { level: 1, name: 'Tableau de bord' })).toBeVisible();
 
   // L'ouverture du compte courant est asynchrone : on attend qu'elle apparaisse dans « Mes comptes ».
-  const lienCompte = page.getByRole('heading', { name: 'Mes comptes' }).locator('..').locator('ul.accounts a').first();
+  const lienCompte = page
+    .getByRole('heading', { name: 'Mes comptes' })
+    .locator('..')
+    .locator('ul.accounts a')
+    .first();
   await expect(lienCompte).toBeVisible({ timeout: 30_000 });
   await lienCompte.click();
   await expect(page).toHaveURL(/\/comptes\/[0-9a-f-]+$/);
