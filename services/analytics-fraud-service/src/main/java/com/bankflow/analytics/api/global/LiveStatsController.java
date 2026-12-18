@@ -31,7 +31,7 @@ class LiveStatsController {
 
     @Operation(summary = "Statistiques du jour courant, temps réel")
     @GetMapping("/live")
-    LiveStatsResponse live(@AuthenticationPrincipal Jwt jwt) {
-        return liveStatsService.live(JwtAdmins.isDemoOnly(jwt));
+    LiveStatsResponse getLiveStats(@AuthenticationPrincipal Jwt jwt) {
+        return liveStatsService.getLiveStats(JwtAdmins.isDemoOnly(jwt));
     }
 }

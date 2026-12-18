@@ -23,7 +23,7 @@ infra/backup/backup-postgres.sh /chemin/dossier
 - Rotation : les fichiers `<base>-<AAAAMMJJ>-<HHMMSS>.dump` de plus de `RETENTION_DAYS` jours (14 par défaut) sont supprimés, seulement pour une base dont la sauvegarde du jour a réussi. Les autres fichiers du dossier sont conservés.
 - Variables : `BACKUP_DIR`, `RETENTION_DAYS`, `COMPOSE_DIR` (défaut : racine du dépôt).
 - Docker doit être démarré et le compose `bankflow` lancé. Compose exige le `.env` à côté du `docker-compose.yml` (`COMPOSE_DIR`).
-- Les dumps contiennent des données (adresses email, hachages de mots de passe) : le dossier par défaut n'est pas ignoré par Git, ne jamais le commiter (dépôt public). Préférer un dossier hors du dépôt.
+- Les dumps contiennent des données (adresses email, hachages de mots de passe) : le dossier par défaut est ignoré par Git, mais ne jamais forcer son ajout (dépôt public). Préférer un dossier hors du dépôt.
 
 ## Planification (cron)
 

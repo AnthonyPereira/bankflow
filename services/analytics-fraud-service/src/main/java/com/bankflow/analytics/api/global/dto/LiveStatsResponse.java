@@ -13,7 +13,7 @@ public record LiveStatsResponse(String day, List<Volume> volumes) {
     public record Volume(String currency, long operations, String total) {}
 
     /** Réponse vide propre : le jour courant, aucun volume. */
-    public static LiveStatsResponse empty(String day) {
+    public static LiveStatsResponse createEmpty(String day) {
         return new LiveStatsResponse(day, List.of());
     }
 }

@@ -144,7 +144,7 @@ class StatisticsStreamsTopologyTests {
         /** Volume agrégé pour ce jour et cette devise, ou vide. */
         DailyVolume volume(String day, String currency) {
             var value = store().get(day + "|" + currency);
-            return value == null ? DailyVolume.empty() : value;
+            return value == null ? DailyVolume.createEmpty() : value;
         }
 
         @Override

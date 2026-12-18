@@ -68,7 +68,7 @@ public class StatisticsStreamsTopology {
                         SEEN_STORE)
                 .groupByKey(Grouped.with(Serdes.String(), createJsonSerde(DailyOperation.class)))
                 .aggregate(
-                        DailyVolume::empty,
+                        DailyVolume::createEmpty,
                         (key, operation, volume) -> volume.add(operation.amount()),
                         Materialized.<String, DailyVolume>as(createStoreSupplier())
                                 .withKeySerde(Serdes.String())

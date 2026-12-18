@@ -61,12 +61,12 @@ public class FraudDetectionRecorder {
                 detection.ruleCode(),
                 detection.severity(),
                 detection.description(),
-                demoOf(alertId),
+                isDemoAlert(alertId),
                 detection.detectedAt());
     }
 
     /** Le drapeau démo vient de la copie locale du client, relue sur l'alerte insérée. */
-    private boolean demoOf(UUID alertId) {
+    private boolean isDemoAlert(UUID alertId) {
         var demo =
                 jdbc.queryForObject(
                         "SELECT demo FROM fraud_alerts WHERE id = ?", Boolean.class, alertId);

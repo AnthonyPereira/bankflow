@@ -70,6 +70,8 @@ docker compose exec postgres psql -U analytics_user -d analytics_db -c \
 
 ## 4. Kafka Streams (`analytics-fraud-streams`)
 
+La seconde application, `analytics-stats-streams` (statistiques du jour), se réinitialise de la même façon avec `--application-id analytics-stats-streams` ; ses chiffres sont alors recalculés depuis les topics.
+
 Pour recalculer les fenêtres de fraude depuis le début des topics :
 
 ```bash
