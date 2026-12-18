@@ -182,6 +182,8 @@ docker compose -p bankflow exec -T postgres pg_dump -U bankflow_admin auth_db > 
 
 | Symptôme | Cause probable |
 |---|---|
+| `TLS handshake timeout` ou `lookup … i/o timeout` au téléchargement des images | Réseau du serveur instable : relancer le workflow avec `bankflow` |
+| `auth-service is unhealthy`, site en 404 | La Gateway et le front n'ont pas démarré : lire `docker compose -p bankflow logs auth-service`, puis relancer le workflow (suffisant le 2026-12-18) |
 | Le job `mise en ligne` reste en attente | Runner arrêté ou serveur éteint |
 | `à définir dans ~/apps/bankflow/.env` | Secret manquant, voir l'étape 4 |
 | `denied` sur `ghcr.io` | Secret `GHCR_PULL_TOKEN` absent ou expiré |

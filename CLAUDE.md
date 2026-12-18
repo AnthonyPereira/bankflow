@@ -71,8 +71,8 @@ Profils Spring : `dev` (défaut), `prod-sim` (serveur maison) et `test` (tests a
 - Les statistiques antérieures à la rétention Kafka (30 jours) ne sont pas reconstituées.
 - Poste local : lancer les agents un par un et laisser les tests Java à la CI quand la mémoire est basse.
 
-**`0.5.0` prête sur `release/0.5.0`, pas en ligne** (2026-12-18) : Prometheus et Grafana en local, logs JSON avec `correlationId`, tests de résilience, règles de fraude en Kafka Streams ([ADR-011](docs/adr/ADR-011-kafka-streams-regles-fenetrees.md)). Revue faite et corrections poussées, CI et E2E verts.
-- Fusion dans `main` : **accord explicite de l'utilisateur requis**.
+**`0.5.0` en ligne** depuis le 2026-12-18 (#183, report #184, tag `v0.5.0`) : Prometheus et Grafana en local, logs JSON avec `correlationId`, tests de résilience, règles de fraude en Kafka Streams ([ADR-011](docs/adr/ADR-011-kafka-streams-regles-fenetrees.md)). Seuls les accès HTTP ont été vérifiés en ligne par Claude, pas les fonctionnalités.
+- Mise en ligne difficile : réseau du serveur instable (DNS et TLS vers Docker Hub et GHCR), puis `auth-service` `unhealthy` au premier démarrage, cause non relevée. Le site a été indisponible environ 10 minutes ; le relancement du workflow l'a rétabli.
 - Grafana en production (BF-023-21) : limiter le débit au proxy, mettre Grafana à jour, mesurer la mémoire du serveur (RocksDB, Prometheus, Grafana) ; modification de `deploy-platform` sur accord explicite.
 - Retour arrière vers la `0.4.0` : voir le runbook de déploiement.
 - Restent ouverts : BF-020-03 (montants et refus à la création), `socketTimeout` JDBC absent des services autres que Banking.
