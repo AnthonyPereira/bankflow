@@ -29,5 +29,5 @@ test('un client de démonstration fait un dépôt et le retrouve dans « Mes op�
   await expect(page.getByRole('heading', { level: 1, name: 'Mes opérations' })).toBeVisible();
   const ligne = page.getByRole('row').filter({ hasText: description });
   await expect(ligne).toBeVisible({ timeout: 20_000 });
-  await expect(ligne).toContainText(montant.affiche);
+  await expect(ligne).toContainText(`+${montant.saisie}`);
 });
