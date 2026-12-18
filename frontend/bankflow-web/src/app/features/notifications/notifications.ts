@@ -11,6 +11,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { RouterLink } from '@angular/router';
 import { DateFrPipe } from '../../core/format/date-fr.pipe';
 import { NotificationUiService } from '../../core/notifications/notification-ui.service';
 import { Pager } from '../../core/pagination/pager';
@@ -23,7 +24,14 @@ export const MARK_READ_ERROR_MESSAGE = 'La notification n’a pas pu être marqu
 
 @Component({
   selector: 'app-notifications',
-  imports: [DateFrPipe, MatButtonModule, MatIconModule, MatProgressSpinnerModule, Pager],
+  imports: [
+    DateFrPipe,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    RouterLink,
+    Pager,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notifications.html',
   styleUrl: './notifications.scss',

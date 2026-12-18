@@ -250,6 +250,8 @@ services:
       DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?à définir dans .env}
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
+      # Boîte commune des administrateurs, comme l'ADMIN_EMAIL du compte racine d'auth-service
+      NOTIFICATIONS_ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@bankflow.local}
 
   analytics-fraud-service:
     <<: *spring-service

@@ -50,8 +50,10 @@ public abstract class ResilienceTestSupport {
                                     new NewTopic("bank.transfers", 1, (short) 1),
                                     new NewTopic("bank.transfer-reviews", 1, (short) 1),
                                     new NewTopic("bank.transfer-outcomes", 1, (short) 1),
+                                    new NewTopic("bank.fraud-alerts", 1, (short) 1),
                                     new NewTopic("bank.transactions.DLT", 1, (short) 1),
-                                    new NewTopic("bank.transfers.DLT", 1, (short) 1)))
+                                    new NewTopic("bank.transfers.DLT", 1, (short) 1),
+                                    new NewTopic("bank.fraud-alerts.DLT", 1, (short) 1)))
                     .all()
                     .get(30, TimeUnit.SECONDS);
         } catch (Exception exception) {

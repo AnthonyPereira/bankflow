@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bankflow.local/contracts/events/FraudAlertDetected.v1.json",
   "title": "FraudAlertDetected v1",
-  "description": "Payload publié sur bank.fraud-alerts quand une règle de fraude (HIGH_AMOUNT, RAPID_SUCCESSION ou CUMULATIVE_AMOUNT) crée une alerte pour un client. Publié par analytics-fraud-service via l'outbox (ADR-009) : l'`eventId` de l'enveloppe est stable, une republication garde le même. Clé de message : customerId, pour que les alertes d'un même client restent ordonnées. Un client ne reçoit au plus qu'une alerte par règle et par fenêtre de la règle. Aucun consommateur à ce jour (BF-015) : le Notification Service s'en servira plus tard pour prévenir les conseillers.",
+  "description": "Payload publié sur bank.fraud-alerts quand une règle de fraude (HIGH_AMOUNT, RAPID_SUCCESSION ou CUMULATIVE_AMOUNT) crée une alerte pour un client. Publié par analytics-fraud-service via l'outbox (ADR-009) : l'`eventId` de l'enveloppe est stable, une republication garde le même. Clé de message : customerId, pour que les alertes d'un même client restent ordonnées. La limite « une alerte par règle et par fenêtre » ne vaut que pour les règles fenêtrées (RAPID_SUCCESSION et CUMULATIVE_AMOUNT) : HIGH_AMOUNT est publié à chaque virement retenu pour revue. Consommé par notification-service, qui prévient le client et l'administrateur.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -44,6 +44,10 @@
       "type": "string",
       "maxLength": 280,
       "description": "Description de l'alerte en français, telle qu'affichée à l'administrateur."
+    },
+    "demo": {
+      "type": "boolean",
+      "description": "Client de démonstration concerné. Facultatif : absent des messages publiés avant l'ajout du champ, et à lire comme false."
     }
   }
 }

@@ -476,7 +476,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 
 ### Tests
 - [ ] Tests unitaires de chaque règle (cas aux limites des seuils et des fenêtres)
-- [ ] Test d'intégration : un virement de 6 000 EUR crée une alerte, publie l'événement et produit un email d'alerte
+- [x] Test d'intégration : un virement de 6 000 EUR crée une alerte, publie l'événement et produit un email d'alerte
 
 ### Critères de validation
 - [ ] Les transactions suspectes sont détectées et consultables par l'administrateur

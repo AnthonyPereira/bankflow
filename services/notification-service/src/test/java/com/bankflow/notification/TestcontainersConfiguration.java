@@ -35,8 +35,11 @@ public class TestcontainersConfiguration {
                 org.springframework.kafka.config.TopicBuilder.name("bank.customers").build(),
                 org.springframework.kafka.config.TopicBuilder.name("bank.transactions").build(),
                 org.springframework.kafka.config.TopicBuilder.name("bank.transfers").build(),
+                org.springframework.kafka.config.TopicBuilder.name("bank.fraud-alerts").build(),
                 org.springframework.kafka.config.TopicBuilder.name("bank.transactions.DLT").build(),
-                org.springframework.kafka.config.TopicBuilder.name("bank.transfers.DLT").build());
+                org.springframework.kafka.config.TopicBuilder.name("bank.transfers.DLT").build(),
+                org.springframework.kafka.config.TopicBuilder.name("bank.fraud-alerts.DLT")
+                        .build());
     }
 
     @Bean("mailpitContainer")

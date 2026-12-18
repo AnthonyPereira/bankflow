@@ -65,7 +65,6 @@ export const routes: Routes = [
       {
         path: 'notifications',
         title: 'Notifications · BankFlow',
-        canActivate: [clientGuard],
         loadComponent: () =>
           import('./features/notifications/notifications').then((m) => m.Notifications),
       },

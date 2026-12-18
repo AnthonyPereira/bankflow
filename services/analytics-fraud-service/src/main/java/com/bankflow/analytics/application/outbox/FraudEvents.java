@@ -47,8 +47,9 @@ public class FraudEvents {
     }
 
     /**
-     * Alerte de fraude détectée par une règle fenêtrée (BF-015), publiée avec le client comme clé
-     * pour que les alertes d'un même client restent ordonnées.
+     * Alerte de fraude détectée : par une règle fenêtrée (BF-015) ou par la revue des virements
+     * HIGH_AMOUNT (ADR-008, section 2.2). Publiée avec le client comme clé pour que les alertes
+     * d'un même client restent ordonnées.
      */
     public void fraudAlertDetected(
             UUID alertId,
@@ -56,6 +57,7 @@ public class FraudEvents {
             String ruleCode,
             String severity,
             String description,
+            boolean demo,
             Instant occurredAt) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("alertId", alertId.toString());
@@ -63,6 +65,7 @@ public class FraudEvents {
         payload.put("ruleCode", ruleCode);
         payload.put("severity", severity);
         payload.put("description", description);
+        payload.put("demo", demo);
         outbox.append(
                 "FRAUD_ALERT",
                 alertId,
