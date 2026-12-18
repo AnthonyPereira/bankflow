@@ -1,0 +1,144 @@
+<h1>Comment ça marche</h1>
+
+<section class="panel" aria-labelledby="architecture-title">
+  <h2 id="architecture-title">L'architecture en un coup d'œil</h2>
+  <div
+    class="diagram"
+    role="img"
+    aria-label="Schéma : le front appelle l'API Gateway, qui route vers les services auth, customer, banking, notification et analytics-fraud ; chaque service a sa base PostgreSQL et publie ou consomme des événements dans Kafka."
+  >
+    <div class="node front">Front Angular</div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node gateway">API Gateway</div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="services">
+      <div class="node service">Auth</div>
+      <div class="node service">Customer</div>
+      <div class="node service">Banking</div>
+      <div class="node service">Notification</div>
+      <div class="node service">Analytics-Fraud</div>
+    </div>
+    <div class="stores">
+      <div class="node store">PostgreSQL</div>
+      <div class="node store">Kafka</div>
+    </div>
+  </div>
+  <p class="hint">
+    Chaque service a sa base PostgreSQL. Les services se préviennent en publiant des événements dans
+    Kafka, jamais en s'appelant directement.
+  </p>
+</section>
+
+<section class="panel" aria-labelledby="event-title">
+  <h2 id="event-title">Le trajet d'un événement</h2>
+  <ol class="steps">
+    <li>
+      Une opération est enregistrée (par exemple un dépôt) dans le Banking Service, avec sa base
+      PostgreSQL.
+    </li>
+    <li>
+      Le service écrit l'événement dans sa table outbox, dans la même transaction que l'opération :
+      rien n'est publié si l'opération échoue.
+    </li>
+    <li>
+      Un publieur envoie l'événement dans le topic Kafka correspondant, puis le note comme publié.
+    </li>
+    <li>Le service intéressé consomme l'événement (le Notification Service, ici).</li>
+    <li>
+      Il crée la notification : elle apparaît dans la cloche de l'en-tête et un email part vers
+      Mailpit.
+    </li>
+  </ol>
+</section>
+
+@if (isAdmin()) {
+  <section class="panel" aria-labelledby="admin-title">
+    <h2 id="admin-title">Et côté administrateur ?</h2>
+    <p>
+      Les alertes de fraude arrivent dans
+      <a routerLink="/administration/alertes-de-fraude">Alertes de fraude</a>. Les virements
+      au-dessus du seuil de revue attendent une décision dans
+      <a routerLink="/administration/virements-en-attente">Virements en attente</a>. Les
+      statistiques de la banque sont dans
+      <a routerLink="/administration/indicateurs">Indicateurs</a>.
+    </p>
+  </section>
+} @else {
+  <section class="panel" aria-labelledby="demo-title">
+    <h2 id="demo-title">Essayez, en vrai</h2>
+    @if (accounts.isLoading()) {
+      <mat-spinner diameter="32" aria-label="Chargement des comptes" />
+    } @else if (accounts.error()) {
+      <p class="form-error" role="alert">Vos comptes n'ont pas pu être chargés.</p>
+    } @else if (activeAccounts().length === 0) {
+      <p>Vous n'avez aucun compte actif pour la démonstration.</p>
+    } @else {
+      @let account = selectedAccount();
+      <div class="field">
+        <label for="compte-demo">Compte de démonstration</label>
+        <select id="compte-demo" (change)="chooseAccount($event)">
+          @for (choice of activeAccounts(); track choice.id) {
+            <option [value]="choice.id" [selected]="choice.id === account?.id">
+              {{ choice.label || defaultLabel }} · {{ formatIban(choice.accountNumber) }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <div class="demo">
+        <h3>Déclencher une notification</h3>
+        <p>
+          Un dépôt de 1,00 EUR avec la description « Visite guidée » : la notification arrive dans
+          la cloche en quelques secondes.
+        </p>
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="isBusy()"
+          (click)="depositForNotification()"
+        >
+          Déclencher une notification
+        </button>
+        @if (isNotificationRunning()) {
+          <mat-spinner diameter="24" aria-label="Dépôt en cours" />
+        }
+        @if (notificationMessage(); as message) {
+          <p class="form-info" tabindex="-1">
+            {{ message }}
+            <a routerLink="/notifications">Voir mes notifications</a>
+          </p>
+        }
+        @if (notificationError(); as message) {
+          <p class="form-error" role="alert">{{ message }}</p>
+        }
+      </div>
+
+      <div class="demo">
+        <h3>Déclencher une alerte de fraude</h3>
+        <p>
+          Cinq dépôts de 1,00 EUR envoyés l'un après l'autre : la règle RAPID_SUCCESSION réagit à
+          cinq opérations en deux minutes.
+        </p>
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="isBusy()"
+          (click)="startFraudDeposits()"
+        >
+          Déclencher une alerte de fraude
+        </button>
+        @if (isFraudRunning()) {
+          <p aria-live="polite">
+            {{ fraudProgress() }} dépôt{{ fraudProgress() > 1 ? 's' : '' }} sur {{ fraudCount }}…
+          </p>
+        }
+        @if (fraudMessage(); as message) {
+          <p class="form-info" tabindex="-1">{{ message }}</p>
+        }
+        @if (fraudError(); as message) {
+          <p class="form-error" role="alert">{{ message }}</p>
+        }
+      </div>
+    }
+  </section>
+}
