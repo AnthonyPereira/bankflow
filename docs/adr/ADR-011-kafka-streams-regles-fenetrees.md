@@ -16,7 +16,7 @@ Les règles RAPID_SUCCESSION (au moins 5 opérations d'un client en 2 minutes) e
 Les deux règles passent dans une topologie Kafka Streams (`analytics-fraud-streams`) de l'Analytics & Fraud Service :
 
 - la topologie lit `bank.transactions` et `bank.transfers`, ne garde que les dépôts, retraits et virements émis (`TRANSFER_OUT`), et re-clé les opérations par `customerId` ;
-- les fenêtres sont glissantes (`SlidingWindows`) en temps d'événement (`occurredAt` de l'enveloppe), avec une tolérance de retard de 30 secondes ;
+- les fenêtres sont glissantes (`SlidingWindows`) en temps d'événement (`occurredAt` de l'enveloppe), avec une tolérance de retard de 10 minutes (voir 4 bis) ;
 - les opérations d'une fenêtre sont indexées par `eventId` : un rejeu du même événement ne compte qu'une fois ;
 - un dépassement part vers `FraudDetectionRecorder`, qui écrit l'alerte et `FraudAlertDetected` dans la même transaction (outbox existante) ;
 - l'identifiant d'alerte est déterministe (client, règle, tranche alignée sur la durée de la fenêtre) : un rejeu insère `ON CONFLICT DO NOTHING` et ne produit ni alerte ni événement en double ;
@@ -42,7 +42,7 @@ Le serveur maison dispose de 7,6 Go de RAM, déjà partagés entre les services 
 ## 4 bis. Décisions de la revue de la 0.5.0
 
 - **Délai de grâce de 10 minutes** (`bankflow.fraud.streams.grace`, 30 s auparavant) : un événement en retard à cause d'une panne de Kafka ou de la base (2 minutes par exemple) ne doit pas être ignoré. Le profil `test` garde 30 jours.
-- **Filtre d'âge** (`bankflow.fraud.streams.max-detection-age`, 1 h par défaut, 3650 jours en test) : un nouveau groupe Streams relit les 30 jours de topics. Avant `FraudDetectionRecorder`, toute détection dont `detectedAt` est plus ancien que `maintenant - max-detection-age` est ignorée, sans alerte ni événement ; elle est comptée par `bankflow.fraud.detections.skipped{reason="too_old"}` et journalisée en INFO de façon agrégée.
+- **Filtre d'âge** (`bankflow.fraud.streams.max-detection-age`, 24 h par défaut, 3650 jours en test) : un nouveau groupe Streams relit les 30 jours de topics. Avant `FraudDetectionRecorder`, toute détection dont `detectedAt` est plus ancien que `maintenant - max-detection-age` est ignorée, sans alerte ni événement ; elle est comptée par `bankflow.fraud.detections.skipped{reason="too_old"}` et journalisée en INFO de façon agrégée.
 - **Limite acceptée** : l'alerte est dédupliquée par tranche fixe de la fenêtre ; une rafale qui chevauche deux tranches peut produire deux alertes.
 - **Panne du thread Streams** : le gestionnaire d'exception non gérée renvoie `REPLACE_THREAD` (le thread est remplacé, l'application continue). Un `StateListener` journalise les transitions et alimente la jauge `bankflow.streams.state` (1 si RUNNING ou REBALANCING, 0 sinon). L'indicateur `streams` renvoie UNKNOWN, jamais DOWN, hors du groupe readiness, comme l'indicateur Kafka. Les messages illisibles incrémentent `bankflow.streams.invalid.records{reason}`.
 - **Mémoire** : RocksDB est borné par `BoundedRocksDbConfig` (cache de blocs partagé de 16 Mo, index et filtres inclus, 2 write buffers de 4 Mo, fichiers ouverts limités). L'Analytics & Fraud Service passe à 768 Mo en production : à faire dans le compose de `deploy-platform`.
@@ -57,7 +57,7 @@ Le serveur maison dispose de 7,6 Go de RAM, déjà partagés entre les services 
 
 **Négatives et risques**
 - L'état local n'a pas à survivre aux redémarrages : il est reconstruit depuis les topics changelog (voir 4 bis).
-- Une panne de l'écriture en base arrête l'application Streams (comportement par défaut) : elle redémarre et rejoue, sans doublon grâce à l'identifiant déterministe.
-- Au premier démarrage avec `auto.offset.reset` par défaut (`latest`), les opérations antérieures ne sont pas rejouées : les alertes ne portent que sur les opérations postérieures au déploiement. Les statistiques antérieures ne sont pas reconstituées non plus.
+- Une panne de l'écriture en base fait échouer le thread Streams, qui est remplacé (`REPLACE_THREAD`) puis rejoue, sans doublon grâce à l'identifiant déterministe.
+- Au premier démarrage, Kafka Streams relit les topics depuis le début (`earliest`) : les détections plus anciennes que `max-detection-age` (24 h) sont ignorées. Les statistiques antérieures à la rétention ne sont pas reconstituées.
 - La déduplication des alertes est alignée sur des tranches fixes (2 minutes, 24 heures) : une rafale qui chevauche deux tranches peut donner deux alertes.
 - Les messages illisibles sont ignorés avec un journal sans valeur, et non envoyés en Dead Letter Topic comme dans le consommateur classique.

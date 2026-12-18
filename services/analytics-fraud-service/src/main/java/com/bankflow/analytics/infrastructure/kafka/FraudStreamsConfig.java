@@ -32,7 +32,7 @@ class FraudStreamsConfig {
             FraudDetectionRecorder recorder,
             @Value("${bankflow.fraud.streams.in-memory-state:false}") boolean inMemoryState,
             @Value("${bankflow.fraud.streams.grace:10m}") Duration grace,
-            @Value("${bankflow.fraud.streams.max-detection-age:1h}") Duration maxDetectionAge,
+            @Value("${bankflow.fraud.streams.max-detection-age:24h}") Duration maxDetectionAge,
             Clock clock,
             MeterRegistry registry) {
         var sink = new DetectionAgeFilter(recorder::record, maxDetectionAge, clock, registry);

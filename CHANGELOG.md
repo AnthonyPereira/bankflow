@@ -4,6 +4,28 @@ Toutes les évolutions notables de BankFlow. Le format suit [Keep a Changelog](h
 
 ## [Non publié]
 
+## [0.5.0] — 2026-12-18
+
+### Ajouté
+
+- **Monitoring** (BF-020) : métriques Prometheus techniques et métier, quatre dashboards Grafana (santé, Kafka, transactions, erreurs), profil Docker `monitoring` en local.
+- **Logs structurés** (BF-020) : JSON avec `correlationId`, propagé en HTTP et dans les en-têtes Kafka.
+- **Tests de résilience** (BF-019) : pannes de Kafka, PostgreSQL et SMTP, rejeux, concurrence ; [rapport](docs/resilience.md).
+
+### Modifié
+
+- **Règles de fraude sur fenêtre** (BF-022, [ADR-011](docs/adr/ADR-011-kafka-streams-regles-fenetrees.md)) : réécrites avec Kafka Streams.
+
+### Corrigé
+
+- **Fraude** : les opérations accumulées pendant un arrêt de moins de 24 h donnent bien des alertes.
+- **Monitoring** : panneau de latence alimenté, `/actuator/health/kafka` consultable, `GRAFANA_ADMIN_PASSWORD` exigé seulement pour le profil `monitoring`.
+
+### Déploiement
+
+- L'image `analytics-fraud-service` utilise désormais un état local Kafka Streams ; sa consommation mémoire est à mesurer après mise en ligne.
+- Prometheus et Grafana ne sont pas encore au compose de production (BF-023-21).
+
 ## [0.4.0] — 2026-12-17
 
 ### Ajouté

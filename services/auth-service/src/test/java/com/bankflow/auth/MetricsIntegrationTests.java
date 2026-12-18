@@ -28,7 +28,14 @@ class MetricsIntegrationTests extends AuthApiTestSupport {
         var response = send(buildRequest("/actuator/health"));
 
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).doesNotContain("db");
-        assertThat(response.body()).doesNotContain("kafka");
+        assertThat(response.body()).doesNotContain("details");
+    }
+
+    @Test
+    void leStatutDeKafkaEstConsultableSansDetail() throws Exception {
+        var response = send(buildRequest("/actuator/health/kafka"));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).doesNotContain("details");
     }
 }
