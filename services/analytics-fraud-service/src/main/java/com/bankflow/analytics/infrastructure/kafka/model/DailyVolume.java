@@ -9,13 +9,16 @@ import java.math.BigDecimal;
 public record DailyVolume(long operations, String totalAmount) {
 
     /** Volume vide d'initialisation, avant la première opération. */
-    public static DailyVolume empty() {
+    public static DailyVolume createEmpty() {
         return new DailyVolume(0, "0.00");
     }
 
     /** Ajoute une opération : le montant est lu depuis son texte, sans conversion en double. */
     public DailyVolume add(String amount) {
-        var total = new BigDecimal(totalAmount).add(new BigDecimal(amount)).setScale(2);
+        var total =
+                new BigDecimal(totalAmount)
+                        .add(new BigDecimal(amount))
+                        .setScale(2, java.math.RoundingMode.HALF_UP);
         return new DailyVolume(operations + 1, total.toPlainString());
     }
 }

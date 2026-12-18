@@ -28,6 +28,7 @@ class StatisticsStreamsConfig {
     @Bean("statsStreamsFactory")
     StreamsBuilderFactoryBean createStatsStreamsFactory(
             KafkaConnectionDetails connection,
+            MeterRegistry registry,
             @Value("${bankflow.stats.streams.state-dir:${java.io.tmpdir}/analytics-stats-streams}")
                     String stateDir) {
         var config =
@@ -45,8 +46,11 @@ class StatisticsStreamsConfig {
                         StreamsConfig.ROCKSDB_CONFIG_SETTER_CLASS_CONFIG,
                         BoundedRocksDbConfig.class);
         var factory = new StreamsBuilderFactoryBean(new KafkaStreamsConfiguration(config));
-        factory.setStreamsUncaughtExceptionHandler(
-                exception -> StreamThreadExceptionResponse.REPLACE_THREAD);
+        var replacements = registry.counter("bankflow.streams.thread.replacements");
+        factory.setStreamsUncaughtExceptionHandler(exception -> {
+            replacements.increment();
+            return StreamThreadExceptionResponse.REPLACE_THREAD;
+        });
         factory.setLeaveGroupOnClose(true);
         return factory;
     }

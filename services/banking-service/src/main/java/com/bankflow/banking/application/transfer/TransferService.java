@@ -107,14 +107,14 @@ public class TransferService {
                 | TransferCurrencyMismatchException
                 | InsufficientFundsException exception) {
             // BF-020-03 : compteur des refus à la création, raison = code métier
-            metrics.recordRejected(rejectionReason(exception));
+            metrics.recordRejected(resolveRejectionReason(exception));
             throw exception;
         } finally {
             MDC.remove(MDC_PROCESSING_ID);
         }
     }
 
-    private static String rejectionReason(RuntimeException exception) {
+    private static String resolveRejectionReason(RuntimeException exception) {
         return switch (exception) {
             case AccountNotFoundException ignored -> "ACCOUNT_NOT_FOUND";
             case CustomerSuspendedException ignored -> "CUSTOMER_SUSPENDED";

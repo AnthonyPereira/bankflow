@@ -39,15 +39,15 @@ public class LiveStatsService {
     }
 
     /** Agrégats du jour courant par devise ; 503 tant que le magasin n'est pas prêt. */
-    public LiveStatsResponse live(boolean demoOnly) {
+    public LiveStatsResponse getLiveStats(boolean demoOnly) {
         var day = LocalDate.now(clock).toString();
         if (demoOnly) {
-            return LiveStatsResponse.empty(day);
+            return LiveStatsResponse.createEmpty(day);
         }
         var volumes = new ArrayList<Volume>();
         try {
-            var store = store();
-            try (var entries = store.prefixScan(day + "|", stringSerializer())) {
+            var store = getStore();
+            try (var entries = store.prefixScan(day + "|", createStringSerializer())) {
                 entries.forEachRemaining(entry -> {
                     var currency = ((String) entry.key).substring(day.length() + 1);
                     var volume = (DailyVolume) entry.value;
@@ -67,11 +67,11 @@ public class LiveStatsService {
         return new LiveStatsResponse(day, volumes);
     }
 
-    private static Serializer<String> stringSerializer() {
+    private static Serializer<String> createStringSerializer() {
         return Serdes.String().serializer();
     }
 
-    private ReadOnlyKeyValueStore<String, DailyVolume> store() {
+    private ReadOnlyKeyValueStore<String, DailyVolume> getStore() {
         var streams = statsFactory.getKafkaStreams();
         if (streams == null || streams.state() != KafkaStreams.State.RUNNING) {
             throw new StatsStoreNotReadyException();
