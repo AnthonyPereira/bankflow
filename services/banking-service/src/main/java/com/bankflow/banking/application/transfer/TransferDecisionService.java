@@ -14,6 +14,7 @@ import com.bankflow.banking.domain.transaction.TransactionType;
 import com.bankflow.banking.domain.transfer.Transfer;
 import com.bankflow.banking.domain.transfer.TransferRepository;
 import com.bankflow.banking.domain.transfer.TransferStatus;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -24,6 +25,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Exécute ou refuse un virement en attente de revue, sur décision d'un conseiller (ADR-008, section
@@ -43,6 +46,7 @@ public class TransferDecisionService {
     private final BankingEvents events;
     private final ProcessedEventRecorder processedEvents;
     private final Clock clock;
+    private final MeterRegistry meters;
 
     TransferDecisionService(
             TransferRepository transfers,
@@ -51,7 +55,8 @@ public class TransferDecisionService {
             LedgerWriter ledgerWriter,
             BankingEvents events,
             ProcessedEventRecorder processedEvents,
-            Clock clock) {
+            Clock clock,
+            MeterRegistry meters) {
         this.transfers = transfers;
         this.accounts = accounts;
         this.customerRefs = customerRefs;
@@ -59,6 +64,7 @@ public class TransferDecisionService {
         this.events = events;
         this.processedEvents = processedEvents;
         this.clock = clock;
+        this.meters = meters;
     }
 
     /**
@@ -104,6 +110,9 @@ public class TransferDecisionService {
             source.release(transfer.getAmount());
             accounts.saveAndFlush(source);
             transfer.markRejected(rejection.reasonCode(), reason, now);
+            // Le virement avait été compté pending_review à sa création : son issue finale est
+            // comptée ici, une seule fois, quand le conseiller le refuse.
+            recordTransferOutcome("rejected");
             events.transferRejected(transfer, source, destination, rejection.reasonCode(), reason);
             return;
         }
@@ -115,6 +124,9 @@ public class TransferDecisionService {
         accounts.saveAndFlush(destination);
 
         transfer.markCompleted(now);
+        // Un virement approuvé par un conseiller est compté completed à sa décision : il n'a pas
+        // été exécuté à la création, seulement compté pending_review.
+        recordTransferOutcome("completed");
         var actor =
                 new Actor(transfer.getPerformedByUserId(), transfer.getPerformedByRole(), false);
         saveLeg(transfer, source, TransactionType.TRANSFER_OUT, LedgerDirection.DEBIT, actor, now);
@@ -153,6 +165,26 @@ public class TransferDecisionService {
             return new Rejection("CUSTOMER_SUSPENDED", null);
         }
         return null;
+    }
+
+    /**
+     * Compteur métier pour les dashboards, incrémenté après le commit comme dans {@code
+     * TransferService} : si la transaction est annulée, l'issue n'a pas eu lieu et ne compte pas.
+     */
+    private void recordTransferOutcome(String outcome) {
+        Runnable increment =
+                () -> meters.counter("bankflow.transfers", "outcome", outcome).increment();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            increment.run();
+                        }
+                    });
+        } else {
+            increment.run();
+        }
     }
 
     /**

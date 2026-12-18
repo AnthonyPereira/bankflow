@@ -1,0 +1,54 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "title": "Virements par issue",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (outcome) (rate(bankflow_transfers_total[5m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "title": "Alertes de fraude par règle",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (rule) (rate(bankflow_fraud_alerts_total[5m]))",
+          "legendFormat": "{{rule}}"
+        }
+      ]
+    },
+    {
+      "title": "Total virements par issue",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 9 },
+      "targets": [
+        {
+          "expr": "sum by (outcome) (bankflow_transfers_total)",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": ["bankflow"],
+  "templating": { "list": [] },
+  "time": { "from": "now-3h", "to": "now" },
+  "timezone": "browser",
+  "title": "Transactions",
+  "uid": "bankflow-transactions",
+  "version": 1
+}

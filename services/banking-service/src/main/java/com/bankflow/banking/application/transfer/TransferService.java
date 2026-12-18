@@ -24,6 +24,7 @@ import com.bankflow.banking.domain.transaction.TransactionType;
 import com.bankflow.banking.domain.transfer.Transfer;
 import com.bankflow.banking.domain.transfer.TransferRepository;
 import com.bankflow.banking.domain.transfer.TransferStatus;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -31,18 +32,24 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.MDC;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Virements entre comptes. Les deux comptes sont verrouillés par identifiant croissant, quel que
- * soit le sens du virement : deux virements croisés ne peuvent pas s'interbloquer.
+ * soit le sens du virement : deux virements croisés ne peuvent pas s'interbloquer. Le {@code
+ * transactionId} est placé dans le MDC pendant le traitement pour suivre le virement dans les logs
+ * (BF-020-07).
  */
 @Service
 @EnableConfigurationProperties(TransfersProperties.class)
 public class TransferService {
 
+    static final String MDC_PROCESSING_ID = "processingId";
     private final AccountAccess access;
     private final AccountRepository accounts;
     private final CustomerRefRepository customerRefs;
@@ -51,6 +58,7 @@ public class TransferService {
     private final Clock clock;
     private final BankingEvents events;
     private final TransfersProperties properties;
+    private final MeterRegistry meters;
 
     TransferService(
             AccountAccess access,
@@ -60,7 +68,8 @@ public class TransferService {
             LedgerWriter ledgerWriter,
             Clock clock,
             BankingEvents events,
-            TransfersProperties properties) {
+            TransfersProperties properties,
+            MeterRegistry meters) {
         this.events = events;
         this.access = access;
         this.accounts = accounts;
@@ -69,6 +78,7 @@ public class TransferService {
         this.ledgerWriter = ledgerWriter;
         this.clock = clock;
         this.properties = properties;
+        this.meters = meters;
     }
 
     /**
@@ -76,6 +86,21 @@ public class TransferService {
      */
     @Transactional
     public TransferView createTransfer(
+            Actor actor,
+            UUID sourceAccountId,
+            String destinationIban,
+            BigDecimal amount,
+            String description) {
+        // Identifiant de corrélation du traitement, indépendant de l'identifiant du virement
+        MDC.put(MDC_PROCESSING_ID, UUID.randomUUID().toString());
+        try {
+            return doCreateTransfer(actor, sourceAccountId, destinationIban, amount, description);
+        } finally {
+            MDC.remove(MDC_PROCESSING_ID);
+        }
+    }
+
+    private TransferView doCreateTransfer(
             Actor actor,
             UUID sourceAccountId,
             String destinationIban,
@@ -136,6 +161,7 @@ public class TransferService {
                             .map(CustomerRef::isDemo)
                             .orElse(false);
             events.transferReviewRequested(pending, source, destination, demo);
+            recordTransferOutcome("pending_review");
             return new TransferView(
                     pending, source.getAccountNumber(), destination.getAccountNumber(), true);
         }
@@ -164,6 +190,7 @@ public class TransferService {
                 actor,
                 now);
         events.transferCompleted(transfer, source, destination, false);
+        recordTransferOutcome("completed");
         return new TransferView(
                 transfer, source.getAccountNumber(), destination.getAccountNumber(), true);
     }
@@ -186,6 +213,28 @@ public class TransferService {
         }
         return new TransferView(
                 transfer, source.getAccountNumber(), destination.getAccountNumber(), sourceVisible);
+    }
+
+    /**
+     * Compteur métier pour les dashboards. Un virement exécuté à la création est compté {@code
+     * completed} ; un virement au-dessus du seuil de revue est compté {@code pending_review} puis,
+     * à la décision du conseiller, {@code completed} ou {@code rejected} par {@code
+     * TransferDecisionService}.
+     */
+    private void recordTransferOutcome(String outcome) {
+        Runnable increment =
+                () -> meters.counter("bankflow.transfers", "outcome", outcome).increment();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            increment.run();
+                        }
+                    });
+        } else {
+            increment.run();
+        }
     }
 
     /**

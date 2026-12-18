@@ -3,16 +3,22 @@ package com.bankflow.analytics.infrastructure.kafka;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bankflow.analytics.AnalyticsTestSupport;
+import com.bankflow.analytics.application.fraud.FraudDetectionRecorder;
+import com.bankflow.analytics.application.fraud.model.FraudDetection;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Règles de fraude fenêtrées (BF-015) : les opérations consommées alimentent l'historique par
- * client, une alerte naît au plus une fois par règle et par fenêtre, l'événement {@code
- * FraudAlertDetected} part dans l'outbox, un rejeu ne duplique rien.
+ * Règles de fraude fenêtrées (BF-022) de bout en bout : la topologie Kafka Streams crée une alerte
+ * par client, règle et tranche, l'événement {@code FraudAlertDetected} part dans l'outbox, un rejeu
+ * ne duplique rien. Les cas de calcul détaillés sont dans {@code FraudStreamsTopologyTests}.
  */
 class FraudRulesIntegrationTests extends AnalyticsTestSupport {
+
+    @Autowired private FraudDetectionRecorder recorder;
 
     @Test
     void cinqOperationsEnDeuxMinutesDeclenchentUneSeuleAlerteRapidSuccession() throws Exception {
@@ -22,9 +28,8 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
         sendDeposit(UUID.randomUUID(), accountId, customerId, "10.00", T1.plusSeconds(30));
         sendTransferOut(UUID.randomUUID(), accountId, customerId, "10.00", T1.plusSeconds(60));
         sendWithdrawal(UUID.randomUUID(), accountId, customerId, "10.00", T1.plusSeconds(90));
-        sendWithdrawal(UUID.randomUUID(), accountId, customerId, "10.00", T1.plusSeconds(120));
+        sendWithdrawal(UUID.randomUUID(), accountId, customerId, "10.00", T1.plusSeconds(110));
 
-        awaitTrue(() -> countOperations(customerId) == 5);
         awaitTrue(() -> countAlerts(customerId, "RAPID_SUCCESSION") == 1);
         var alert =
                 jdbc.queryForMap(
@@ -34,11 +39,6 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
         assertThat(alert.get("severity")).isEqualTo("MEDIUM");
         assertThat(alert.get("status")).isEqualTo("OPEN");
         assertThat((Boolean) alert.get("demo")).isFalse();
-
-        // Une sixième opération dans la fenêtre de la première alerte : aucune nouvelle alerte
-        sendWithdrawal(UUID.randomUUID(), accountId, customerId, "10.00", T1.plusSeconds(200));
-        awaitTrue(() -> countOperations(customerId) == 6);
-        assertThat(countAlerts(customerId, "RAPID_SUCCESSION")).isEqualTo(1);
     }
 
     @Test
@@ -80,7 +80,7 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
     }
 
     @Test
-    void leMemeEventIdRejeteNeDupliqueNiOperationNiAlerte() throws Exception {
+    void leMemeEventIdRejeteNeDupliqueNiLOperationNiLAlerte() throws Exception {
         var customerId = UUID.randomUUID();
         var accountId = UUID.randomUUID();
         var last = UUID.randomUUID();
@@ -92,54 +92,37 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
         send("bank.transactions", accountId.toString(), replayed);
         send("bank.transactions", accountId.toString(), replayed);
 
-        awaitTrue(() -> countOperations(customerId) == 5);
+        awaitTrue(() -> countAlerts(customerId, "RAPID_SUCCESSION") == 1);
         assertThat(countAlerts(customerId, "RAPID_SUCCESSION")).isEqualTo(1);
     }
 
     @Test
-    void unDepotEstEnregistreCommeOperationSansAlerte() throws Exception {
+    void uneAlerteExistanteAMoinsDUneFenetreNEstPasDoublee() {
         var customerId = UUID.randomUUID();
-        var accountId = UUID.randomUUID();
-        sendDeposit(UUID.randomUUID(), accountId, customerId, "1000.00", T1);
+        // Alerte de la 0.4.0 : identifiant aléatoire
+        recorder.record(createDetection(customerId, T1));
+        jdbc.update(
+                "UPDATE fraud_alerts SET id = ? WHERE customer_id = ?",
+                UUID.randomUUID(),
+                customerId);
 
-        awaitTrue(() -> countOperations(customerId) == 1);
-        var kind =
-                jdbc.queryForObject(
-                        "SELECT kind FROM customer_operations WHERE customer_id = ?",
-                        String.class,
-                        customerId);
-        assertThat(kind).isEqualTo("DEPOSIT");
-        assertThat(countAlerts(customerId, "RAPID_SUCCESSION")).isZero();
-        assertThat(countAlerts(customerId, "CUMULATIVE_AMOUNT")).isZero();
+        recorder.record(createDetection(customerId, T1.plusSeconds(3600)));
+
+        assertThat(countAlerts(customerId, "CUMULATIVE_AMOUNT")).isEqualTo(1);
+        assertThat(countOutboxFraudAlerts(customerId)).isEqualTo(1);
+
+        recorder.record(createDetection(customerId, T1.plus(Duration.ofHours(25))));
+        assertThat(countAlerts(customerId, "CUMULATIVE_AMOUNT")).isEqualTo(2);
     }
 
-    @Test
-    void desOperationsPosterieuresEnregistreesNeDeclenchentAucuneAlertePourUneOperationAncienne()
-            throws Exception {
-        var customerId = UUID.randomUUID();
-        var accountId = UUID.randomUUID();
-        // Cinq retraits espacés d'une heure : aucune alerte entre eux
-        for (var i = 0; i < 5; i++) {
-            sendWithdrawal(
-                    UUID.randomUUID(), accountId, customerId, "10.00", T1.plusSeconds(3600L * i));
-        }
-        awaitTrue(() -> countOperations(customerId) == 5);
-
-        // Une opération ancienne arrive après coup : son historique s'arrête à occurredAt
-        sendWithdrawal(UUID.randomUUID(), accountId, customerId, "10.00", T1);
-        awaitTrue(() -> countOperations(customerId) == 6);
-
-        assertThat(countAlerts(customerId, "RAPID_SUCCESSION")).isZero();
-        assertThat(countAlerts(customerId, "CUMULATIVE_AMOUNT")).isZero();
-    }
-
-    private int countOperations(UUID customerId) {
-        var count =
-                jdbc.queryForObject(
-                        "SELECT count(*) FROM customer_operations WHERE customer_id = ?",
-                        Long.class,
-                        customerId);
-        return count != null ? count.intValue() : 0;
+    private static FraudDetection createDetection(UUID customerId, Instant detectedAt) {
+        return new FraudDetection(
+                customerId,
+                "CUMULATIVE_AMOUNT",
+                "HIGH",
+                "Cumul supérieur au plafond",
+                detectedAt,
+                Duration.ofHours(24));
     }
 
     private int countAlerts(UUID customerId, String ruleCode) {
@@ -199,24 +182,37 @@ class FraudRulesIntegrationTests extends AnalyticsTestSupport {
 
     private static String depositMessage(
             UUID eventId, UUID accountId, UUID customerId, String amount, Instant occurredAt) {
-        return """
-        {"eventId":"%s","eventType":"DepositCompleted","eventVersion":1,\
-        "occurredAt":"%s","producer":"banking-service","payload":{\
-        "transactionId":"%s","accountId":"%s","customerId":"%s","amount":"%s",\
-        "currency":"EUR","balanceAfter":"650.00","performedByRole":"CLIENT"}}\
-        """
-                .formatted(eventId, occurredAt, UUID.randomUUID(), accountId, customerId, amount);
+        return bankingMessage(
+                eventId, "DepositCompleted", accountId, customerId, amount, occurredAt);
     }
 
     private static String withdrawalMessage(
             UUID eventId, UUID accountId, UUID customerId, String amount, Instant occurredAt) {
+        return bankingMessage(
+                eventId, "WithdrawalCompleted", accountId, customerId, amount, occurredAt);
+    }
+
+    private static String bankingMessage(
+            UUID eventId,
+            String type,
+            UUID accountId,
+            UUID customerId,
+            String amount,
+            Instant occurredAt) {
         return """
-        {"eventId":"%s","eventType":"WithdrawalCompleted","eventVersion":1,\
+        {"eventId":"%s","eventType":"%s","eventVersion":1,\
         "occurredAt":"%s","producer":"banking-service","payload":{\
         "transactionId":"%s","accountId":"%s","customerId":"%s","amount":"%s",\
         "currency":"EUR","balanceAfter":"120.00","performedByRole":"CLIENT"}}\
         """
-                .formatted(eventId, occurredAt, UUID.randomUUID(), accountId, customerId, amount);
+                .formatted(
+                        eventId,
+                        type,
+                        occurredAt,
+                        UUID.randomUUID(),
+                        accountId,
+                        customerId,
+                        amount);
     }
 
     private static String transferMessage(

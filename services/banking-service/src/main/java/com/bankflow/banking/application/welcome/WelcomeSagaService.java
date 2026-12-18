@@ -112,6 +112,11 @@ public class WelcomeSagaService {
             return;
         }
         if (customer.isSuspended()) {
+            // La saga est terminée : la ligne annulée sans compte trace l'abandon, pour qu'une
+            // commande republiée après réactivation du client ne rouvre rien.
+            var abandoned = new WelcomeAccount(sagaId, customerId, null);
+            abandoned.markCancelled();
+            welcomeAccounts.saveAndFlush(abandoned);
             events.welcomeSkipped(sagaId, customerId, "Client suspendu");
             return;
         }
@@ -156,6 +161,9 @@ public class WelcomeSagaService {
                                 new InvalidWelcomeEventException(
                                         "Client de la saga inconnu : " + welcome.getCustomerId()));
         if (customer.isSuspended()) {
+            // La saga est terminée sans bonus : la ligne annulée trace l'abandon, pour qu'une
+            // commande republiée après réactivation du client ne verse rien.
+            welcome.markCancelled();
             events.welcomeSkipped(sagaId, customerId, "Client suspendu");
             return;
         }
@@ -165,6 +173,9 @@ public class WelcomeSagaService {
                                 new InvalidWelcomeEventException(
                                         "Compte de la saga inconnu : " + welcome.getAccountId()));
         if (account.isClosed()) {
+            // Le compte n'existera plus jamais pour cette saga : la ligne annulée trace
+            // l'abandon, pour qu'une commande republiée ne verse rien.
+            welcome.markCancelled();
             events.welcomeSkipped(sagaId, customerId, "Compte clôturé");
             return;
         }

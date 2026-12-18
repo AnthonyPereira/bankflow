@@ -87,15 +87,24 @@ server:
   port: 8081
 
 management:
+  metrics:
+    distribution:
+      # Seaux nécessaires au panneau de latence p50/p95/p99 de Grafana
+      percentiles-histogram:
+        "[http.server.requests]": true
   endpoints:
     web:
       exposure:
-        # Pas de prometheus en 0.1.0 : protégé par JWT, il ne pourrait pas être scrapé
-        include: health,info
+        include: health,prometheus
   endpoint:
     health:
+      show-details: never
+      # Statut par composant, sans détail : sans cela /actuator/health/kafka répond 404
+      show-components: always
       probes:
         enabled: true
       group:
         readiness:
           include: readinessState,db
+        # Kafka est suivi par son indicateur seul (/actuator/health/kafka) : une panne ne rend jamais
+        # le service DOWN, l'indicateur renvoie UNKNOWN (BF-019-01)

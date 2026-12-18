@@ -2,7 +2,7 @@
 
 Docker Compose, PostgreSQL, Kafka (KRaft), Kafka UI et Mailpit.
 
-Mis en place aux lots **BF-002** (PostgreSQL, Mailpit) et **BF-003** (Kafka). Le monitoring (Prometheus et Grafana) est **prévu** au lot **BF-020** : aucun Prometheus ni Grafana n'est encore déployé. Les services, sauf l'Auth Service, exposent `/actuator/prometheus`, mais derrière un JWT : il faudra ouvrir cette route au réseau interne au moment de BF-020.
+Mis en place aux lots **BF-002** (PostgreSQL, Mailpit) et **BF-003** (Kafka). Le monitoring (Prometheus et Grafana) est en place au lot **BF-020** : il démarre en local avec le profil Docker `monitoring` (`docker compose --profile monitoring up -d`). Chaque service expose `/actuator/prometheus` sans jeton, mais la Gateway ne route pas `/actuator` : la route n'est jamais joignable depuis Internet, Prometheus scrape les services directement sur le réseau Docker interne. Le monitoring n'est pas encore déployé en production.
 
 PostgreSQL et `kafka-init` sont construits depuis `infra/postgres` et `infra/kafka`, et le broker Kafka utilise le même digest : l'environnement local tourne sur les mêmes images que la production.
 

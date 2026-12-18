@@ -1,5 +1,6 @@
 package com.bankflow.analytics.infrastructure.kafka;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -9,10 +10,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.apache.kafka.common.errors.SerializationException;
+import org.apache.kafka.common.header.Header;
+import org.apache.kafka.common.header.internals.RecordHeader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -38,6 +43,8 @@ public class OutboxPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
     private static final String PRODUCER = "analytics-fraud-service";
+    static final String CORRELATION_ID_HEADER = "correlationId";
+    static final String MDC_CORRELATION_ID = "correlationId";
     private static final long MAX_BACKOFF_SECONDS = 300;
     private static final int MAX_ERROR_LENGTH = 500;
 
@@ -87,14 +94,16 @@ public class OutboxPublisher {
             String key,
             String payload,
             Instant occurredAt,
-            int attempts) {}
+            int attempts,
+            String correlationId) {}
 
     private int publishPending() {
         var now = Timestamp.from(clock.instant());
         List<Pending> pending =
                 jdbc.query(
                         "SELECT e.id, e.event_type, e.event_version, e.topic, e.message_key,"
-                                + " e.payload::text AS payload, e.occurred_at, e.attempts"
+                                + " e.payload::text AS payload, e.occurred_at, e.attempts,"
+                                + " e.correlation_id"
                                 + " FROM outbox_events e"
                                 + " WHERE e.status = 'PENDING' AND e.next_attempt_at <= ?"
                                 // Un antérieur de même clé, en attente ou FAILED, bloque les
@@ -114,7 +123,8 @@ public class OutboxPublisher {
                                         rs.getString("message_key"),
                                         rs.getString("payload"),
                                         rs.getTimestamp("occurred_at").toInstant(),
-                                        rs.getInt("attempts")),
+                                        rs.getInt("attempts"),
+                                        rs.getString("correlation_id")),
                         now,
                         now,
                         batchSize);
@@ -129,9 +139,9 @@ public class OutboxPublisher {
                 continue;
             }
             try {
-                kafkaTemplate
-                        .send(event.topic(), event.key(), json)
-                        .get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
+                var record = new ProducerRecord<>(event.topic(), event.key(), json);
+                buildCorrelationHeaders(event).forEach(record.headers()::add);
+                kafkaTemplate.send(record).get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
             } catch (InterruptedException exception) {
                 // Arrêt du service : la tentative ne compte pas
                 Thread.currentThread().interrupt();
@@ -149,6 +159,24 @@ public class OutboxPublisher {
             published++;
         }
         return published;
+    }
+
+    /**
+     * En-tête {@code correlationId} du message : la valeur conservée à l'écriture de l'outbox
+     * (requête d'origine) si présente, sinon celle du MDC, sinon l'identifiant de l'événement.
+     */
+    static List<Header> buildCorrelationHeaders(String mdcValue, String storedId, UUID eventId) {
+        var value = storedId != null && !storedId.isBlank() ? storedId : mdcValue;
+        if (value == null || value.isBlank()) {
+            value = eventId.toString();
+        }
+        return List.of(
+                new RecordHeader(CORRELATION_ID_HEADER, value.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private List<Header> buildCorrelationHeaders(Pending event) {
+        return buildCorrelationHeaders(
+                MDC.get(MDC_CORRELATION_ID), event.correlationId(), event.id());
     }
 
     private String buildEnvelope(Pending event) {

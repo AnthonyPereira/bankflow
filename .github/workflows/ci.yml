@@ -68,6 +68,46 @@ jobs:
           path: services/${{ matrix.service }}/target/surefire-reports/
           retention-days: 7
 
+  # Tests de résilience (BF-019) : conteneurs Docker suspendus et relevés. L'échec ne bloque
+  # pas la fusion : le résultat est consulté dans docs/resilience.md.
+  resilience:
+    name: resilience (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - banking-service
+          - notification-service
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: JDK 27 (Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+          cache-dependency-path: services/${{ matrix.service }}/pom.xml
+
+      - name: Maven verify (groupe resilience)
+        run: ./mvnw -B -ntp -Presilience verify -Dgroups=resilience
+
+      - name: Rapports de tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: surefire-resilience-${{ matrix.service }}
+          path: services/${{ matrix.service }}/target/surefire-reports/
+          retention-days: 7
+
   frontend:
     name: frontend
     runs-on: ubuntu-latest

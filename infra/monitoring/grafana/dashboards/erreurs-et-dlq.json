@@ -1,0 +1,74 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "title": "Messages en DLT par topic",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (topic) (rate(bankflow_dlt_messages_total[5m]))",
+          "legendFormat": "{{topic}}"
+        }
+      ]
+    },
+    {
+      "title": "Notifications en échec",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (job) (rate(bankflow_notifications_failed_total[5m]))",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "title": "Outbox en attente et en échec",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 9 },
+      "targets": [
+        {
+          "expr": "sum by (job) (bankflow_outbox_pending)",
+          "legendFormat": "{{job}} en attente"
+        },
+        {
+          "expr": "sum by (job) (bankflow_outbox_failed)",
+          "legendFormat": "{{job}} en échec"
+        }
+      ]
+    },
+    {
+      "title": "Totaux DLT et outbox",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus-bankflow" },
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 18 },
+      "targets": [
+        {
+          "expr": "sum by (topic) (bankflow_dlt_messages_total)",
+          "legendFormat": "DLT {{topic}}"
+        },
+        {
+          "expr": "sum by (job) (bankflow_outbox_failed)",
+          "legendFormat": "Outbox en échec {{job}}"
+        }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": ["bankflow"],
+  "templating": { "list": [] },
+  "time": { "from": "now-3h", "to": "now" },
+  "timezone": "browser",
+  "title": "Erreurs et DLQ",
+  "uid": "bankflow-erreurs-dlq",
+  "version": 1
+}

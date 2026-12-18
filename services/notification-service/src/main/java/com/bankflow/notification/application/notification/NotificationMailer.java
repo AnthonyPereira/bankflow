@@ -1,5 +1,6 @@
 package com.bankflow.notification.application.notification;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.mail.MessagingException;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -52,6 +53,7 @@ public class NotificationMailer {
     private final Clock clock;
     private final String from;
     private final int maxAttempts;
+    private final MeterRegistry meters;
 
     NotificationMailer(
             JdbcTemplate jdbc,
@@ -60,7 +62,8 @@ public class NotificationMailer {
             TemplateEngine templateEngine,
             Clock clock,
             @Value("${bankflow.notifications.from}") String from,
-            @Value("${bankflow.notifications.max-attempts}") int maxAttempts) {
+            @Value("${bankflow.notifications.max-attempts}") int maxAttempts,
+            MeterRegistry meters) {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.mailSender = mailSender;
@@ -68,6 +71,7 @@ public class NotificationMailer {
         this.clock = clock;
         this.from = from;
         this.maxAttempts = maxAttempts;
+        this.meters = meters;
     }
 
     /** Envoie un lot de notifications en attente et renvoie le nombre d'emails envoyés. */
@@ -156,6 +160,8 @@ public class NotificationMailer {
                 Timestamp.from(now.plus(delay)),
                 notification.id());
         if (abandoned) {
+            // Échec définitif : tous les essais ont échoué, l'email ne partira jamais
+            meters.counter("bankflow.notifications.failed").increment();
             log.error(
                     "Notification {} abandonnée après {} essais ({})",
                     notification.id(),

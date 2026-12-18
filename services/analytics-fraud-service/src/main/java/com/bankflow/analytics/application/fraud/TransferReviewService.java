@@ -37,16 +37,19 @@ public class TransferReviewService {
     private final ProcessedEventRecorder processedEvents;
     private final FraudEvents events;
     private final Clock clock;
+    private final AlertCounter alerts;
 
     TransferReviewService(
             JdbcTemplate jdbc,
             ProcessedEventRecorder processedEvents,
             FraudEvents events,
-            Clock clock) {
+            Clock clock,
+            AlertCounter alerts) {
         this.jdbc = jdbc;
         this.processedEvents = processedEvents;
         this.events = events;
         this.clock = clock;
+        this.alerts = alerts;
     }
 
     /**
@@ -86,6 +89,7 @@ public class TransferReviewService {
                 "Virement en attente de validation : montant supérieur au seuil de revue.",
                 requested.demo(),
                 Timestamp.from(requested.requestedAt()));
+        alerts.countAfterCommit(RULE_HIGH_AMOUNT);
     }
 
     /** Liste paginée des revues du statut demandé, triée par date de demande croissante. */

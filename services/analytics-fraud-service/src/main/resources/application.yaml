@@ -19,6 +19,14 @@ spring:
     locations: classpath:db/migration
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    streams:
+      # Règles fenêtrées (BF-022) : même cluster, application.id propre
+      application-id: analytics-fraud-streams
+      state-dir: ${FRAUD_STREAMS_STATE_DIR:${java.io.tmpdir}/analytics-fraud-streams}
+      properties:
+        commit.interval.ms: 1000
+        # Mémoire de RocksDB bornée pour le conteneur de 512 Mo (ADR-011)
+        rocksdb.config.setter: com.bankflow.analytics.infrastructure.kafka.BoundedRocksDbConfig
     producer:
       # Le broker confirme l'écriture et les renvois ne créent pas de doublon
       acks: all
@@ -50,11 +58,16 @@ server:
   port: 8085
 
 bankflow:
-  customer-operations:
-    # Purge nocturne des opérations de plus de 35 jours, fenêtre maximale des règles de fraude
-    retention: 35d
-    purge-cron: "0 55 3 * * *"
   fraud:
+    streams:
+      # État des fenêtres sur disque (RocksDB) ; le profil test passe en mémoire
+      in-memory-state: false
+      # Retard toléré sur le temps de flux : une opération plus ancienne est ignorée ;
+      # 10 minutes pour absorber une panne de Kafka ou de la base (ADR-011)
+      grace: 10m
+      # Détections plus anciennes ignorées sans alerte (rejeu de l'historique par un nouveau groupe) ;
+      # 24 h pour ne pas perdre le retard accumulé pendant un arrêt du serveur
+      max-detection-age: 24h
     rapid-succession:
       # Au moins 5 opérations du même client dans les 2 minutes (BF-015-02)
       count: 5
@@ -82,14 +95,24 @@ bankflow:
     purge-cron: "0 45 3 * * *"
 
 management:
+  metrics:
+    distribution:
+      # Seaux nécessaires au panneau de latence p50/p95/p99 de Grafana
+      percentiles-histogram:
+        "[http.server.requests]": true
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        include: health,prometheus
   endpoint:
     health:
+      show-details: never
+      # Statut par composant, sans détail : sans cela /actuator/health/kafka répond 404
+      show-components: always
       probes:
         enabled: true
       group:
         readiness:
           include: readinessState,db
+        # Kafka est suivi par son indicateur seul (/actuator/health/kafka) : une panne ne rend jamais
+        # le service DOWN, l'indicateur renvoie UNKNOWN (BF-019-01)

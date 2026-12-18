@@ -7,8 +7,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.UUID;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -17,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Consommation de {@code OnboardingFailed} de bout en bout : l'utilisateur est désactivé, ses
  * refresh tokens révoqués et sa connexion refusée avec un message explicite.
  */
+@AutoConfigureMetrics
 class OnboardingFailureConsumerIntegrationTests extends AuthApiTestSupport {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -79,6 +84,53 @@ class OnboardingFailureConsumerIntegrationTests extends AuthApiTestSupport {
                                 Boolean.class,
                                 UUID.fromString(userId)))
                 .isTrue();
+    }
+
+    @Test
+    void unMessageIllisibleVaEnDltEtEstCompte() throws Exception {
+        var garbage = "pas du json {" + UUID.randomUUID();
+        kafkaTemplate.send(OnboardingFailureConsumer.TOPIC, "tests", garbage).get();
+
+        assertThat(awaitDeadLetter(garbage)).isTrue();
+        // Chaque message envoyé en DLT incrémente le compteur avec son topic de destination
+        assertThat(prometheus())
+                .contains("bankflow_dlt_messages_total{topic=\"bank.onboarding-failures.DLT\"}");
+    }
+
+    /** Sortie du point Prometheus du service, accessible sans jeton. */
+    private String prometheus() throws Exception {
+        var response = send(buildRequest("/actuator/prometheus"));
+        assertThat(response.statusCode()).isEqualTo(200);
+        return response.body();
+    }
+
+    /** Lit le DLT jusqu'à y trouver cette valeur (attente bornée). */
+    private boolean awaitDeadLetter(String value) throws InterruptedException {
+        var properties =
+                java.util.Map.<String, Object>of(
+                        ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                        kafkaTemplate
+                                .getProducerFactory()
+                                .getConfigurationProperties()
+                                .get(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG),
+                        ConsumerConfig.GROUP_ID_CONFIG,
+                        "test-dlt-" + UUID.randomUUID(),
+                        ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                        "earliest");
+        try (var consumer =
+                new KafkaConsumer<>(
+                        properties, new StringDeserializer(), new StringDeserializer())) {
+            consumer.subscribe(java.util.List.of(OnboardingFailureConsumer.TOPIC + ".DLT"));
+            var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+            while (System.nanoTime() < deadline) {
+                for (var record : consumer.poll(Duration.ofMillis(500))) {
+                    if (value.equals(record.value())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private void sendOnboardingFailed(String sagaId, String userId) throws Exception {

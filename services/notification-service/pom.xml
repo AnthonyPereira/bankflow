@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.bankflow</groupId>
     <artifactId>notification-service</artifactId>
-    <version>0.4.0</version>
+    <version>0.5.0</version>
     <name>notification-service</name>
     <description>BankFlow - Notification Service</description>
     <properties>
@@ -19,6 +19,7 @@
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <google-java-format.version>2.0.0</google-java-format.version>
         <springdoc.version>3.2.1</springdoc.version>
+        <surefire.excludedGroups>resilience</surefire.excludedGroups>
     </properties>
     <dependencies>
         <dependency>
@@ -195,6 +196,15 @@
                 </executions>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Les tests de résilience démarrent leurs propres conteneurs et sont
+                         lancés par le profil « resilience » (BF-019) -->
+                    <excludedGroups>${surefire.excludedGroups}</excludedGroups>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>${jacoco-maven-plugin.version}</version>
@@ -215,5 +225,15 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>resilience</id>
+            <properties>
+                <!-- Seul le groupe « resilience » est lancé (-Dgroups=resilience) -->
+                <surefire.excludedGroups></surefire.excludedGroups>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>

@@ -2,14 +2,25 @@
 spring:
   main:
     banner-mode: "off"
+  kafka:
+    streams:
+      properties:
+        # Les messages publiés avant le démarrage de la topologie restent visibles
+        consumer.auto.offset.reset: earliest
 
 bankflow:
   demo:
     # Aucun nettoyage nocturne pendant les tests
     cleanup-cron: "-"
-  customer-operations:
-    # Aucune purge nocturne pendant les tests
-    purge-cron: "-"
+  fraud:
+    streams:
+      # État des fenêtres en mémoire pendant les tests
+      in-memory-state: true
+      # Les tests partagent le temps de flux avec des dates d'événements très différentes :
+      # aucune opération ne doit être ignorée comme tardive
+      grace: 30d
+      # Les dates d'événements des tests sont arbitraires : aucune détection n'est trop ancienne
+      max-detection-age: 3650d
 
 logging:
   level:

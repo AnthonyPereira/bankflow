@@ -222,6 +222,28 @@ class RateLimitIntegrationTests {
         }
     }
 
+    @Test
+    void laLimiteDuFluxSappliqueAussiAuxRequetesHead() throws Exception {
+        var ip = "203.0.113.74";
+        assertThat(head("/api/notifications/stream", ip).statusCode()).isNotEqualTo(429);
+        assertThat(get("/api/notifications/stream", ip).statusCode()).isNotEqualTo(429);
+
+        // HEAD est routé par Spring comme un GET : il consomme la même limite
+        var refused = head("/api/notifications/stream", ip);
+
+        assertThat(refused.statusCode()).isEqualTo(429);
+        assertThat(refused.headers().firstValue("Retry-After")).isPresent();
+    }
+
+    private HttpResponse<String> head(String path, String clientIp) throws Exception {
+        var request =
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                        .header("X-Forwarded-For", clientIp)
+                        .method("HEAD", HttpRequest.BodyPublishers.noBody())
+                        .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     private HttpResponse<String> get(String path, String clientIp) throws Exception {
         var request =
                 HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))

@@ -564,18 +564,18 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** prouver la robustesse du système face aux pannes.
 
 ### Tâches (scénarios à automatiser ou à documenter)
-- [ ] BF-019-01 — Kafka indisponible : les opérations bancaires continuent, l'outbox s'accumule puis est publiée
-- [ ] BF-019-02 — Un consommateur s'arrête puis redémarre : il reprend à l'offset validé, sans perte
-- [ ] BF-019-03 — Un événement est reçu plusieurs fois : un seul effet métier
-- [ ] BF-019-04 — Un événement est invalide : il part en DLQ et la partition n'est pas bloquée
-- [ ] BF-019-05 — PostgreSQL indisponible : erreurs propres, retry côté consommateurs, aucune corruption
-- [ ] BF-019-06 — Un service redémarre après une transaction : l'état reste cohérent et l'outbox est reprise
-- [ ] BF-019-07 — La publication Outbox échoue puis reprend
-- [ ] BF-019-08 — SMTP indisponible : aucune notification perdue
-- [ ] BF-019-09 — Tests financiers : équilibre global du ledger, absence de double débit et de double crédit
-- [ ] BF-019-10 — Tests de virements simultanés en charge et de clés d'idempotence concurrentes
-- [ ] BF-019-11 — Vérifier l'absence de solde négatif sous concurrence
-- [ ] BF-019-12 — Écrire le rapport de résilience (`docs/resilience.md`) : scénario, résultat attendu, résultat obtenu
+- [x] BF-019-01 — Kafka indisponible : les opérations bancaires continuent, l'outbox s'accumule puis est publiée
+- [x] BF-019-02 — Un consommateur s'arrête puis redémarre : il reprend à l'offset validé, sans perte
+- [x] BF-019-03 — Un événement est reçu plusieurs fois : un seul effet métier
+- [x] BF-019-04 — Un événement est invalide : il part en DLQ et la partition n'est pas bloquée
+- [x] BF-019-05 — PostgreSQL indisponible : erreurs propres, retry côté consommateurs, aucune corruption
+- [x] BF-019-06 — Un service redémarre après une transaction : l'état reste cohérent et l'outbox est reprise
+- [x] BF-019-07 — La publication Outbox échoue puis reprend
+- [x] BF-019-08 — SMTP indisponible : aucune notification perdue
+- [x] BF-019-09 — Tests financiers : équilibre global du ledger, absence de double débit et de double crédit
+- [x] BF-019-10 — Tests de virements simultanés en charge et de clés d'idempotence concurrentes
+- [x] BF-019-11 — Vérifier l'absence de solde négatif sous concurrence
+- [x] BF-019-12 — Écrire le rapport de résilience (`docs/resilience.md`) : scénario, résultat attendu, résultat obtenu
 
 ### Critères de validation
 - [ ] Tous les scénarios de la section 11.3 du cahier des charges sont passés et documentés
@@ -585,16 +585,16 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 ## BF-020 — Monitoring : Prometheus et Grafana
 
 ### Tâches
-- [ ] BF-020-01 — Actuator et Micrometer : exposer `/actuator/prometheus` (accès restreint)
-- [ ] BF-020-02 — Ajouter les health indicators PostgreSQL et Kafka
-- [ ] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
-- [ ] BF-020-04 — Exposer le lag des consumer groups (kafka-exporter ou métriques client)
-- [ ] BF-020-05 — Ajouter Prometheus au Docker Compose (scrape config)
-- [ ] BF-020-06 — Ajouter Grafana avec provisioning : dashboards « Santé des services », « Activité Kafka », « Transactions », « Erreurs et DLQ »
-- [ ] BF-020-11 — Publier Grafana en lecture seule anonyme (rôle `Viewer`, sans édition ni exploration), avec uniquement des métriques techniques et agrégées, aucune donnée client. Prometheus reste interne
-- [ ] BF-020-07 — Mettre en place des logs structurés JSON (date, niveau, service, `correlationId`, `transactionId`)
-- [ ] BF-020-08 — Propager le `correlationId` en HTTP et dans les en-têtes Kafka (MDC)
-- [ ] BF-020-09 — Masquer les données sensibles dans les logs (tokens, mots de passe, données bancaires)
+- [x] BF-020-01 — Actuator et Micrometer : exposer `/actuator/prometheus` (accès restreint)
+- [x] BF-020-02 — Ajouter les health indicators PostgreSQL et Kafka
+- [~] BF-020-03 — Définir les métriques métier : virements (nombre, montants, échecs ; restent les montants et les refus à la création), outbox en attente, messages DLQ, notifications en échec, alertes de fraude
+- [x] BF-020-04 — Exposer le lag des consumer groups (kafka-exporter ou métriques client)
+- [x] BF-020-05 — Ajouter Prometheus au Docker Compose (scrape config)
+- [x] BF-020-06 — Ajouter Grafana avec provisioning : dashboards « Santé des services », « Activité Kafka », « Transactions », « Erreurs et DLQ »
+- [x] BF-020-11 — Publier Grafana en lecture seule anonyme (rôle `Viewer`, sans édition ni exploration), avec uniquement des métriques techniques et agrégées, aucune donnée client. Prometheus reste interne
+- [x] BF-020-07 — Mettre en place des logs structurés JSON (date, niveau, service, `correlationId`, `transactionId`)
+- [x] BF-020-08 — Propager le `correlationId` en HTTP et dans les en-têtes Kafka (MDC)
+- [x] BF-020-09 — Masquer les données sensibles dans les logs (tokens, mots de passe, données bancaires)
 - [ ] BF-020-10 — (Optionnel) Ajouter des règles d'alerte Prometheus (lag élevé, DLQ non vide, outbox bloquée)
 
 ### Critères de validation
@@ -628,12 +628,12 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** traitement de flux en temps réel.
 
 ### Tâches
-- [ ] BF-022-01 — Introduire Kafka Streams dans l'Analytics & Fraud Service
-- [ ] BF-022-02 — Réécrire la règle `RAPID_SUCCESSION` (elle remplace la version classique ; `HIGH_AMOUNT` reste une règle classique) avec des fenêtres temporelles (windowed count par client)
-- [ ] BF-022-03 — Réécrire la règle `CUMULATIVE_AMOUNT` avec une agrégation fenêtrée
+- [x] BF-022-01 — Introduire Kafka Streams dans l'Analytics & Fraud Service
+- [x] BF-022-02 — Réécrire la règle `RAPID_SUCCESSION` (elle remplace la version classique ; `HIGH_AMOUNT` reste une règle classique) avec des fenêtres temporelles (windowed count par client)
+- [x] BF-022-03 — Réécrire la règle `CUMULATIVE_AMOUNT` avec une agrégation fenêtrée
 - [ ] BF-022-04 — (Optionnel) Calculer des statistiques temps réel via KTable et state stores
-- [ ] BF-022-05 — Utiliser `TopologyTestDriver` pour les tests
-- [ ] BF-022-06 — Comparer avec l'approche consumer classique (documentation)
+- [x] BF-022-05 — Utiliser `TopologyTestDriver` pour les tests
+- [x] BF-022-06 — Comparer avec l'approche consumer classique (documentation)
 
 ### Critères de validation
 - [ ] Au moins une règle de fraude fonctionne via Kafka Streams et est testée
@@ -680,7 +680,7 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 - [x] BF-023-18 — Gateway : déclarer `trusted-proxies` (adresses privées : `10.x`, `172.16-31.x`, `192.168.x`, `127.x`, `::1`, `fc..:`) pour que les en-têtes `X-Forwarded-*` envoyés par le front soient suivis. Critère : `POST /api/accounts` derrière le front renvoie un en-tête `Location` public (`http://localhost:8088/api/accounts/{id}` en local), avec un test d'intégration de la Gateway si possible
 
 - [x] BF-023-19 — Mettre en ligne le Notification Service (`0.3.0`), après avoir mesuré la mémoire disponible sur le serveur
-- [ ] BF-023-20 — Mettre en ligne l'Analytics & Fraud Service (`0.4.0`)
+- [x] BF-023-20 — Mettre en ligne l'Analytics & Fraud Service (`0.4.0`)
 - [ ] BF-023-21 — Mettre en ligne Prometheus et Grafana (`0.5.0`), Grafana en lecture seule sous un chemin dédié (modification de `deploy-platform` sur demande explicite de l'utilisateur)
 
 ### Critères de validation — Déploiement
