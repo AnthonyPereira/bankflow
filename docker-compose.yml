@@ -297,6 +297,7 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
       GF_USERS_VIEWERS_CAN_EDIT: "false"
       GF_EXPLORE_ENABLED: "false"
       GF_ALERTING_ENABLED: "false"
@@ -304,7 +305,7 @@ services:
       # Servi sous /grafana/ derrière Traefik en production
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-adminbankflow}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?à définir dans .env}
       GF_USERS_DEFAULT_THEME: light
     volumes:
       - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
