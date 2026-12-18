@@ -564,18 +564,18 @@ Au jalon MVP 2, il faut aussi BF-006-11 (rattrapage des profils), BF-009-08 (don
 **Objectif pédagogique :** prouver la robustesse du système face aux pannes.
 
 ### Tâches (scénarios à automatiser ou à documenter)
-- [ ] BF-019-01 — Kafka indisponible : les opérations bancaires continuent, l'outbox s'accumule puis est publiée
-- [ ] BF-019-02 — Un consommateur s'arrête puis redémarre : il reprend à l'offset validé, sans perte
-- [ ] BF-019-03 — Un événement est reçu plusieurs fois : un seul effet métier
-- [ ] BF-019-04 — Un événement est invalide : il part en DLQ et la partition n'est pas bloquée
-- [ ] BF-019-05 — PostgreSQL indisponible : erreurs propres, retry côté consommateurs, aucune corruption
-- [ ] BF-019-06 — Un service redémarre après une transaction : l'état reste cohérent et l'outbox est reprise
-- [ ] BF-019-07 — La publication Outbox échoue puis reprend
-- [ ] BF-019-08 — SMTP indisponible : aucune notification perdue
-- [ ] BF-019-09 — Tests financiers : équilibre global du ledger, absence de double débit et de double crédit
-- [ ] BF-019-10 — Tests de virements simultanés en charge et de clés d'idempotence concurrentes
-- [ ] BF-019-11 — Vérifier l'absence de solde négatif sous concurrence
-- [ ] BF-019-12 — Écrire le rapport de résilience (`docs/resilience.md`) : scénario, résultat attendu, résultat obtenu
+- [x] BF-019-01 — Kafka indisponible : les opérations bancaires continuent, l'outbox s'accumule puis est publiée
+- [x] BF-019-02 — Un consommateur s'arrête puis redémarre : il reprend à l'offset validé, sans perte
+- [x] BF-019-03 — Un événement est reçu plusieurs fois : un seul effet métier
+- [x] BF-019-04 — Un événement est invalide : il part en DLQ et la partition n'est pas bloquée
+- [x] BF-019-05 — PostgreSQL indisponible : erreurs propres, retry côté consommateurs, aucune corruption
+- [x] BF-019-06 — Un service redémarre après une transaction : l'état reste cohérent et l'outbox est reprise
+- [x] BF-019-07 — La publication Outbox échoue puis reprend
+- [x] BF-019-08 — SMTP indisponible : aucune notification perdue
+- [x] BF-019-09 — Tests financiers : équilibre global du ledger, absence de double débit et de double crédit
+- [x] BF-019-10 — Tests de virements simultanés en charge et de clés d'idempotence concurrentes
+- [x] BF-019-11 — Vérifier l'absence de solde négatif sous concurrence
+- [x] BF-019-12 — Écrire le rapport de résilience (`docs/resilience.md`) : scénario, résultat attendu, résultat obtenu
 
 ### Critères de validation
 - [ ] Tous les scénarios de la section 11.3 du cahier des charges sont passés et documentés

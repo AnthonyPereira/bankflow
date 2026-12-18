@@ -242,7 +242,7 @@ class WelcomeSagaIntegrationTests extends BankingApiTestSupport {
     }
 
     @Test
-    void unClientSuspenduRepondWelcomeSkipped() throws Exception {
+    void unClientSuspenduRepondWelcomeSkippedEtLaisseUneTraceAnnulee() throws Exception {
         var userId = UUID.randomUUID();
         var customer = createCustomerRef(userId, CustomerStatus.SUSPENDED, false);
         var saga = new Saga(UUID.randomUUID(), customer.getCustomerId(), userId);
@@ -250,7 +250,67 @@ class WelcomeSagaIntegrationTests extends BankingApiTestSupport {
         send("OpenWelcomeAccount", saga);
 
         awaitReply(saga, "WelcomeSkipped", 1);
-        assertThat(countWelcomeRows(saga)).isZero();
+        awaitTrue(() -> countWelcomeRows(saga) == 1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT account_id FROM welcome_accounts WHERE saga_id = ?::uuid",
+                                Object.class,
+                                saga.sagaId().toString()))
+                .isNull();
+        assertThat(isCancelled(saga)).isTrue();
+    }
+
+    @Test
+    void uneOuvertureRepublieeApresReactivationDuClientNeRouvreRien() throws Exception {
+        var userId = UUID.randomUUID();
+        var customer = createCustomerRef(userId, CustomerStatus.SUSPENDED, false);
+        var saga = new Saga(UUID.randomUUID(), customer.getCustomerId(), userId);
+        send("OpenWelcomeAccount", saga);
+        awaitReply(saga, "WelcomeSkipped", 1);
+
+        // Le client est réactivé, puis une commande republiée arrive
+        jdbc.update(
+                "UPDATE customer_refs SET status = 'ACTIVE' WHERE customer_id = ?::uuid",
+                customer.getCustomerId().toString());
+        send("OpenWelcomeAccount", saga, UUID.randomUUID());
+        send("GrantWelcomeBonus", saga, UUID.randomUUID());
+
+        // La saga est déjà annulée : aucune ouverture, aucun bonus, aucune nouvelle réponse
+        Thread.sleep(1000);
+        assertThat(countWelcomeRows(saga)).isEqualTo(1);
+        assertThat(isCancelled(saga)).isTrue();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM accounts WHERE customer_id = ?::uuid",
+                                Integer.class,
+                                saga.customerId().toString()))
+                .isZero();
+        assertThat(replies(saga))
+                .extracting(row -> row.get("event_type"))
+                .containsExactly("WelcomeSkipped");
+    }
+
+    @Test
+    void unBonusRepublieApresUnSkipSurCompteClotureNEstPasVerse() throws Exception {
+        var saga = newSaga(false);
+        send("OpenWelcomeAccount", saga);
+        var accountId = awaitOpenedAccount(saga);
+        jdbc.update(
+                "UPDATE accounts SET status = 'CLOSED', closed_at = now() WHERE id = ?::uuid",
+                accountId.toString());
+        send("GrantWelcomeBonus", saga);
+        awaitReply(saga, "WelcomeSkipped", 1);
+
+        // Une commande republiée arrive après la clôture
+        send("GrantWelcomeBonus", saga, UUID.randomUUID());
+
+        // La saga est annulée : ni bonus ni nouvelle réponse
+        Thread.sleep(1000);
+        assertThat(balanceOf(accountId)).isEqualByComparingTo("0");
+        assertThat(isCancelled(saga)).isTrue();
+        assertThat(replies(saga))
+                .extracting(row -> row.get("event_type"))
+                .containsExactly("WelcomeAccountOpened", "WelcomeSkipped");
     }
 
     @Test
