@@ -12,10 +12,10 @@ Ces contrats sont la seule source de vérité : aucune classe Java n'est partag�
 | Topic | Producteur | Clé | Événements | Consommateur (group id) |
 |---|---|---|---|---|
 | `bank.users` | auth-service | `userId` | `UserRegistered` v1 | customer-service (`customer-service`) |
-| `bank.customers` | customer-service | `customerId` | `CustomerCreated` v1, `CustomerUpdated` v1 | banking-service (`banking-service`), notification-service (`notification-service`, 0.3.0) |
-| `bank.accounts` | banking-service (outbox) | `accountId` | `AccountCreated` v1, `AccountClosed` v1 | analytics-fraud-service (0.4.0) |
-| `bank.transactions` | banking-service (outbox) | `accountId` | `DepositCompleted` v1, `WithdrawalCompleted` v1, `OperationCompensated` v1 | notification-service (`notification-service`), analytics-fraud-service (0.4.0) |
-| `bank.transfers` | banking-service (outbox) | `sourceAccountId` | `TransferCompleted` v1 | notification-service (`notification-service`), analytics-fraud-service (0.4.0) |
+| `bank.customers` | customer-service | `customerId` | `CustomerCreated` v1, `CustomerUpdated` v1 | banking-service (`banking-service`), notification-service (`notification-service`), analytics-fraud-service (`analytics-fraud-service`) |
+| `bank.accounts` | banking-service (outbox) | `accountId` | `AccountCreated` v1, `AccountClosed` v1 | — (aucun consommateur) |
+| `bank.transactions` | banking-service (outbox) | `accountId` | `DepositCompleted` v1, `WithdrawalCompleted` v1, `OperationCompensated` v1 | notification-service (`notification-service`), analytics-fraud-service (`analytics-fraud-service`) |
+| `bank.transfers` | banking-service (outbox) | `sourceAccountId` | `TransferCompleted` v1 | notification-service (`notification-service`), analytics-fraud-service (`analytics-fraud-service`) |
 | `bank.transfer-reviews` | banking-service (outbox) | `sourceAccountId` | `TransferReviewRequested` v1 | analytics-fraud-service (`analytics-fraud-service`), notification-service (`notification-service`) |
 | `bank.transfer-decisions` | analytics-fraud-service (outbox) | `transferId` | `TransferReviewDecided` v1 | banking-service (`banking-service`) |
 | `bank.transfer-outcomes` | banking-service (outbox) | `sourceAccountId` | `TransferRejected` v1 | analytics-fraud-service (`analytics-fraud-service`), notification-service (`notification-service`) |
